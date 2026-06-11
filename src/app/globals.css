@@ -1,21 +1,32 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
-    Consolas, monospace;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", SFMono-Regular,
+    Menlo, monospace;
+
+  --color-bg: #080c0c;
+  --color-bg-2: #0b1110;
+  --color-surface: #0f1716;
+  --color-surface-2: #141d1c;
+  --color-ink: #eef4f2;
+  --color-ink-muted: #9eb2ad;
+  --color-ink-faint: #7c918d;
+  --color-accent: #54cdbd;
+  --color-accent-hover: #6ad8c9;
+  --color-accent-ink: #06100e;
+
+  --color-border: rgba(228, 244, 240, 0.09);
+  --color-border-strong: rgba(228, 244, 240, 0.16);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 :root {
   color-scheme: dark;
-  --background: #07080b;
-  --surface: #101318;
-  --surface-raised: #151922;
-  --border: rgba(255, 255, 255, 0.11);
-  --foreground: #f7f8fb;
-  --muted: rgba(247, 248, 251, 0.68);
-  --accent: #9ddcff;
-  --accent-strong: #f3c27a;
+  --border: rgba(228, 244, 240, 0.09);
+  --border-strong: rgba(228, 244, 240, 0.16);
 }
 
 * {
@@ -24,34 +35,43 @@
 
 html {
   scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 body {
   margin: 0;
-  min-height: 100vh;
-  background:
-    radial-gradient(circle at 12% -10%, rgba(157, 220, 255, 0.17), transparent 30rem),
-    radial-gradient(circle at 90% 4%, rgba(243, 194, 122, 0.11), transparent 28rem),
-    linear-gradient(180deg, #0b0d11 0%, var(--background) 38%, #050609 100%);
-  color: var(--foreground);
+  min-height: 100dvh;
+  /* Contain decorative glow bleed without creating a scroll container
+     (clip keeps the y-axis non-scrolling, so the sticky header still works). */
+  overflow-x: clip;
+  background-color: var(--color-bg);
+  background-image:
+    radial-gradient(
+      120% 80% at 50% -20%,
+      rgba(84, 205, 189, 0.1),
+      transparent 60%
+    ),
+    radial-gradient(
+      80% 60% at 88% 0%,
+      rgba(35, 76, 80, 0.18),
+      transparent 55%
+    );
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  color: var(--color-ink);
   font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+  letter-spacing: -0.005em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
-}
-
-body::before {
-  pointer-events: none;
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  content: "";
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-  background-position: center top;
-  background-size: 72px 72px;
-  mask-image: linear-gradient(to bottom, black 0%, transparent 58%);
+  text-rendering: optimizeLegibility;
 }
 
 a {
@@ -60,6 +80,88 @@ a {
 }
 
 ::selection {
-  background: rgba(157, 220, 255, 0.28);
-  color: #ffffff;
+  background: rgba(84, 205, 189, 0.26);
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* ---- Scroll reveal: visible by default; .js gates the entrance ---- */
+.reveal {
+  opacity: 1;
+}
+
+.js .reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.7s var(--ease-out-expo),
+    transform 0.7s var(--ease-out-expo);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.js .reveal[data-visible="true"] {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* ---- Hero load choreography ---- */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.js [data-rise] {
+  opacity: 0;
+  animation: rise 0.8s var(--ease-out-expo) forwards;
+  animation-delay: var(--rise-delay, 0ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js [data-rise] {
+    opacity: 1;
+    animation: none;
+  }
+}
+
+/* ---- Ambient drift on the product-window glow ---- */
+@keyframes drift {
+  0%,
+  100% {
+    transform: translate3d(-2%, -1%, 0) scale(1);
+    opacity: 0.7;
+  }
+  50% {
+    transform: translate3d(2%, 1%, 0) scale(1.06);
+    opacity: 1;
+  }
+}
+
+.ambient-glow {
+  animation: drift 14s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-glow {
+    animation: none;
+  }
 }
