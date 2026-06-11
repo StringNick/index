@@ -2,9 +2,10 @@ import Link from "next/link";
 import { Download } from "lucide-react";
 import { ZroIcon } from "@/components/logo";
 import { GithubMark } from "@/components/icons";
-import { browser } from "@/lib/site";
+import { getBrowserRelease } from "@/lib/release";
 
-export function SiteHeader() {
+export async function SiteHeader() {
+  const browser = await getBrowserRelease();
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-bg/70 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-[1120px] items-center justify-between px-5 sm:px-8">

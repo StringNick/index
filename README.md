@@ -28,9 +28,15 @@ Copy `.env.example` to `.env.local`:
 
 ## Content
 
-Product facts (version, download URL, requirements) and the feature copy live in
-`src/lib/site.ts`. Update the version, `.dmg` URL, and `dmgSize` there on each
-release.
+Version, `.dmg` download URL, and file size are read **live from the GitHub
+releases API** (`getBrowserRelease()` in `src/lib/release.ts`) at build time and
+revalidated hourly (ISR), so a new release surfaces on the site within an hour
+with no redeploy. `src/lib/site.ts` holds the static fallback used when the API
+is unreachable (keep it roughly in sync) plus all the editorial feature copy and
+the macOS version requirement.
+
+Set `GITHUB_TOKEN` in the environment to lift the unauthenticated GitHub API
+rate limit (60 req/hr/IP) if needed.
 
 ## Verification
 

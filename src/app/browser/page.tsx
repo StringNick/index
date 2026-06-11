@@ -8,7 +8,8 @@ import { Reveal } from "@/components/reveal";
 import { PrimaryButton, SecondaryButton } from "@/components/ui";
 import { AppleLogo } from "@/components/icons";
 import { ZroIcon } from "@/components/logo";
-import { SITE_URL, browser, features, headlineFeatures } from "@/lib/site";
+import { SITE_URL, features, headlineFeatures } from "@/lib/site";
+import { getBrowserRelease } from "@/lib/release";
 
 export const metadata: Metadata = {
   title: "Zrow Browser",
@@ -24,20 +25,20 @@ export const metadata: Metadata = {
   },
 };
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: browser.name,
-  applicationCategory: "BrowserApplication",
-  operatingSystem: `${browser.minMacOS}+`,
-  softwareVersion: browser.version,
-  url: `${SITE_URL}/browser`,
-  downloadUrl: browser.downloadUrl,
-  description: browser.description,
-  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-};
-
-export default function BrowserPage() {
+export default async function BrowserPage() {
+  const browser = await getBrowserRelease();
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: browser.name,
+    applicationCategory: "BrowserApplication",
+    operatingSystem: `${browser.minMacOS}+`,
+    softwareVersion: browser.version,
+    url: `${SITE_URL}/browser`,
+    downloadUrl: browser.downloadUrl,
+    description: browser.description,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  };
   return (
     <>
       <script

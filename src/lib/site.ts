@@ -9,7 +9,25 @@ export const site = {
     "Zrow builds a small number of native macOS tools. The flagship is Zrow Browser, a native Mac browser built on WebKit, not Chromium.",
 } as const;
 
-export const browser = {
+export type BrowserInfo = {
+  name: string;
+  version: string;
+  dmgSize: string;
+  minMacOS: string;
+  description: string;
+  downloadUrl: string;
+  releasesUrl: string;
+  issuesUrl: string;
+  repoUrl: string;
+};
+
+/**
+ * Static fallback used when the GitHub releases API is unreachable (offline
+ * build, rate limit, outage). `getBrowserRelease()` in `lib/release.ts` fetches
+ * the live values and merges them over this. Keep this in sync with the latest
+ * shipped release so the site is correct even without network.
+ */
+export const browser: BrowserInfo = {
   name: "Zrow Browser",
   version: "0.0.1",
   dmgSize: "139 MB",
@@ -21,7 +39,7 @@ export const browser = {
   releasesUrl: "https://github.com/zrowdev/browser-releases/releases",
   issuesUrl: "https://github.com/zrowdev/browser-releases/issues/new",
   repoUrl: "https://github.com/zrowdev/browser-releases",
-} as const;
+};
 
 /** The three capabilities that define the browser. */
 export const headlineFeatures = [

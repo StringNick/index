@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { ZroMark } from "@/components/logo";
 import { GithubMark } from "@/components/icons";
-import { browser, site } from "@/lib/site";
+import { site } from "@/lib/site";
+import { getBrowserRelease } from "@/lib/release";
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const browser = await getBrowserRelease();
   return (
     <footer className="border-t border-border">
       <div className="mx-auto flex max-w-[1120px] flex-col gap-8 px-5 py-12 sm:flex-row sm:items-center sm:justify-between sm:px-8">

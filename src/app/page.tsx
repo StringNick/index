@@ -6,9 +6,11 @@ import { BrowserWindow } from "@/components/browser-window";
 import { Reveal } from "@/components/reveal";
 import { PrimaryButton, SecondaryButton } from "@/components/ui";
 import { AppleLogo } from "@/components/icons";
-import { browser, homeHighlights } from "@/lib/site";
+import { homeHighlights } from "@/lib/site";
+import { getBrowserRelease } from "@/lib/release";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const browser = await getBrowserRelease();
   return (
     <>
       <SiteHeader />
