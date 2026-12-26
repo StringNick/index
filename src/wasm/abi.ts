@@ -35,7 +35,7 @@ export const enum WasmCommand {
   Reset = 4,
 }
 
-export interface ZrowuiWasmExports extends WebAssembly.Exports {
+export interface ZrowuiWasmExports {
   memory: WebAssembly.Memory;
   __wasm_call_ctors?: () => void;
   blood_alloc: (size: number) => number;
