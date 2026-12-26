@@ -163,6 +163,35 @@
   gap: 10px;
 }
 
+.corner-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--rule);
+  background: var(--bg-elevated);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color 140ms var(--ease-out), background 140ms var(--ease-out),
+    border-color 140ms var(--ease-out);
+}
+
+.corner-pill-btn:hover {
+  color: var(--ink);
+  border-color: var(--rule-strong);
+  background: var(--bg-surface-hover);
+}
+
+.corner-pill-btn[aria-pressed='true'] {
+  background: var(--bg-surface-hover);
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
+
 .docs-top-link {
   font-size: 13px;
   color: var(--ink-secondary);
@@ -407,10 +436,13 @@
 /* API signature tables & symbol cards */
 .docs-table-wrap {
   margin: 14px 0 22px;
+  min-width: 0;
+  max-width: 100%;
   border: 1px solid var(--rule);
   border-radius: var(--radius-md);
   background: var(--bg-inset);
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .docs-table {

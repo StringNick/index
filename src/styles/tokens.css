@@ -167,6 +167,8 @@ kbd,
 /* Shared inline code + syntax blocks */
 .code-block {
   position: relative;
+  min-width: 0;
+  max-width: 100%;
   background: var(--bg-inset);
   border: 1px solid var(--rule);
   border-radius: var(--radius-md);
@@ -188,8 +190,10 @@ kbd,
 
 .code-block pre {
   margin: 0;
+  max-width: 100%;
   padding: 14px 16px;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   font-size: 12.5px;
   line-height: 1.6;
   color: var(--ink);

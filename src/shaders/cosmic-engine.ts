@@ -2,7 +2,7 @@ import { COSMIC_WGSL } from './cosmic-wgsl';
 import { COSMIC_VERT_GLSL, COSMIC_FRAG_GLSL } from './cosmic-glsl';
 
 export type CosmicVariant = 'orbital' | 'nebula' | 'telemetry';
-export type CosmicBackend = 'WebGPU' | 'WebGL2' | 'Static';
+export type CosmicBackend = 'WebGPU' | 'WebGL2' | 'Canvas2D' | 'Static';
 
 const VARIANT_INDEX: Record<CosmicVariant, number> = {
   orbital: 0,
@@ -204,12 +204,475 @@ function initWebGL2(canvas: HTMLCanvasElement): Renderer | null {
 
 function readInitialVariant(): CosmicVariant {
   try {
+    const q = new URLSearchParams(window.location.search).get('shader');
+    if (q === 'orbital' || q === 'nebula' || q === 'telemetry') return q;
+  } catch {
+    // ignore URL parse errors
+  }
+  try {
     const v = localStorage.getItem(STORAGE_VARIANT_KEY);
     if (v === 'orbital' || v === 'nebula' || v === 'telemetry') return v;
   } catch {
     // ignore storage errors
   }
   return 'orbital';
+}
+
+// --- Canvas2D pixel-tile fallback (matches WGSL/GLSL scenes on the 9px tile grid) ---
+
+function clamp01(x: number): number {
+  return x <= 0 ? 0 : x >= 1 ? 1 : x;
+}
+
+function fract(x: number): number {
+  return x - Math.floor(x);
+}
+
+function smoothstep(e0: number, e1: number, x: number): number {
+  const t = clamp01((x - e0) / (e1 - e0));
+  return t * t * (3 - 2 * t);
+}
+
+function mix(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+function h21(px: number, py: number): number {
+  let qx = fract(px * 0.1031);
+  let qy = fract(py * 0.1031);
+  let qz = fract(px * 0.1031);
+  const d = qx * (qy + 33.33) + qy * (qz + 33.33) + qz * (qx + 33.33);
+  qx += d;
+  qy += d;
+  qz += d;
+  return fract((qx + qy) * qz);
+}
+
+function vnoise(px: number, py: number): number {
+  const ix = Math.floor(px);
+  const iy = Math.floor(py);
+  let fx = px - ix;
+  let fy = py - iy;
+  fx = fx * fx * (3 - 2 * fx);
+  fy = fy * fy * (3 - 2 * fy);
+  const a = h21(ix, iy);
+  const b = h21(ix + 1, iy);
+  const c = h21(ix, iy + 1);
+  const d = h21(ix + 1, iy + 1);
+  return mix(mix(a, b, fx), mix(c, d, fx), fy);
+}
+
+function fbm(px: number, py: number): number {
+  return (
+    0.5 * vnoise(px, py) +
+    0.3 * vnoise(px * 2.03 + 7.1, py * 2.03 + 7.1) +
+    0.2 * vnoise(px * 4.1 + 3.7, py * 4.1 + 3.7)
+  );
+}
+
+const PROBE_0 = [0x010, 0x038, 0x07c, 0x1fe, 0x1d6, 0x0fe, 0x07c, 0x028, 0x044];
+const PROBE_1 = [0x044, 0x028, 0x07c, 0x1fe, 0x1ba, 0x0fe, 0x054, 0x028, 0x000];
+
+function initCanvas2D(canvas: HTMLCanvasElement): Renderer | null {
+  const ctx = canvas.getContext('2d', { alpha: false });
+  if (!ctx) return null;
+
+  let wCss = 1280;
+  let hCss = 800;
+  let dpr = 1;
+  const out = [0, 0, 0];
+
+  const evalOrbital = (
+    idx: number,
+    idy: number,
+    szX: number,
+    szY: number,
+    t: number,
+    rv: number,
+    handAtX: number,
+    handLeanX: number,
+    handLeanY: number,
+    handOn: number,
+    handStir: number,
+    ar: number,
+    ag: number,
+    ab: number,
+  ) => {
+    const cell = 9;
+    const gx = szX / cell;
+    const qx = ((idx + 0.5) * cell) / szY;
+    const qy = ((idy + 0.5) * cell) / szY;
+    const asp = szX / szY;
+    const hBase = h21(idx, idy);
+    const dith = (hBase - 0.5) * 0.1;
+
+    const yy = clamp01(qy / 0.92 + dith * 0.8);
+    const sMid = smoothstep(0.0, 0.65, yy);
+    const sHor = Math.pow(yy, 2.2) * 0.72;
+    let r = mix(mix(0.016, 0.044, sMid), 0.115, sHor);
+    let g = mix(mix(0.02, 0.056, sMid), 0.125, sHor);
+    let b = mix(mix(0.052, 0.135, sMid), 0.255, sHor);
+
+    const nb = fbm(qx * 1.1 + t * 0.008, qy * 2.4 - qx * 0.35 + 1.2);
+    const nbMask = smoothstep(0.46, 0.78, nb + dith * 0.5) * (1 - smoothstep(0.15, 0.88, qy));
+    r = mix(r, 0.22, nbMask * 0.38);
+    g = mix(g, 0.18, nbMask * 0.38);
+    b = mix(b, 0.42, nbMask * 0.38);
+
+    const stHi = h21(idx + 17, idy + 3) >= 0.9918 ? 1 : 0;
+    const stLo = h21(idx + 43, idy + 11) >= 0.985 ? 0.45 : 0;
+    if (stHi > 0 || stLo > 0) {
+      const tw = 0.58 + 0.42 * Math.sin(t * (1.1 + h21(idx + 5, idy + 5) * 1.8) + hBase * 42);
+      const warm = h21(idx + 7, idy + 29) >= 0.76;
+      const star = (stHi + stLo) * tw * 0.88;
+      r += (warm ? 1.0 : 0.78) * star;
+      g += (warm ? 0.84 : 0.86) * star;
+      b += (warm ? 0.68 : 1.0) * star;
+    }
+
+    const pcx = asp * 0.94 - handLeanX * 0.012;
+    const pcy = 1.78 + (1 - rv) * 0.42 - handLeanY * 0.012;
+    const pr = 1.22;
+    const dp = Math.hypot(qx - pcx, qy - pcy);
+    const rimD = dp - pr + dith * 0.032;
+
+    const sunX = asp * 0.66 - handLeanX * 0.016;
+    const sunY = 0.64 - handLeanY * 0.016;
+    const sd = Math.hypot(qx - sunX, qy - sunY);
+    const halo = Math.exp(-Math.max(sd - 0.04, 0) * 3.1) * 0.38 * smoothstep(-0.04, 0.14, rimD);
+    r += mix(0.96, ar, 0.5) * halo;
+    g += mix(0.54, ag, 0.5) * halo;
+    b += mix(0.36, ab, 0.5) * halo;
+
+    const atmo = Math.exp(-Math.abs(rimD) * 14) * 0.82 * smoothstep(-0.08, 0.02, rimD);
+    const rimLit = Math.exp(-Math.abs(qx - asp * 0.68) * 1.85);
+    r += mix(0.36, 0.98, rimLit) * atmo;
+    g += mix(0.52, 0.62, rimLit) * atmo;
+    b += mix(0.92, 0.42, rimLit) * atmo;
+
+    if (rimD < 0) {
+      const surfN = fbm(qx * 4.5 + t * 0.01, qy * 5.2 + 2.3) * 0.85;
+      const rimBand = Math.exp(rimD * 24) * (0.35 + 0.55 * rimLit);
+      r = mix(mix(0.014, 0.048, surfN), mix(0.42, ar, rimLit * 0.8), rimBand);
+      g = mix(mix(0.018, 0.056, surfN), mix(0.58, ag, rimLit * 0.8), rimBand);
+      b = mix(mix(0.036, 0.105, surfN), mix(0.96, ab, rimLit * 0.8), rimBand);
+      if (h21(idx * 1.3 + 19, idy * 1.3 + 19) >= 0.992) {
+        const beacon = smoothstep(-0.04, -0.22, rimD) * (0.55 + 0.45 * Math.sin(t * 1.2 + hBase * 20));
+        r = mix(r, 1.0, beacon);
+        g = mix(g, 0.78, beacon);
+        b = mix(b, 0.46, beacon);
+      }
+    }
+
+    for (let k = 0; k < 2; k++) {
+      const path = fract(0.28 + k * 0.34 + t * (0.0085 + k * 0.0028));
+      const cx = Math.floor(path * (gx + 24)) - 12;
+      if (idx < cx || idx >= cx + 9) continue;
+      const arcY = 0.24 + k * 0.14 + Math.sin(path * 6.283185 + k * 1.7) * 0.06 + (1 - rv) * 0.35;
+      const cy = Math.floor((arcY * szY) / cell);
+      const dxp = (handAtX / cell - cx - 4.5) / 28;
+      const seen = handOn * Math.exp(-(dxp * dxp));
+      const bob = Math.floor(Math.sin(t * 2.2 + k * 2.1) * 0.8 + seen * handStir * Math.abs(Math.sin(t * 6 + k)) * 2.2);
+      const ilx = Math.floor(idx - cx);
+      const ily = Math.floor(idy - (cy - bob));
+      if (ilx >= 0 && ilx < 9 && ily >= 0 && ily < 9) {
+        let ex = ilx;
+        if (ily === 4 && ilx > 1 && ilx < 7 && seen > 0.05) {
+          const dir = handAtX / cell - cx - 4.5 > 0 ? 1 : -1;
+          ex = Math.max(0, Math.min(8, ilx - dir));
+        }
+        if (ily === 4 && (ex === 3 || ex === 5)) {
+          const blink = fract(t * 0.24 + k * 0.41) >= 0.06 ? 1 : 0;
+          r = mix(0.08, 1.0, blink);
+          g = mix(0.09, 0.9, blink);
+          b = mix(0.14, 0.62, blink);
+          continue;
+        }
+        const bits = k === 0 ? PROBE_0[ily] : PROBE_1[ily];
+        if (((bits >>> (8 - ilx)) & 1) !== 0) {
+          const lit = ily < 3 ? 1.06 : 0.84;
+          r = (k === 0 ? 0.9 : 0.49) * lit;
+          g = (k === 0 ? 0.5 : 0.65) * lit;
+          b = (k === 0 ? 0.38 : 1.0) * lit;
+        }
+      }
+    }
+
+    out[0] = r;
+    out[1] = g;
+    out[2] = b;
+  };
+
+  const evalNebula = (
+    idx: number,
+    idy: number,
+    szY: number,
+    t: number,
+    handLeanX: number,
+    handLeanY: number,
+    ar: number,
+    ag: number,
+    ab: number,
+  ) => {
+    const cell = 9;
+    const qx = ((idx + 0.5) * cell) / szY;
+    const qy = ((idy + 0.5) * cell) / szY;
+    const dith = (h21(idx, idy) - 0.5) * 0.09;
+    const p1x = qx * 1.45 + t * 0.015 - handLeanX * 0.035;
+    const p1y = qy * 1.45 - t * 0.008 - handLeanY * 0.035;
+    const n1 = fbm(p1x, p1y);
+    const n2 = fbm(p1x * 1.9 + n1 * 1.6 + t * 0.012, p1y * 1.9 - n1 * 1.1);
+    const dust = clamp01(n2 + dith);
+
+    const s1 = smoothstep(0.18, 0.48, dust);
+    const s2 = smoothstep(0.46, 0.72, dust);
+    const s3 = smoothstep(0.7, 0.94, dust) * 0.85;
+    let r = mix(mix(mix(0.02, 0.094, s1), 0.294, s2), mix(0.878, ar, 0.35), s3);
+    let g = mix(mix(mix(0.024, 0.082, s1), 0.239, s2), mix(0.553, ag, 0.35), s3);
+    let b = mix(mix(mix(0.055, 0.239, s1), 0.478, s2), mix(0.388, ab, 0.35), s3);
+
+    const cluster = smoothstep(0.45, 0.82, n1);
+    if (h21(idx + 13, idy + 29) >= 0.986 - cluster * 0.008) {
+      const tw = 0.55 + 0.45 * Math.sin(t * (1.4 + h21(idx, idy) * 2.2) + h21(idx + 3, idy + 3) * 50);
+      const warm = h21(idx + 9, idy + 9) >= 0.65;
+      r += (warm ? 1.0 : 0.82) * tw;
+      g += (warm ? 0.76 : 0.88) * tw;
+      b += (warm ? 0.58 : 1.0) * tw;
+    }
+
+    if (h21(idx + 71, idy + 5) >= 0.9965) {
+      const pulse = 0.4 + 0.6 * Math.pow(0.5 + 0.5 * Math.sin(t * 2.4 + h21(idx, idy) * 31), 3);
+      r += 1.0 * pulse * 1.15;
+      g += 0.66 * pulse * 1.15;
+      b += 0.48 * pulse * 1.15;
+    }
+
+    out[0] = r;
+    out[1] = g;
+    out[2] = b;
+  };
+
+  const evalTelemetry = (
+    idx: number,
+    idy: number,
+    szX: number,
+    szY: number,
+    t: number,
+    handLeanX: number,
+    handLeanY: number,
+    ar: number,
+    ag: number,
+    ab: number,
+  ) => {
+    const cell = 9;
+    const qx = ((idx + 0.5) * cell) / szY;
+    const qy = ((idy + 0.5) * cell) / szY;
+    const asp = szX / szY;
+    const dith = (h21(idx, idy) - 0.5) * 0.04;
+
+    let r = 0.024;
+    let g = 0.028;
+    let b = 0.048;
+
+    const cx = asp * 0.72 - handLeanX * 0.015;
+    const cy = 0.52 - handLeanY * 0.015;
+    const dist = Math.hypot(qx - cx, qy - cy);
+    const ang = Math.atan2(qy - cy, qx - cx);
+    const px = cell / szY;
+
+    for (let i = 1; i <= 5; i++) {
+      const rad = i * 0.165;
+      const ring = 1 - smoothstep(0, px * 0.95, Math.abs(dist - rad));
+      if (ring > 0.001) {
+        r = mix(r, 0.16, ring * 0.72);
+        g = mix(g, 0.21, ring * 0.72);
+        b = mix(b, 0.36, ring * 0.72);
+      }
+      const sgn = i % 2 === 0 ? -1 : 1;
+      const nodeAng = t * (0.28 / i + 0.05) * sgn + i * 1.3;
+      const nd = Math.hypot(qx - (cx + Math.cos(nodeAng) * rad), qy - (cy + Math.sin(nodeAng) * rad));
+      if (nd < 0.2) {
+        const glow = Math.exp(-nd * 34) * 0.95;
+        if (i % 2 === 1) {
+          r += ar * glow;
+          g += ag * glow;
+          b += ab * glow;
+        } else {
+          r += 0.49 * glow;
+          g += 0.65 * glow;
+          b += 1.0 * glow;
+        }
+      }
+    }
+
+    if (dist <= 0.92) {
+      const crossX = 1 - smoothstep(0, px * 0.7, Math.abs(qx - cx));
+      const crossY = 1 - smoothstep(0, px * 0.7, Math.abs(qy - cy));
+      const tickDash = fract(dist * 22) >= 0.5 ? 1 : 0;
+      const cAmt = Math.max(crossX, crossY) * tickDash * 0.45;
+      r += 0.1 * cAmt;
+      g += 0.13 * cAmt;
+      b += 0.22 * cAmt;
+    }
+
+    if (dist <= 0.85) {
+      const sweep = fract((ang - t * 0.12) / 6.283185 + 1);
+      const sw = smoothstep(0.94, 1.0, sweep) * 0.22;
+      r += 0.08 * sw;
+      g += 0.13 * sw;
+      b += 0.25 * sw;
+    }
+
+    if (h21(idx + 23, idy + 17) >= 0.9945) {
+      const tw = 0.65 + 0.35 * Math.sin(t * 1.1 + h21(idx, idy) * 37);
+      r += 0.68 * tw * 0.65;
+      g += 0.78 * tw * 0.65;
+      b += 0.98 * tw * 0.65;
+    }
+    const dg = dith * 0.08;
+    out[0] = r + dg;
+    out[1] = g + dg;
+    out[2] = b + dg;
+  };
+
+  return {
+    backend: 'Canvas2D',
+    resize(nextW, nextH, nextDpr) {
+      wCss = Math.max(1, nextW);
+      hCss = Math.max(1, nextH);
+      dpr = Math.max(1, nextDpr);
+      canvas.width = Math.max(1, Math.round(wCss * dpr));
+      canvas.height = Math.max(1, Math.round(hCss * dpr));
+    },
+    draw(u) {
+      const szX = Math.max(1, u[0]);
+      const szY = Math.max(1, u[1]);
+      const t = u[3];
+      const variant = Math.round(u[4]);
+      const rvLin = clamp01(u[5]);
+      const rv = 1 - Math.pow(1 - rvLin, 3);
+      const rec = clamp01(u[6]);
+      const handAtX = u[8];
+      const handAtY = u[9];
+      const handOn = u[10] * mix(1, 0.22, rec);
+      const handStir = u[11] * (variant === 1 ? 1.45 : 1);
+      const handLeanX = ((handAtX / szX) * 2 - 1) * handOn;
+      const handLeanY = ((handAtY / szY) * 2 - 1) * handOn;
+      const ar = u[12];
+      const ag = u[13];
+      const ab = u[14];
+      const accentMix = u[15];
+
+      const calmR = variant === 1 ? 0.045 : variant === 2 ? 0.025 : 0.036;
+      const calmG = variant === 1 ? 0.038 : variant === 2 ? 0.03 : 0.044;
+      const calmB = variant === 1 ? 0.088 : variant === 2 ? 0.052 : 0.095;
+      const fade = smoothstep(0.0, 0.35, rvLin);
+      const beadR = mix(0.9, ar, accentMix);
+      const beadG = mix(0.93, ag, accentMix);
+      const beadB = mix(1.0, ab, accentMix);
+
+      const cell = 9;
+      const cols = Math.ceil(szX / cell);
+      const rows = Math.ceil(szY / cell);
+      const hasRoundRect = typeof ctx.roundRect === 'function';
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#060812';
+      ctx.fillRect(0, 0, szX, szY);
+
+      for (let ty = 0; ty < rows; ty++) {
+        const py = (ty + 0.5) * cell;
+        const uvY = py / szY;
+        const vy = (uvY - 0.5) * 0.9;
+        for (let tx = 0; tx < cols; tx++) {
+          const px = (tx + 0.5) * cell;
+          const uvX = px / szX;
+
+          let idx = tx;
+          let idy = ty;
+          let lift = 0;
+          let spark = 0;
+          if (handOn > 0.01) {
+            const hvx = px - handAtX;
+            const hvy = py - handAtY;
+            const hd = Math.hypot(hvx, hvy);
+            if (hd < 320) {
+              const near = handOn * Math.exp(-(hd * hd) / (120 * 120));
+              const wave = handOn * handStir * Math.exp(-hd / 210) * Math.sin(hd * 0.055 - t * 9);
+              const invD = 1 / Math.max(hd, 1);
+              idx = Math.floor(tx - hvx * invD * (near * 2.4 + wave * 1.6) + 0.5);
+              idy = Math.floor(ty - hvy * invD * (near * 2.4 + wave * 1.6) + 0.5);
+              lift = clamp01(near + 0.7 * wave);
+              spark = h21(tx + 3, ty + 3) >= 0.9 ? near : 0;
+            }
+          }
+
+          if (variant === 1) {
+            evalNebula(idx, idy, szY, t, handLeanX, handLeanY, ar, ag, ab);
+          } else if (variant === 2) {
+            evalTelemetry(idx, idy, szX, szY, t, handLeanX, handLeanY, ar, ag, ab);
+          } else {
+            evalOrbital(idx, idy, szX, szY, t, rv, handAtX, handLeanX, handLeanY, handOn, handStir, ar, ag, ab);
+          }
+
+          let r = out[0];
+          let g = out[1];
+          let b = out[2];
+
+          if (lift > 0 || spark > 0) {
+            const mAmt = clamp01(0.42 * lift + 0.45 * spark);
+            r = mix(r, mix(r, beadR, 0.48), mAmt);
+            g = mix(g, mix(g, beadG, 0.48), mAmt);
+            b = mix(b, mix(b, beadB, 0.48), mAmt);
+            const boost = 1 + 0.1 * lift;
+            r *= boost;
+            g *= boost;
+            b *= boost;
+          }
+
+          // Top-lip bevel lift across each rounded tile
+          const lip = (0.03 + 0.09 * lift) * 0.55;
+          r += lip * (0.3 + r);
+          g += lip * (0.3 + g);
+          b += lip * (0.3 + b);
+
+          if (rec > 0.001) {
+            const rm = 0.42 * rec;
+            r = mix(r, calmR, rm);
+            g = mix(g, calmG, rm);
+            b = mix(b, calmB, rm);
+          }
+
+          const vigDist = Math.hypot(uvX - 0.5, vy) * 1.25;
+          const vig = (1 - 0.22 * smoothstep(0.45, 1.05, vigDist)) * fade;
+          r = clamp01(r * vig);
+          g = clamp01(g * vig);
+          b = clamp01(b * vig);
+
+          const ri = Math.round(r * 255);
+          const gi = Math.round(g * 255);
+          const bi = Math.round(b * 255);
+          const gap = lift > 0.05 ? 0.48 : 0.36;
+          const x = tx * cell + gap;
+          const y = ty * cell + gap;
+          const s = cell - gap * 2;
+          const cr = mix(1.6, 3.4, lift);
+
+          ctx.fillStyle = `rgb(${ri},${gi},${bi})`;
+          if (hasRoundRect) {
+            ctx.beginPath();
+            ctx.roundRect(x, y, s, s, cr);
+            ctx.fill();
+          } else {
+            ctx.fillRect(x, y, s, s);
+          }
+        }
+      }
+    },
+    dispose() {
+      // no GPU resources to free
+    },
+  };
 }
 
 export class CosmicEngine {
@@ -280,10 +743,13 @@ export class CosmicEngine {
 
   async start(): Promise<CosmicBackend> {
     this.measure();
-    // Try WebGPU first, fall back cleanly to WebGL2.
+    // Try WebGPU first, fall back cleanly to WebGL2, then Canvas2D pixel-tile renderer.
     let r = await initWebGPU(this.canvas);
     if (!r && !this.disposed) {
       r = initWebGL2(this.canvas);
+    }
+    if (!r && !this.disposed) {
+      r = initCanvas2D(this.canvas);
     }
     if (this.disposed) {
       r?.dispose();
@@ -366,7 +832,8 @@ export class CosmicEngine {
     }
 
     const elapsedS = this.reducedMotion ? 8.5 : (now - this.startMs) / 1000;
-    const reveal = this.reducedMotion ? 1 : Math.min(1, (now - this.startMs) / 1800);
+    // Start reveal at 0.35 so smoothstep(0.0, 0.35, reveal) renders full brightness on frame 0.
+    const reveal = this.reducedMotion ? 1 : Math.min(1, 0.35 + (now - this.startMs) / 1400);
 
     const u = this.uniforms;
     u[0] = this.widthCss;

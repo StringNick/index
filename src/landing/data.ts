@@ -55,11 +55,11 @@ export const TARGET_ROWS: TargetRow[] = [
   },
   {
     platform: 'WASM32',
-    windowAndGpu: 'Browser + WebGL2',
+    windowAndGpu: 'Browser + WebGL2 / Canvas2D',
     packages: 'pkg/platform_wasm, pkg/gpu_webgl2',
     status: '18 host exports',
     tone: 'ice',
-    notes: '64 B Instance + 36 B Batch ABI, R8/RGBA8 atlases, Canvas2D glyph rasterization',
+    notes: '64 B Instance + 36 B Batch ABI, R8/RGBA8 atlases, Canvas2D glyph & software fallback',
   },
 ];
 

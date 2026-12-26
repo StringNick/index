@@ -38,6 +38,15 @@ function formatBytes(bytes: number): string {
 export function mountDemoStudio(container: HTMLElement): () => void {
   let activeApp: AppId = 'demo';
   let activeScene = 0;
+  try {
+    const q = new URLSearchParams(window.location.search).get('scene');
+    if (q !== null) {
+      const parsed = Number.parseInt(q, 10);
+      if (parsed >= 0 && parsed < DEMO_SCENES.length) activeScene = parsed;
+    }
+  } catch {
+    // ignore URL parse errors
+  }
   let activeChrome: ChromeId = 'macos';
   let darkTheme = true;
 
@@ -213,12 +222,13 @@ export function mountDemoStudio(container: HTMLElement): () => void {
   telemetryBar.append(tItems, tBackend);
 
   function setTelemetry(t: WasmTelemetry | null): void {
+    const activeBackend = host?.getBackend() ?? 'WebGL2';
     if (!t) {
       tSize.innerHTML = 'WASM <strong>—</strong>';
       tInst.innerHTML = 'Instances <strong>0</strong>';
       tBatch.innerHTML = 'Batches <strong>0</strong>';
       tFrame.innerHTML = 'Frame <strong>—</strong>';
-      tBackend.textContent = 'WebGL2 Host';
+      tBackend.textContent = `${activeBackend} Host`;
       return;
     }
     tSize.innerHTML = `WASM <strong>${formatBytes(t.wasmBytes)}</strong>`;
@@ -227,7 +237,6 @@ export function mountDemoStudio(container: HTMLElement): () => void {
     tFrame.innerHTML = `Frame <strong>${t.frameMs.toFixed(2)} ms</strong>`;
     tBackend.textContent = `${t.backend} · ${t.widthPt}×${t.heightPt} @${t.dpr.toFixed(1)}x`;
   }
-  setTelemetry(null);
 
   function renderChrome(): void {
     win.setAttribute('data-chrome', activeChrome);
@@ -247,7 +256,7 @@ export function mountDemoStudio(container: HTMLElement): () => void {
       titlebar.append(lights, title, spacer);
     } else if (activeChrome === 'linux') {
       const title = document.createElement('span');
-      title.textContent = `${meta.title} — Wayland / WebGL2`;
+      title.textContent = `${meta.title} — Wayland / ${host?.getBackend() ?? 'WebGL2'}`;
       const btns = document.createElement('span');
       btns.className = 'chrome-linux-btns';
       btns.textContent = '—  □  ×';
@@ -281,13 +290,13 @@ export function mountDemoStudio(container: HTMLElement): () => void {
     overlay.hidden = false;
     if (s.state === 'loading') {
       ovTitle.textContent = `Loading ${APP_META[activeApp].label} module...`;
-      ovDesc.textContent = `Instantiating WebAssembly binary and binding the 64-byte Instance / 36-byte Batch WebGL2 host.`;
+      ovDesc.textContent = `Instantiating WebAssembly binary and binding the 64-byte Instance / 36-byte Batch ${host?.getBackend() ?? 'WebGL2'} host.`;
       ovCmd.hidden = true;
       ovRetry.hidden = true;
     } else if (s.state === 'missing') {
       ovTitle.textContent = `${APP_META[activeApp].label} artifact not built yet`;
       ovDesc.textContent =
-        'The WebGL2 WASM32 runtime host is mounted and ready. Once the module artifact exists at the path below, this canvas boots immediately with zero page changes.';
+        `The ${host?.getBackend() ?? 'WebGL2'} WASM32 runtime host is mounted and ready. Once the module artifact exists at the path below, this canvas boots immediately with zero page changes.`;
       ovCmd.hidden = false;
       ovCmd.textContent = APP_META[activeApp].buildHint;
       ovRetry.hidden = false;
@@ -304,7 +313,6 @@ export function mountDemoStudio(container: HTMLElement): () => void {
 
   win.append(titlebar, stage, telemetryBar);
   container.append(toolbar, sceneBar, win);
-  updateControls();
 
   let host: ZrowuiWasmHost | null = null;
   try {
@@ -316,9 +324,11 @@ export function mountDemoStudio(container: HTMLElement): () => void {
     handleStatus({
       state: 'error',
       url: APP_META[activeApp].url,
-      message: err instanceof Error ? err.message : 'WebGL2 context could not be created.',
+      message: err instanceof Error ? err.message : 'Neither WebGL2 nor Canvas2D context could be created.',
     });
   }
+  updateControls();
+  setTelemetry(null);
 
   async function loadActive(): Promise<void> {
     if (!host) return;

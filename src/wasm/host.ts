@@ -5,8 +5,36 @@ import {
   type ZrowuiWasmExports,
 } from './abi';
 import { ZrowuiWebGL2Renderer } from './webgl2';
-import { keyCodeFromEvent, modifierBits } from './keycodes';
+import { ZrowuiCanvas2DRenderer } from './canvas2d';
+import type { WasmBackend, ZrowuiRenderer } from './renderer';
+import { modifierBits } from './keycodes';
 import { feel } from '../audio/feel';
+
+function domKeyCodeForWasm(e: KeyboardEvent): number {
+  switch (e.code) {
+    case 'Backspace': return 8;
+    case 'Tab': return 9;
+    case 'Enter':
+    case 'NumpadEnter': return 13;
+    case 'Escape': return 27;
+    case 'Space': return 32;
+    case 'End': return 35;
+    case 'Home': return 36;
+    case 'ArrowLeft': return 37;
+    case 'ArrowUp': return 38;
+    case 'ArrowRight': return 39;
+    case 'ArrowDown': return 40;
+    case 'Delete': return 46;
+    default:
+      if (e.code.startsWith('Key') && e.code.length === 4) {
+        return e.code.charCodeAt(3);
+      }
+      if (e.code.startsWith('Digit') && e.code.length === 6) {
+        return e.code.charCodeAt(5);
+      }
+      return e.keyCode || 0;
+  }
+}
 
 export interface WasmTelemetry {
   wasmBytes: number;
@@ -16,7 +44,7 @@ export interface WasmTelemetry {
   widthPt: number;
   heightPt: number;
   dpr: number;
-  backend: 'WebGL2';
+  backend: WasmBackend;
 }
 
 export type HostStatus =
@@ -49,7 +77,7 @@ const encoder = new TextEncoder();
 export class ZrowuiWasmHost {
   private canvas: HTMLCanvasElement;
   private imeInput: HTMLInputElement;
-  private renderer: ZrowuiWebGL2Renderer;
+  private renderer: ZrowuiRenderer;
   private exports: ZrowuiWasmExports | null = null;
   private measureCanvas: HTMLCanvasElement;
   private measureCtx: CanvasRenderingContext2D;
@@ -82,7 +110,11 @@ export class ZrowuiWasmHost {
     this.imeInput = imeInput;
     this.onTelemetry = opts?.onTelemetry;
     this.onStatus = opts?.onStatus;
-    this.renderer = new ZrowuiWebGL2Renderer(canvas);
+    try {
+      this.renderer = new ZrowuiWebGL2Renderer(canvas);
+    } catch {
+      this.renderer = new ZrowuiCanvas2DRenderer(canvas);
+    }
 
     this.measureCanvas = document.createElement('canvas');
     this.measureCanvas.width = 256;
@@ -194,12 +226,12 @@ export class ZrowuiWasmHost {
 
         const buf = this.exports.memory.buffer;
         if (outMetricsPtr + 20 <= buf.byteLength) {
-          const metrics = new Int32Array(buf, outMetricsPtr, 5);
+          const metrics = new Float32Array(buf, outMetricsPtr, 5);
           metrics[0] = w;
           metrics[1] = h;
           metrics[2] = -left - 1;
           metrics[3] = ascent + 1;
-          metrics[4] = Math.round(m.width);
+          metrics[4] = m.width;
         }
 
         if (outBufPtr <= 0 || outBufCap < need || outBufPtr + need > buf.byteLength) {
@@ -225,6 +257,23 @@ export class ZrowuiWasmHost {
         if (msg) console.info('[zrowui-wasm]', msg);
       },
     };
+  }
+
+  getBackend(): WasmBackend {
+    return this.renderer.backend;
+  }
+
+  private emitTelemetry(): void {
+    this.onTelemetry?.({
+      wasmBytes: this.wasmBytes,
+      instances: this.lastInstances,
+      batches: this.lastBatches,
+      frameMs: this.lastFrameMs,
+      widthPt: this.widthPt,
+      heightPt: this.heightPt,
+      dpr: this.dpr,
+      backend: this.renderer.backend,
+    });
   }
 
   async load(url: string, dark = this.dark): Promise<boolean> {
@@ -272,6 +321,12 @@ export class ZrowuiWasmHost {
       this.measureSize();
       this.exports.zrowui_wasm_init(this.widthPt, this.heightPt, this.dpr, this.dark ? 1 : 0);
       this.onStatus?.({ state: 'ready', url, wasmBytes: this.wasmBytes });
+      try {
+        this.exports.zrowui_wasm_tick(performance.now());
+      } catch (err) {
+        console.error('[zrowui-wasm] initial tick error:', err);
+      }
+      this.emitTelemetry();
       this.startLoop();
       return true;
     } catch (err) {
@@ -315,16 +370,7 @@ export class ZrowuiWasmHost {
       }
       if (now - this.lastTelemetryAt > 180) {
         this.lastTelemetryAt = now;
-        this.onTelemetry?.({
-          wasmBytes: this.wasmBytes,
-          instances: this.lastInstances,
-          batches: this.lastBatches,
-          frameMs: this.lastFrameMs,
-          widthPt: this.widthPt,
-          heightPt: this.heightPt,
-          dpr: this.dpr,
-          backend: 'WebGL2',
-        });
+        this.emitTelemetry();
       }
       this.rafId = requestAnimationFrame(tick);
     };
@@ -346,7 +392,7 @@ export class ZrowuiWasmHost {
   private pushText(text: string): void {
     if (!this.exports || !text) return;
     const bytes = encoder.encode(text);
-    const ptr = this.exports.blood_alloc(bytes.byteLength);
+    const ptr = this.exports.blood_alloc(bytes.byteLength, 16);
     if (ptr === 0) return;
     // Re-read memory.buffer after blood_alloc in case memory grew.
     const dst = new Uint8Array(this.exports.memory.buffer, ptr, bytes.byteLength);
@@ -394,7 +440,7 @@ export class ZrowuiWasmHost {
 
   private onKeyDown = (e: KeyboardEvent): void => {
     if (!this.exports) return;
-    const code = keyCodeFromEvent(e.code);
+    const code = domKeyCodeForWasm(e);
     if (
       e.key === 'ArrowUp' ||
       e.key === 'ArrowDown' ||
@@ -414,7 +460,7 @@ export class ZrowuiWasmHost {
 
   private onKeyUp = (e: KeyboardEvent): void => {
     if (!this.exports) return;
-    this.exports.zrowui_wasm_key(0, keyCodeFromEvent(e.code), modifierBits(e));
+    this.exports.zrowui_wasm_key(0, domKeyCodeForWasm(e), modifierBits(e));
   };
 
   private onImeInput = (): void => {

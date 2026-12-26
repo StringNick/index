@@ -254,7 +254,7 @@ function buildHero(
   varSpan.textContent = 'Scene: orbital';
 
   const tcSpan = document.createElement('span');
-  tcSpan.textContent = 'Blood 0.0.23 · 50 pkgs';
+  tcSpan.textContent = 'Blood 0.0.23 · 51 pkgs · 10,771 fns';
 
   readout.append(backendSpan, varSpan, tcSpan);
   foot.append(scrollCue, readout);
@@ -276,7 +276,7 @@ function buildTargetsBand(): HTMLElement {
     'targets',
     'Six native targets',
     'One pure-Blood UI tree compiles across desktop, mobile, and browser hosts without shipping JavaScript in native binaries.',
-    '50 pkg/* members\n9 app/* targets\nABI_HASH 0x9dd9a725',
+    '51 pkg/* members\n11 app/* targets\n10,771 public fns\nABI_HASH 0x9dd9a725',
   );
 
   const wrap = document.createElement('div');
@@ -662,8 +662,8 @@ function boot(): void {
   const demoBand = makeBand(
     'demo',
     'Live WebAssembly',
-    'Real zrowui-blood frames drawn directly in WebGL2 from the canonical 64-byte Instance and 36-byte Batch ABI.',
-    'ABI v1 · WebGL2\nR8 glyph mask atlas\nRGBA8 color atlas',
+    'Real zrowui-blood frames drawn from the canonical 64-byte Instance and 36-byte Batch ABI via WebGL2 or Canvas2D fallback.',
+    'ABI v1 · WebGL2 / Canvas2D\nR8 glyph mask atlas\nRGBA8 color atlas',
   );
   mountDemoStudio(demoBand.stage);
 

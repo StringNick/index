@@ -3,6 +3,7 @@
 // so vertex and fragment shaders can random-access KIND_EXT rows and clip chains without SSBOs.
 
 import { BATCH_STRIDE_BYTES, INSTANCE_STRIDE_BYTES } from './abi';
+import type { ZrowuiRenderer } from './renderer';
 
 const INST_PER_ROW = 256;
 const TEX_WIDTH = INST_PER_ROW * 4; // 1024 texels
@@ -417,7 +418,8 @@ function makeEmptyTexture(gl: WebGL2RenderingContext, isR8: boolean): WebGLTextu
   return tex;
 }
 
-export class ZrowuiWebGL2Renderer {
+export class ZrowuiWebGL2Renderer implements ZrowuiRenderer {
+  readonly backend = 'WebGL2' as const;
   private gl: WebGL2RenderingContext;
   private prog: WebGLProgram;
   private vao: WebGLVertexArrayObject;

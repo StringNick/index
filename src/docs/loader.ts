@@ -229,6 +229,7 @@ export async function loadDocs(): Promise<LoadDocsResult> {
     ? ['./docs/docs.json', './docs.json']
     : ['./docs.json', '../docs/docs.json'];
 
+  let lastError: string | null = null;
   for (const url of candidates) {
     try {
       const resp = await fetch(url, { cache: 'no-cache' });
@@ -236,7 +237,10 @@ export async function loadDocs(): Promise<LoadDocsResult> {
       const ct = resp.headers.get('content-type') ?? '';
       if (ct.includes('text/html')) continue;
       const raw = (await resp.json()) as RawObj;
-      if (!raw || typeof raw !== 'object') continue;
+      if (!raw || typeof raw !== 'object') {
+        lastError = `Invalid docs JSON payload from ${url}`;
+        continue;
+      }
 
       const rawTargets = Array.isArray(raw.platforms)
         ? raw.platforms
@@ -271,9 +275,12 @@ export async function loadDocs(): Promise<LoadDocsResult> {
         filmMarkdown: typeof raw.film === 'string' ? raw.film : str(raw.filmMarkdown) || undefined,
       };
       return { status: 'ok', bundle };
-    } catch {
-      // try next candidate
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
     }
+  }
+  if (lastError) {
+    return { status: 'error', message: lastError };
   }
   return { status: 'missing', url: candidates[0] };
 }

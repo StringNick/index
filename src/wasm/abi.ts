@@ -38,7 +38,7 @@ export const enum WasmCommand {
 export interface ZrowuiWasmExports {
   memory: WebAssembly.Memory;
   __wasm_call_ctors?: () => void;
-  blood_alloc: (size: number) => number;
+  blood_alloc: (size: number, align: number) => number;
   blood_free: (ptr: number, size: number) => void;
   zrowui_wasm_init: (widthPt: number, heightPt: number, dpr: number, dark: number) => number;
   zrowui_wasm_resize: (widthPt: number, heightPt: number, dpr: number) => void;

@@ -97,7 +97,7 @@ function renderOverview(bundle: DocsBundle, article: HTMLElement): void {
   const chips = [
     `Blood ${bundle.toolchain}`,
     `${st?.packageCount ?? bundle.packages.length} packages`,
-    `${st?.appCount ?? 9} apps`,
+    `${st?.appCount ?? 11} apps`,
     `${st?.skillCount ?? bundle.guides.length} guides`,
     `${st?.cliCommandCount ?? (bundle.cli.length || CLI_COMMANDS.length)} CLI subcommands`,
   ];
@@ -821,12 +821,27 @@ async function boot(): Promise<void> {
     const ov = makeNavGroup('Overview', null, true);
     ov.list.appendChild(makeNavLink('Status', '#overview'));
     sidebar.appendChild(ov.details);
-    renderUnavailable(article);
+    if (res.status === 'error') {
+      const box = document.createElement('div');
+      box.className = 'docs-notice';
+      const h2 = document.createElement('h2');
+      h2.textContent = 'Failed to load documentation bundle';
+      const p = document.createElement('p');
+      p.textContent = res.message;
+      box.append(h2, p);
+      article.appendChild(box);
+    } else {
+      renderUnavailable(article);
+    }
     return;
   }
 
   const bundle = res.bundle;
-  const searchIndex = buildSearchIndex(bundle);
+  let searchIndex: SearchHit[] | null = null;
+  const ensureSearchIndex = (): SearchHit[] => {
+    if (!searchIndex) searchIndex = buildSearchIndex(bundle);
+    return searchIndex;
+  };
 
   // Build sidebar groups
   const gOverview = makeNavGroup('Overview', null, true);
@@ -987,8 +1002,12 @@ async function boot(): Promise<void> {
     });
   };
 
+  searchInput.addEventListener('focus', () => {
+    ensureSearchIndex();
+  });
+
   searchInput.addEventListener('input', () => {
-    currentHits = runSearch(searchIndex, searchInput.value);
+    currentHits = runSearch(ensureSearchIndex(), searchInput.value);
     selectedIdx = 0;
     paintResults();
   });
@@ -1035,6 +1054,31 @@ async function boot(): Promise<void> {
   });
 
   renderRoute();
+
+  // Warm the search index lazily during idle time without blocking initial sidebar or article paint.
+  const winIdle = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+  };
+  if (typeof winIdle.requestIdleCallback === 'function') {
+    winIdle.requestIdleCallback(() => ensureSearchIndex(), { timeout: 2500 });
+  } else {
+    window.setTimeout(() => ensureSearchIndex(), 1200);
+  }
 }
 
-void boot();
+void boot().catch((err) => {
+  const root = document.getElementById('docs-app');
+  if (!root) return;
+  const msg = err instanceof Error ? err.message : String(err);
+  const main = root.querySelector('.docs-article') ?? root;
+  main.textContent = '';
+  const box = document.createElement('div');
+  box.className = 'docs-notice';
+  box.style.margin = '40px auto';
+  const h2 = document.createElement('h2');
+  h2.textContent = 'Documentation reader error';
+  const p = document.createElement('p');
+  p.textContent = msg;
+  box.append(h2, p);
+  main.appendChild(box);
+});
