@@ -1,0 +1,19 @@
+{
+  "name": "zrowui-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Minimalist cosmic WebGPU landing page, live WASM demos, and Blood-sourced API docs for zrowui-blood",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173",
+    "typecheck": "tsc --noEmit",
+    "gen:docs": "python3 ../zrowui-blood/tools/gen_web_docs.py --root ../zrowui-blood --out ./public/docs/docs.json",
+    "check:docs": "python3 ../zrowui-blood/tools/gen_web_docs.py --root ../zrowui-blood --out ./public/docs/docs.json --check"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2",
+    "vite": "^6.2.2"
+  }
+}
