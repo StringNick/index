@@ -1,349 +1,388 @@
 import { WasmCommand } from '../wasm/abi';
-import { ZrowuiWasmHost, type HostStatus, type WasmTelemetry } from '../wasm/host';
+import { ZrowuiWasmHost, type HostActivity, type HostStatus, type WasmTelemetry } from '../wasm/host';
 import { feel } from '../audio/feel';
 import { icons } from '../shared/icons';
+import measured from './measured.json';
 
-type AppId = 'demo' | 'workbench';
-type ChromeId = 'macos' | 'linux' | 'browser';
+type AppId = 'zrow3' | 'gallery';
 
-const APP_META: Record<AppId, { label: string; url: string; title: string; buildHint: string }> = {
-  demo: {
-    label: 'zrowui-blood',
-    url: './wasm/zrowui_demo.wasm',
-    title: 'zrowui-blood — Pure Blood Gallery',
-    buildHint: 'Place compiled zrowui_demo.wasm at public/wasm/zrowui_demo.wasm',
-  },
-  workbench: {
-    label: 'zrow3 Workbench',
+interface DemoApp {
+  label: string;
+  url: string;
+  /** Bytes a visitor downloads when the server compresses with Brotli. */
+  packed: number;
+  note: string;
+}
+
+const APPS: Record<AppId, DemoApp> = {
+  zrow3: {
+    label: 'zrow3',
     url: './wasm/zrow3_workbench.wasm',
-    title: 'zrow3 — Mock Desktop Workbench',
-    buildHint: 'Place compiled zrow3_workbench.wasm at public/wasm/zrow3_workbench.wasm',
+    packed: measured.wasm.zrow3.brotli,
+    note: 'zrow3 is a desktop workbench for coding agents. This window runs its interface packages with sample sessions held in memory.',
+  },
+  gallery: {
+    label: 'Components',
+    url: './wasm/zrowui_demo.wasm',
+    packed: measured.wasm.gallery.brotli,
+    note: 'Controls, layout, a long list and text input, written with the engine alone.',
   },
 };
 
-const DEMO_SCENES = [
-  { id: 0, label: 'Controls & Springs' },
-  { id: 1, label: 'Flex Layout' },
-  { id: 2, label: 'Virtual List 10K' },
-  { id: 3, label: 'Input & Vectors' },
-];
+const SCENE_COUNT = 4;
+export const LIST_SCENE = 2;
 
-function formatBytes(bytes: number): string {
-  if (bytes <= 0) return '—';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MiB`;
+interface Shortcut {
+  label: string;
+  code: string;
+  mods: { meta: true; shift?: boolean };
 }
 
-export function mountDemoStudio(container: HTMLElement): () => void {
-  let activeApp: AppId = 'demo';
-  let activeScene = 0;
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const demoParam = params.get('demo');
-    if (demoParam === 'zrow3' || demoParam === 'workbench') activeApp = 'workbench';
-    const q = params.get('scene');
-    if (q !== null) {
-      const parsed = Number.parseInt(q, 10);
-      if (parsed >= 0 && parsed < DEMO_SCENES.length) activeScene = parsed;
-    }
-  } catch {
-    // ignore URL parse errors
-  }
-  let activeChrome: ChromeId = 'macos';
-  let darkTheme = true;
+const SHORTCUTS: Shortcut[] = [
+  { label: 'Every command', code: 'KeyK', mods: { meta: true } },
+  { label: 'Go to file', code: 'KeyP', mods: { meta: true } },
+  { label: 'Search in files', code: 'KeyF', mods: { meta: true, shift: true } },
+  { label: 'Split the pane', code: 'Backslash', mods: { meta: true } },
+  { label: 'Hide the sidebar', code: 'KeyB', mods: { meta: true } },
+];
 
-  const toolbar = document.createElement('div');
-  toolbar.className = 'wasm-toolbar';
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
-  const appGroup = document.createElement('div');
-  appGroup.className = 'seg-group';
-  appGroup.setAttribute('role', 'group');
-  appGroup.setAttribute('aria-label', 'WASM application');
+function keyCaps(s: Shortcut): string {
+  const key = s.code === 'Backslash' ? '\\' : s.code.slice(3);
+  if (isMac) return `${s.mods.shift ? '⇧' : ''}⌘${key}`;
+  return `Ctrl ${s.mods.shift ? 'Shift ' : ''}${key}`;
+}
 
-  const appBtns = new Map<AppId, HTMLButtonElement>();
-  for (const id of ['demo', 'workbench'] as AppId[]) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'seg-btn';
-    b.textContent = APP_META[id].label;
-    b.setAttribute('data-cue', 'none');
-    b.setAttribute('aria-pressed', String(id === activeApp));
-    b.addEventListener('click', (ev) => {
-      if (id === activeApp) return;
-      activeApp = id;
+export function formatBytes(bytes: number): string {
+  const mib = bytes / (1024 * 1024);
+  return mib >= 1 ? `${mib.toFixed(1)} MiB` : `${Math.round(bytes / 1024)} KiB`;
+}
+
+const ACTIVITY_TEXT: Record<HostActivity, string> = {
+  empty: 'Stopped, memory released',
+  drawing: 'Drawing',
+  asleep: 'At rest, nothing is drawn',
+  held: 'Paused',
+};
+
+const MIN_W = 320;
+const MIN_H = 380;
+const SIZES: { label: string; w: number }[] = [
+  { label: 'Phone', w: 390 },
+  { label: 'Tablet', w: 820 },
+  { label: 'Full width', w: Infinity },
+];
+
+function button(cls: string, html: string, onClick: (ev: MouseEvent) => void): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = cls;
+  b.innerHTML = html;
+  b.setAttribute('data-cue', 'none');
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function div(cls: string, ...kids: Node[]): HTMLDivElement {
+  const el = document.createElement('div');
+  el.className = cls;
+  el.append(...kids);
+  return el;
+}
+
+export interface DemoStudio {
+  /** Brings a scene of the gallery to the window and scrolls to it. */
+  showScene(scene: number): void;
+}
+
+/**
+ * The window with a live app in it. One module at a time: the one that is left is freed, and nothing runs while the window is out of
+ * sight, paused or stopped.
+ */
+export function mountDemoStudio(container: HTMLElement): DemoStudio {
+  const params = new URLSearchParams(window.location.search);
+  let app: AppId = params.has('scene') || params.get('demo') === 'gallery' ? 'gallery' : 'zrow3';
+  let scene = Math.min(SCENE_COUNT - 1, Math.max(0, Number.parseInt(params.get('scene') ?? '0', 10) || 0));
+  let dark = true;
+  /** The visitor wants it to run; false after Stop. */
+  let wanted = !window.matchMedia('(max-width: 720px)').matches;
+  let started = false;
+
+  // The window.
+  const win = div('app-window');
+  const lights = div('lights');
+  const stopLight = button('light light-stop', '', () => stop());
+  const pauseLight = button('light light-pause', '', () => togglePause());
+  const wideLight = button('light light-wide', '', () => setWidth(win.offsetWidth >= maxWidth() - 1 ? 820 : Infinity));
+  stopLight.setAttribute('aria-label', 'Stop the demo and free its memory');
+  pauseLight.setAttribute('aria-label', 'Pause the demo');
+  wideLight.setAttribute('aria-label', 'Switch between full width and a smaller window');
+  for (const l of [stopLight, pauseLight, wideLight]) l.title = l.getAttribute('aria-label') ?? '';
+  lights.append(stopLight, pauseLight, wideLight);
+
+  const tabs = div('app-tabs');
+  tabs.setAttribute('role', 'group');
+  tabs.setAttribute('aria-label', 'App in the window');
+  const tabOf = new Map<AppId, HTMLButtonElement>();
+  for (const id of Object.keys(APPS) as AppId[]) {
+    const b = button('app-tab', APPS[id].label, (ev) => {
       feel.play('pick', feel.panFromEvent(ev));
-      updateControls();
-      void loadActive();
+      open(id);
     });
-    appBtns.set(id, b);
-    appGroup.appendChild(b);
+    tabOf.set(id, b);
+    tabs.appendChild(b);
   }
 
-  const rightControls = document.createElement('div');
-  rightControls.className = 'wasm-toolbar-group';
-
-  const chromeGroup = document.createElement('div');
-  chromeGroup.className = 'seg-group';
-  chromeGroup.setAttribute('role', 'group');
-  chromeGroup.setAttribute('aria-label', 'Window frame');
-  const chromeBtns = new Map<ChromeId, HTMLButtonElement>();
-  for (const [id, label] of [
-    ['macos', 'macOS'],
-    ['linux', 'Linux'],
-    ['browser', 'Browser'],
-  ] as [ChromeId, string][]) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'seg-btn';
-    b.textContent = label;
-    b.setAttribute('data-cue', 'none');
-    b.setAttribute('aria-pressed', String(id === activeChrome));
-    b.addEventListener('click', (ev) => {
-      activeChrome = id;
-      feel.play('pick', feel.panFromEvent(ev));
-      renderChrome();
-    });
-    chromeBtns.set(id, b);
-    chromeGroup.appendChild(b);
-  }
-
-  const themeBtn = document.createElement('button');
-  themeBtn.type = 'button';
-  themeBtn.className = 'seg-btn';
-  themeBtn.style.border = '1px solid var(--rule)';
-  themeBtn.style.background = 'var(--bg-inset)';
-  themeBtn.setAttribute('data-cue', 'none');
-  const renderThemeBtn = () => {
-    themeBtn.innerHTML = darkTheme ? `${icons.moon()}<span>Dark</span>` : `${icons.sun()}<span>Light</span>`;
-    themeBtn.setAttribute('aria-label', `Switch WASM demo theme. Currently ${darkTheme ? 'dark' : 'light'}.`);
-  };
-  themeBtn.addEventListener('click', (ev) => {
-    darkTheme = !darkTheme;
-    feel.play(darkTheme ? 'switch-off' : 'switch-on', feel.panFromEvent(ev));
-    renderThemeBtn();
-    host?.sendCommand(WasmCommand.SetTheme, darkTheme ? 0 : 1);
+  const themeBtn = button('quiet-btn', '', (ev) => {
+    dark = !dark;
+    feel.play(dark ? 'switch-off' : 'switch-on', feel.panFromEvent(ev));
+    host?.sendCommand(WasmCommand.SetTheme, dark ? 0 : 1);
+    sync();
   });
-  renderThemeBtn();
-
-  rightControls.appendChild(chromeGroup);
-  rightControls.appendChild(themeBtn);
-  toolbar.appendChild(appGroup);
-  toolbar.appendChild(rightControls);
-
-  // Scene bar (for zrowui_demo.wasm)
-  const sceneBar = document.createElement('div');
-  sceneBar.className = 'scene-bar';
-  const sceneGroup = document.createElement('div');
-  sceneGroup.className = 'seg-group';
-  sceneGroup.setAttribute('role', 'tablist');
-  sceneGroup.setAttribute('aria-label', 'Demo scenes');
-  const sceneBtns: HTMLButtonElement[] = [];
-  for (const sc of DEMO_SCENES) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'seg-btn';
-    b.setAttribute('role', 'tab');
-    b.setAttribute('data-cue', 'none');
-    b.textContent = sc.label;
-    b.setAttribute('aria-selected', String(sc.id === activeScene));
-    b.addEventListener('click', (ev) => {
-      activeScene = sc.id;
-      feel.play('pick', feel.panFromEvent(ev));
-      for (let i = 0; i < sceneBtns.length; i++) {
-        sceneBtns[i].setAttribute('aria-selected', String(i === activeScene));
-      }
-      host?.sendCommand(WasmCommand.SetScene, sc.id);
-    });
-    sceneBtns.push(b);
-    sceneGroup.appendChild(b);
-  }
-  const inputHint = document.createElement('span');
-  inputHint.className = 'mono';
-  inputHint.style.fontSize = '11px';
-  inputHint.style.color = 'var(--ink-muted)';
-  inputHint.textContent = 'Pointer, wheel, and keyboard routed directly into WASM';
-  sceneBar.appendChild(sceneGroup);
-  sceneBar.appendChild(inputHint);
-
-  // OS Frame + Canvas
-  const win = document.createElement('div');
-  win.className = 'wasm-window';
-  win.setAttribute('data-chrome', activeChrome);
-
-  const titlebar = document.createElement('div');
-  titlebar.className = 'wasm-titlebar';
-
-  const stage = document.createElement('div');
-  stage.className = 'wasm-stage';
+  const head = div('app-head', lights, tabs, themeBtn);
 
   const canvas = document.createElement('canvas');
-  canvas.className = 'wasm-canvas';
-  canvas.setAttribute('aria-label', 'Live zrowui-blood WebAssembly GPU canvas');
+  canvas.className = 'app-canvas';
+  const ime = document.createElement('input');
+  ime.type = 'text';
+  ime.className = 'app-ime';
+  ime.autocomplete = 'off';
+  ime.tabIndex = -1;
+  ime.setAttribute('aria-hidden', 'true');
 
-  const imeInput = document.createElement('input');
-  imeInput.type = 'text';
-  imeInput.className = 'wasm-ime-input';
-  imeInput.autocomplete = 'off';
-  imeInput.setAttribute('aria-hidden', 'true');
+  const veilText = document.createElement('p');
+  const veilBtn = button('btn-primary', '', () => run());
+  const veil = div('app-veil', veilText, veilBtn);
+  const stage = div('app-stage', canvas, ime, veil);
 
-  const overlay = document.createElement('div');
-  overlay.className = 'wasm-overlay';
-  const ovTitle = document.createElement('p');
-  ovTitle.className = 'wasm-overlay-title';
-  const ovDesc = document.createElement('p');
-  ovDesc.className = 'wasm-overlay-desc';
-  const ovCmd = document.createElement('code');
-  ovCmd.className = 'wasm-overlay-cmd';
-  const ovRetry = document.createElement('button');
-  ovRetry.type = 'button';
-  ovRetry.className = 'btn-secondary';
-  ovRetry.textContent = 'Retry load';
-  ovRetry.addEventListener('click', () => {
-    void loadActive();
+  const grips = (['left', 'right', 'bottom', 'corner'] as const).map((side) => {
+    const g = div(`grip grip-${side}`);
+    if (side === 'right' || side === 'bottom') {
+      g.tabIndex = 0;
+      g.setAttribute('role', 'separator');
+      g.setAttribute('aria-orientation', side === 'right' ? 'vertical' : 'horizontal');
+      g.setAttribute('aria-label', side === 'right' ? 'Width of the window, arrow keys change it' : 'Height of the window, arrow keys change it');
+      g.addEventListener('keydown', (e) => {
+        const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 40 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -40 : 0;
+        if (!step) return;
+        e.preventDefault();
+        if (side === 'right') setWidth(win.offsetWidth + step);
+        else setHeight(stage.offsetHeight + step);
+      });
+    }
+    g.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      g.setPointerCapture(e.pointerId);
+      const from = { x: e.clientX, y: e.clientY, w: win.offsetWidth, h: stage.offsetHeight };
+      win.classList.add('is-sizing');
+      const move = (m: PointerEvent) => {
+        // The window is centred: both sides move, so the side under the hand moves half as far.
+        const dx = (m.clientX - from.x) * 2;
+        if (side !== 'bottom') setWidth(from.w + (side === 'left' ? -dx : dx));
+        if (side === 'bottom' || side === 'corner') setHeight(from.h + m.clientY - from.y);
+      };
+      const end = () => {
+        win.classList.remove('is-sizing');
+        g.removeEventListener('pointermove', move);
+        g.removeEventListener('pointerup', end);
+        g.removeEventListener('pointercancel', end);
+      };
+      g.addEventListener('pointermove', move);
+      g.addEventListener('pointerup', end);
+      g.addEventListener('pointercancel', end);
+    });
+    return g;
   });
-  overlay.appendChild(ovTitle);
-  overlay.appendChild(ovDesc);
-  overlay.appendChild(ovCmd);
-  overlay.appendChild(ovRetry);
+  win.append(head, stage, ...grips);
 
-  stage.appendChild(canvas);
-  stage.appendChild(imeInput);
-  stage.appendChild(overlay);
+  // What can be done with it, and what it costs right now.
+  const actions = div('app-actions');
+  const readout = document.createElement('p');
+  readout.className = 'app-readout';
+  const pauseBtn = button('quiet-btn', '', () => togglePause());
+  const stopBtn = button('quiet-btn', '', () => (wanted ? stop() : run()));
+  const sizes = div('app-sizes');
+  const sizeBtns = SIZES.map((s) => {
+    const b = button('quiet-btn', s.label, (ev) => {
+      feel.play('pick', feel.panFromEvent(ev));
+      setWidth(s.w);
+    });
+    sizes.appendChild(b);
+    return b;
+  });
+  const foot = div('app-foot', readout, div('app-controls', sizes, pauseBtn, stopBtn));
+  const note = document.createElement('p');
+  note.className = 'app-note';
+  container.append(win, foot, actions, note);
 
-  // Telemetry bar
-  const telemetryBar = document.createElement('div');
-  telemetryBar.className = 'wasm-telemetry';
-  const tItems = document.createElement('div');
-  tItems.className = 'wasm-telemetry-items';
-  const tBackend = document.createElement('span');
-  const tSize = document.createElement('span');
-  const tInst = document.createElement('span');
-  const tBatch = document.createElement('span');
-  const tFrame = document.createElement('span');
-  tItems.append(tSize, tInst, tBatch, tFrame);
-  telemetryBar.append(tItems, tBackend);
-
-  function setTelemetry(t: WasmTelemetry | null): void {
-    const activeBackend = host?.getBackend() ?? 'WebGL2';
-    if (!t) {
-      tSize.innerHTML = 'WASM <strong>—</strong>';
-      tInst.innerHTML = 'Instances <strong>0</strong>';
-      tBatch.innerHTML = 'Batches <strong>0</strong>';
-      tFrame.innerHTML = 'Frame <strong>—</strong>';
-      tBackend.textContent = `${activeBackend} Host`;
-      return;
-    }
-    tSize.innerHTML = `WASM <strong>${formatBytes(t.wasmBytes)}</strong>`;
-    tInst.innerHTML = `Instances <strong>${t.instances.toLocaleString()}</strong>`;
-    tBatch.innerHTML = `Batches <strong>${t.batches}</strong>`;
-    tFrame.innerHTML = `Frame <strong>${t.frameMs.toFixed(2)} ms</strong>`;
-    tBackend.textContent = `${t.backend} · ${t.widthPt}×${t.heightPt} @${t.dpr.toFixed(1)}x`;
+  function maxWidth(): number {
+    return container.clientWidth;
+  }
+  function setWidth(w: number): void {
+    const next = Math.max(Math.min(MIN_W, maxWidth()), Math.min(maxWidth(), w));
+    win.style.width = next >= maxWidth() - 1 ? '100%' : `${Math.round(next)}px`;
+    syncSizes();
+  }
+  function setHeight(h: number): void {
+    stage.style.height = `${Math.round(Math.max(MIN_H, Math.min(window.innerHeight * 1.2, h)))}px`;
+  }
+  function syncSizes(): void {
+    const w = win.offsetWidth;
+    SIZES.forEach((s, i) => sizeBtns[i].setAttribute('aria-pressed', String(Math.abs(Math.min(s.w, maxWidth()) - w) < 2)));
   }
 
-  function renderChrome(): void {
-    win.setAttribute('data-chrome', activeChrome);
-    for (const [id, b] of chromeBtns) {
-      b.setAttribute('aria-pressed', String(id === activeChrome));
-    }
-    const meta = APP_META[activeApp];
-    titlebar.textContent = '';
-    if (activeChrome === 'macos') {
-      const lights = document.createElement('div');
-      lights.className = 'chrome-lights';
-      lights.innerHTML = '<span class="chrome-light close"></span><span class="chrome-light min"></span><span class="chrome-light max"></span>';
-      const title = document.createElement('span');
-      title.textContent = meta.title;
-      const spacer = document.createElement('span');
-      spacer.style.width = '44px';
-      titlebar.append(lights, title, spacer);
-    } else if (activeChrome === 'linux') {
-      const title = document.createElement('span');
-      title.textContent = `${meta.title} — Wayland / ${host?.getBackend() ?? 'WebGL2'}`;
-      const btns = document.createElement('span');
-      btns.className = 'chrome-linux-btns';
-      btns.textContent = '—  □  ×';
-      titlebar.append(title, btns);
+  let last: WasmTelemetry | null = null;
+  function syncReadout(): void {
+    const activity = last?.activity ?? 'empty';
+    win.dataset.activity = activity;
+    if (last && activity !== 'held' && last.fps > 0) {
+      const each = last.frameMs > 0 ? `, ${last.frameMs.toFixed(1)} ms each` : '';
+      readout.textContent = `${last.fps} ${last.fps === 1 ? 'frame' : 'frames'} in the last second${each}`;
     } else {
-      const url = document.createElement('span');
-      url.className = 'chrome-url';
-      url.textContent = `https://zrowui.dev/demo/${activeApp}.wasm`;
-      const badge = document.createElement('span');
-      badge.className = 'mono';
-      badge.style.fontSize = '11px';
-      badge.textContent = 'ABI v1';
-      titlebar.append(url, badge);
+      readout.textContent = ACTIVITY_TEXT[activity];
     }
   }
 
-  function updateControls(): void {
-    for (const [id, b] of appBtns) {
-      b.setAttribute('aria-pressed', String(id === activeApp));
+  function sync(): void {
+    for (const [id, b] of tabOf) b.setAttribute('aria-pressed', String(id === app));
+    canvas.setAttribute('aria-label', `${APPS[app].label}, a live app drawn by zrowui. Escape, then Tab leaves it.`);
+    themeBtn.innerHTML = dark ? icons.moon() : icons.sun();
+    themeBtn.setAttribute('aria-label', dark ? 'Light theme' : 'Dark theme');
+    themeBtn.title = themeBtn.getAttribute('aria-label') ?? '';
+    const paused = host?.isHeldBy('visitor') ?? false;
+    pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+    pauseBtn.disabled = !wanted;
+    pauseLight.disabled = !wanted;
+    stopBtn.textContent = wanted ? 'Stop' : 'Start';
+    note.textContent = APPS[app].note;
+
+    actions.textContent = '';
+    // The scenes have their own tabs inside the window.
+    actions.hidden = app === 'gallery';
+    if (app === 'zrow3') {
+      for (const s of SHORTCUTS) {
+        const b = button('try-btn', `${s.label} <kbd>${keyCaps(s)}</kbd>`, (ev) => {
+          feel.play('pick', feel.panFromEvent(ev));
+          ensureRunning();
+          canvas.focus({ preventScroll: true });
+          host?.pressKey(s.code, s.mods);
+        });
+        actions.appendChild(b);
+      }
     }
-    sceneBar.hidden = activeApp !== 'demo';
-    renderChrome();
+    syncSizes();
+    syncReadout();
   }
 
-  function handleStatus(s: HostStatus): void {
-    if (s.state === 'ready') {
-      overlay.hidden = true;
-      tSize.innerHTML = `WASM <strong>${formatBytes(s.wasmBytes)}</strong>`;
-      return;
-    }
-    overlay.hidden = false;
+  function onStatus(s: HostStatus): void {
+    veil.hidden = s.state === 'ready';
+    veilBtn.hidden = s.state === 'loading';
     if (s.state === 'loading') {
-      ovTitle.textContent = `Loading ${APP_META[activeApp].label} module...`;
-      ovDesc.textContent = `Instantiating WebAssembly binary and binding the 64-byte Instance / 36-byte Batch ${host?.getBackend() ?? 'WebGL2'} host.`;
-      ovCmd.hidden = true;
-      ovRetry.hidden = true;
+      veilText.textContent = `Loading ${APPS[app].label}, ${formatBytes(APPS[app].packed)}`;
     } else if (s.state === 'missing') {
-      ovTitle.textContent = `${APP_META[activeApp].label} artifact not built yet`;
-      ovDesc.textContent =
-        `The ${host?.getBackend() ?? 'WebGL2'} WASM32 runtime host is mounted and ready. Once the module artifact exists at the path below, this canvas boots immediately with zero page changes.`;
-      ovCmd.hidden = false;
-      ovCmd.textContent = APP_META[activeApp].buildHint;
-      ovRetry.hidden = false;
-      setTelemetry(null);
+      veilText.textContent = `The module of ${APPS[app].label} is not on this server.`;
+      veilBtn.textContent = 'Try again';
     } else if (s.state === 'error') {
-      ovTitle.textContent = 'Unable to initialize WASM host';
-      ovDesc.textContent = s.message;
-      ovCmd.hidden = false;
-      ovCmd.textContent = s.url;
-      ovRetry.hidden = false;
-      setTelemetry(null);
+      veilText.textContent = `The demo stopped: ${s.message}`;
+      veilBtn.textContent = 'Start again';
     }
   }
-
-  win.append(titlebar, stage, telemetryBar);
-  container.append(toolbar, sceneBar, win);
 
   let host: ZrowuiWasmHost | null = null;
   try {
-    host = new ZrowuiWasmHost(canvas, imeInput, {
-      onTelemetry: (t) => setTelemetry(t),
-      onStatus: handleStatus,
+    host = new ZrowuiWasmHost(canvas, ime, {
+      onStatus,
+      onTelemetry: (t) => {
+        last = t;
+        syncReadout();
+      },
     });
-  } catch (err) {
-    handleStatus({
-      state: 'error',
-      url: APP_META[activeApp].url,
-      message: err instanceof Error ? err.message : 'Neither WebGL2 nor Canvas2D context could be created.',
-    });
+  } catch {
+    onStatus({ state: 'error', url: '', message: 'this browser gives no WebGL2 and no 2D canvas.' });
+    veilBtn.hidden = true;
   }
-  updateControls();
-  setTelemetry(null);
 
-  async function loadActive(): Promise<void> {
+  function showStart(): void {
+    veil.hidden = false;
+    veilBtn.hidden = false;
+    veilText.textContent = `${APPS[app].label} is stopped. It is ${formatBytes(APPS[app].packed)} to load, once.`;
+    veilBtn.textContent = `Start ${APPS[app].label}`;
+  }
+
+  async function start(): Promise<void> {
     if (!host) return;
-    await host.load(APP_META[activeApp].url, darkTheme);
-    if (activeApp === 'demo') {
-      host.sendCommand(WasmCommand.SetScene, activeScene);
-    }
+    started = true;
+    const ok = await host.load(APPS[app].url, dark, app === 'zrow3');
+    if (ok && app === 'gallery') host.sendCommand(WasmCommand.SetScene, scene);
+    sync();
   }
 
-  void loadActive();
+  function run(): void {
+    wanted = true;
+    host?.release('visitor');
+    void start();
+    sync();
+  }
+  function stop(): void {
+    wanted = false;
+    started = false;
+    host?.release('visitor');
+    host?.unload();
+    showStart();
+    sync();
+  }
+  function togglePause(): void {
+    if (!host || !wanted) return;
+    if (host.isHeldBy('visitor')) host.release('visitor');
+    else host.hold('visitor');
+    sync();
+  }
+  function ensureRunning(): void {
+    if (!wanted || !started) run();
+    else if (host?.isHeldBy('visitor')) togglePause();
+  }
+  function open(id: AppId): void {
+    if (id === app) return;
+    app = id;
+    run();
+  }
 
-  return () => {
-    host?.dispose();
+  // Loads when the window is near, runs only while it is seen.
+  host?.hold('away');
+  new IntersectionObserver(
+    ([entry]) => {
+      if (entry.isIntersecting) {
+        if (wanted && !started) void start();
+        host?.release('away');
+      } else {
+        host?.hold('away');
+      }
+    },
+    { rootMargin: '80px' },
+  ).observe(win);
+  const onVisibility = () => (document.hidden ? host?.hold('hidden') : host?.release('hidden'));
+  document.addEventListener('visibilitychange', onVisibility);
+  onVisibility();
+  new ResizeObserver(syncSizes).observe(container);
+
+  if (!wanted) showStart();
+  else veil.hidden = true;
+  sync();
+
+  return {
+    showScene(next: number): void {
+      scene = next;
+      container.scrollIntoView({ block: 'start' });
+      if (app === 'gallery' && started) {
+        ensureRunning();
+        host?.sendCommand(WasmCommand.SetScene, next);
+        sync();
+      } else {
+        app = 'gallery';
+        run();
+      }
+    },
   };
 }

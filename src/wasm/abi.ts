@@ -33,6 +33,8 @@ export const enum WasmCommand {
   SetTheme = 2, // 0 = dark, 1 = light
   TriggerAction = 3,
   Reset = 4,
+  /** 1 when the canvas has the keyboard, 0 when it loses it. A module that does not know it ignores it. */
+  TakeKeys = 5,
 }
 
 export interface ZrowuiWasmExports {

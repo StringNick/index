@@ -107,6 +107,7 @@ async function createHarness(fileName: string) {
   let exports!: WasmExports;
   let nowMs = 1000;
   let lastFrame: FrameSnapshot | null = null;
+  let drawn = 0;
   const cues: string[] = [];
   const logs: string[] = [];
 
@@ -123,6 +124,7 @@ async function createHarness(fileName: string) {
       clearB: number,
       clearA: number,
     ) => {
+      drawn += 1;
       let minX = Number.POSITIVE_INFINITY;
       let minY = Number.POSITIVE_INFINITY;
       let rootRect: FrameSnapshot['rootRect'] = null;
@@ -231,6 +233,7 @@ async function createHarness(fileName: string) {
     pushText,
     click,
     frame,
+    drawn: () => drawn,
     cues,
     logs,
   };
@@ -308,8 +311,8 @@ async function testDemoWasm(): Promise<void> {
   // Text insert on Scene 3 updates instances
   h.exports.zrowui_wasm_command(1, 3);
   h.tick();
-  // Focus the editable text field in the left card ({x: 35, y: 167, w: 360, h: 40}).
-  h.click(215, 187);
+  // Focus the editable text field.
+  h.click(250, 173);
   h.tick();
   const s3Before = h.frame().instCount;
   h.pushText('Hello Blood!');
@@ -368,12 +371,15 @@ async function testWorkbenchWasm(): Promise<void> {
     `${afterSidebar} -> ${afterNewSession}`,
   );
 
-  // Text insert + Enter triggers multi-frame streaming (wantsNextFrame bit 1: true -> false)
+  // Text insert + Enter starts a reply: frames now (bit 1) or at a time (bit 2) until it is whole, then neither.
   h.pushText('Explain HitGrid');
   h.tick();
   const afterText = h.frame().instCount;
   h.exports.zrowui_wasm_key(1, 13, 0);
   h.exports.zrowui_wasm_key(0, 13, 0);
+  // Without the keyboard no caret blinks: what is left is the reply.
+  h.exports.zrowui_wasm_command(5, 0);
+  h.exports.zrowui_wasm_pointer(3, 0, 0, 0, 0);
 
   let sawTrue = false;
   let sawFalse = false;
@@ -381,7 +387,7 @@ async function testWorkbenchWasm(): Promise<void> {
   const distinctInsts = new Set<number>();
   for (let i = 0; i < 160; i++) {
     const bits = h.tick(50);
-    const wantsNext = (bits & 2) !== 0;
+    const wantsNext = (bits & 6) !== 0;
     distinctInsts.add(h.frame().instCount);
     if (wantsNext) {
       sawTrue = true;
@@ -405,6 +411,43 @@ async function testWorkbenchWasm(): Promise<void> {
     streamOk,
     `wantsNext true->false=${sawTrue}->${sawFalse}, frames=${distinctInsts.size}, settledAt=${settledTick}`,
   );
+
+  for (let i = 0; i < 40; i++) h.tick(100);
+  const drawnBefore = h.drawn();
+  let answers = 0;
+  for (let i = 0; i < 600; i++) answers |= h.tick(16);
+  record(
+    name,
+    'at rest: no frame and no timer for 10 s',
+    h.drawn() === drawnBefore && answers === 0,
+    `${h.drawn() - drawnBefore} frames, answer ${answers}`,
+  );
+
+  // Command+K, and Control+K for those without a Mac
+  h.exports.zrowui_wasm_command(5, 1);
+  h.tick();
+  for (const [label, mod] of [['Command+K', 8], ['Control+K', 2]] as const) {
+    const closed = h.frame().instCount;
+    h.exports.zrowui_wasm_key(1, 75, mod);
+    for (let i = 0; i < 30; i++) h.tick();
+    const open = h.frame().instCount;
+    h.exports.zrowui_wasm_key(1, 27, 0);
+    for (let i = 0; i < 30; i++) h.tick();
+    record(name, `${label} opens the palette, Escape closes it`, open > closed + 40 && h.frame().instCount < open, `${closed} -> ${open} -> ${h.frame().instCount}`);
+  }
+
+  // The log of 200,000 lines, in a window wide enough for it to be there from the start
+  h.exports.zrowui_wasm_resize(1280, 760, 1);
+  h.exports.zrowui_wasm_command(4, 0);
+  for (let i = 0; i < 30; i++) h.tick();
+  const top = h.frame().instCount;
+  let most = 0;
+  for (let i = 0; i < 400; i++) {
+    h.exports.zrowui_wasm_wheel(1100, 400, 0, 12_000, 0);
+    h.tick();
+    most = Math.max(most, h.frame().instCount);
+  }
+  record(name, '200,000 lines: the frame stays the same size to the end', most > 0 && most < top * 1.6, `top=${top}, most=${most}`);
 }
 
 async function main(): Promise<void> {

@@ -1,6 +1,7 @@
 import {
   CursorKind,
   PointerKind,
+  WasmCommand,
   type ZrowuiWasmEnvImports,
   type ZrowuiWasmExports,
 } from './abi';
@@ -9,6 +10,15 @@ import { ZrowuiCanvas2DRenderer } from './canvas2d';
 import type { WasmBackend, ZrowuiRenderer } from './renderer';
 import { modifierBits } from './keycodes';
 import { feel } from '../audio/feel';
+
+// By the place on the keyboard: `keyCode` of these differs between browsers.
+const SIGN_KEYS: Record<string, number> = {
+  Semicolon: 186, Equal: 187, Comma: 188, Minus: 189, Period: 190,
+  Slash: 191, BracketLeft: 219, Backslash: 220, BracketRight: 221,
+};
+
+// What a browser does with Command or Control that a visitor would miss more than the demo would.
+const BROWSER_KEYS = new Set(['KeyC', 'KeyV', 'KeyX', 'KeyR', 'KeyL', 'KeyT', 'KeyN', 'KeyW', 'KeyQ', 'Minus', 'Equal', 'Digit0', 'Tab']);
 
 function domKeyCodeForWasm(e: KeyboardEvent): number {
   switch (e.code) {
@@ -32,6 +42,7 @@ function domKeyCodeForWasm(e: KeyboardEvent): number {
       if (e.code.startsWith('Digit') && e.code.length === 6) {
         return e.code.charCodeAt(5);
       }
+      if (SIGN_KEYS[e.code]) return SIGN_KEYS[e.code];
       return e.keyCode || 0;
   }
 }
@@ -40,11 +51,55 @@ export interface WasmTelemetry {
   wasmBytes: number;
   instances: number;
   batches: number;
+  /** Median time of a whole tick that drew: view, layout, batches and the draw calls. */
   frameMs: number;
+  /** Frames drawn within the last second. */
+  fps: number;
+  activity: HostActivity;
   widthPt: number;
   heightPt: number;
   dpr: number;
   backend: WasmBackend;
+}
+
+/** `asleep`: running, with nothing to draw. `held`: paused by the visitor, or out of sight. */
+export type HostActivity = 'empty' | 'drawing' | 'asleep' | 'held';
+
+// The answer of `zrowui_wasm_tick`, see app/web_demo_wasm in zrow3.
+const TICK_DREW = 1;
+const TICK_AGAIN = 2;
+const TICK_LATER = 4;
+
+interface CompiledModule {
+  module: WebAssembly.Module;
+  bytes: number;
+}
+const compiled = new Map<string, Promise<CompiledModule>>();
+
+class MissingModule extends Error {
+  constructor(readonly status?: number) {
+    super('No WebAssembly module there.');
+  }
+}
+
+async function fetchModule(url: string): Promise<CompiledModule> {
+  const resp = await fetch(url);
+  if (!resp.ok) throw new MissingModule(resp.status);
+  const bytes = await resp.arrayBuffer();
+  // A development server answers a missing file with its index page.
+  if (bytes.byteLength < 8 || new DataView(bytes).getUint32(0) !== 0x0061736d) throw new MissingModule();
+  return { module: await WebAssembly.compile(bytes), bytes: bytes.byteLength };
+}
+
+/** Compiled once per page: going back to a demo costs a new instance, not a new download. */
+function compiledModule(url: string): Promise<CompiledModule> {
+  let entry = compiled.get(url);
+  if (!entry) {
+    entry = fetchModule(url);
+    compiled.set(url, entry);
+    entry.catch(() => compiled.delete(url));
+  }
+  return entry;
 }
 
 export type HostStatus =
@@ -92,8 +147,17 @@ export class ZrowuiWasmHost {
   private wasmBytes = 0;
   private lastInstances = 0;
   private lastBatches = 0;
-  private lastFrameMs = 0;
-  private lastTelemetryAt = 0;
+  private drew = false;
+  private frameTimes: number[] = [];
+  private frameStamps: number[] = [];
+  private statsTimer = 0;
+  private napTimer = 0;
+  private loadId = 0;
+  private holds = new Set<string>();
+  private activity: HostActivity = 'empty';
+  private leaves = false;
+  private controlIsCommand = false;
+  private touch: { id: number; x: number; y: number; moved: boolean } | null = null;
 
   private onTelemetry?: (t: WasmTelemetry) => void;
   private onStatus?: (s: HostStatus) => void;
@@ -167,7 +231,6 @@ export class ZrowuiWasmHost {
         dpr,
       ) => {
         if (!this.exports) return;
-        const t0 = performance.now();
         this.renderer.renderFrame(
           this.exports.memory.buffer,
           instPtr,
@@ -183,7 +246,7 @@ export class ZrowuiWasmHost {
         );
         this.lastInstances = instCount;
         this.lastBatches = batchCount;
-        this.lastFrameMs = performance.now() - t0;
+        this.drew = true;
         this.dpr = dpr || this.dpr;
       },
       text_measure: (fontId, sizePx, weight, ptr, len, outPtr) => {
@@ -264,83 +327,109 @@ export class ZrowuiWasmHost {
   }
 
   private emitTelemetry(): void {
+    const now = performance.now();
+    this.frameStamps = this.frameStamps.filter((t) => now - t < 1000);
+    const sorted = [...this.frameTimes].sort((a, b) => a - b);
     this.onTelemetry?.({
       wasmBytes: this.wasmBytes,
       instances: this.lastInstances,
       batches: this.lastBatches,
-      frameMs: this.lastFrameMs,
+      // The first frames load glyphs and say nothing about the rest.
+      frameMs: sorted.length >= 5 ? sorted[sorted.length >> 1] : 0,
+      fps: this.frameStamps.length,
+      activity: this.activity,
       widthPt: this.widthPt,
       heightPt: this.heightPt,
       dpr: this.dpr,
       backend: this.renderer.backend,
     });
+    // The readout goes to zero after the last frame, and then rests as well.
+    window.clearTimeout(this.statsTimer);
+    if (this.frameStamps.length > 0) {
+      this.statsTimer = window.setTimeout(() => this.emitTelemetry(), 250);
+    } else {
+      this.statsTimer = 0;
+    }
   }
 
-  async load(url: string, dark = this.dark): Promise<boolean> {
+  /** `macKeys`: the module knows the keys of a Mac only, so Control is given to it as Command on other systems. */
+  async load(url: string, dark = this.dark, macKeys = false): Promise<boolean> {
+    this.unload();
+    this.controlIsCommand = macKeys && !/Mac|iPhone|iPad/.test(navigator.platform);
     this.dark = dark;
-    this.stopLoop();
-    this.exports = null;
+    const id = this.loadId;
+    const stale = () => this.disposed || id !== this.loadId;
     this.onStatus?.({ state: 'loading', url });
-
-    let resp: Response;
     try {
-      resp = await fetch(url, { cache: 'no-cache' });
-    } catch (err) {
-      this.onStatus?.({
-        state: 'error',
-        url,
-        message: err instanceof Error ? err.message : 'Network error loading WASM module.',
-      });
-      return false;
-    }
-
-    if (!resp.ok) {
-      this.onStatus?.({ state: 'missing', url, status: resp.status });
-      return false;
-    }
-
-    const ct = resp.headers.get('content-type') ?? '';
-    const bytes = await resp.arrayBuffer();
-    if (bytes.byteLength < 8 || ct.includes('text/html')) {
-      this.onStatus?.({ state: 'missing', url });
-      return false;
-    }
-    const magic = new Uint8Array(bytes, 0, 4);
-    if (magic[0] !== 0x00 || magic[1] !== 0x61 || magic[2] !== 0x73 || magic[3] !== 0x6d) {
-      this.onStatus?.({ state: 'missing', url });
-      return false;
-    }
-
-    try {
-      const env = this.makeEnv();
-      const { instance } = await WebAssembly.instantiate(bytes, { env } as unknown as WebAssembly.Imports);
-      if (this.disposed) return false;
+      const { module, bytes } = await compiledModule(url);
+      if (stale()) return false;
+      const instance = await WebAssembly.instantiate(module, { env: this.makeEnv() } as unknown as WebAssembly.Imports);
+      if (stale()) return false;
       this.exports = instance.exports as unknown as ZrowuiWasmExports;
-      this.wasmBytes = bytes.byteLength;
+      this.wasmBytes = bytes;
       this.exports.__wasm_call_ctors?.();
       this.measureSize();
-      this.exports.zrowui_wasm_init(this.widthPt, this.heightPt, this.dpr, this.dark ? 1 : 0);
-      this.onStatus?.({ state: 'ready', url, wasmBytes: this.wasmBytes });
-      try {
-        this.exports.zrowui_wasm_tick(performance.now());
-      } catch (err) {
-        console.error('[zrowui-wasm] initial tick error:', err);
-      }
-      this.emitTelemetry();
-      this.startLoop();
+      const code = this.exports.zrowui_wasm_init(this.widthPt, this.heightPt, this.dpr, this.dark ? 1 : 0);
+      if (code !== 0) throw new Error(`The module did not start (code ${code}).`);
+      this.onStatus?.({ state: 'ready', url, wasmBytes: bytes });
+      this.tellKeys();
+      // The first frame is there even when the demo is held.
+      this.step(performance.now());
       return true;
     } catch (err) {
-      this.onStatus?.({
-        state: 'error',
-        url,
-        message: err instanceof Error ? err.message : String(err),
-      });
+      if (stale()) return false;
+      this.exports = null;
+      if (err instanceof MissingModule) {
+        this.onStatus?.({ state: 'missing', url, status: err.status });
+      } else {
+        this.onStatus?.({ state: 'error', url, message: err instanceof Error ? err.message : String(err) });
+      }
       return false;
     }
+  }
+
+  /** Lets the instance and its memory go. */
+  unload(): void {
+    this.loadId++;
+    this.stopLoop();
+    this.exports = null;
+    this.frameTimes = [];
+    this.frameStamps = [];
+    this.lastInstances = 0;
+    this.lastBatches = 0;
+    this.activity = 'empty';
+    this.emitTelemetry();
+  }
+
+  /** While anyone holds it, nothing runs: no frame, no timer, no input. */
+  hold(reason: string): void {
+    this.holds.add(reason);
+    this.stopLoop();
+    if (this.exports) this.setActivity('held');
+  }
+
+  release(reason: string): void {
+    if (this.holds.delete(reason)) this.wake();
+  }
+
+  isHeldBy(reason: string): boolean {
+    return this.holds.has(reason);
+  }
+
+  /** As if the visitor had pressed the keys. */
+  pressKey(code: string, mods: { meta?: boolean; shift?: boolean; alt?: boolean } = {}): void {
+    if (!this.live()) return;
+    const e = new KeyboardEvent('keydown', {
+      code, metaKey: mods.meta ?? false, shiftKey: mods.shift ?? false, altKey: mods.alt ?? false,
+    });
+    this.live()?.zrowui_wasm_key(1, domKeyCodeForWasm(e), modifierBits(e));
+    this.wake();
   }
 
   sendCommand(cmdId: number, arg0: number): void {
     this.exports?.zrowui_wasm_command?.(cmdId, arg0);
+    if (this.holds.size > 0) this.step(performance.now());
+    else this.wake();
   }
 
   private measureSize(): void {
@@ -357,31 +446,69 @@ export class ZrowuiWasmHost {
     this.exports?.zrowui_wasm_resize(this.widthPt, this.heightPt, this.dpr);
   }
 
-  private startLoop(): void {
-    if (this.rafId) return;
-    const tick = (now: number) => {
-      if (this.disposed || !this.exports) return;
-      try {
-        this.exports.zrowui_wasm_tick(now);
-      } catch (err) {
-        console.error('[zrowui-wasm] tick error:', err);
-        this.stopLoop();
-        return;
+  private onResize = (): void => {
+    this.measureSize();
+    // A canvas of a new size is blank until something is drawn: at once, or the window flickers under the hand.
+    if (this.exports) this.step(performance.now());
+  };
+
+  private setActivity(a: HostActivity): void {
+    if (a === this.activity) return;
+    this.activity = a;
+    this.emitTelemetry();
+  }
+
+  /** One turn of the module. It draws only when it has something new, and says when it wants to be asked again. */
+  private step(now: number): void {
+    if (this.disposed || !this.exports) return;
+    this.stopLoop();
+    this.drew = false;
+    const t0 = performance.now();
+    let answer = 0;
+    try {
+      answer = this.exports.zrowui_wasm_tick(now);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.unload();
+      this.onStatus?.({ state: 'error', url: '', message });
+      return;
+    }
+    if (this.drew && (answer & TICK_DREW) !== 0) {
+      this.frameTimes.push(performance.now() - t0);
+      if (this.frameTimes.length > 90) this.frameTimes.shift();
+      this.frameStamps.push(now);
+      if (!this.statsTimer) this.emitTelemetry();
+    }
+    if (this.holds.size > 0) {
+      this.setActivity('held');
+    } else if ((answer & TICK_AGAIN) !== 0) {
+      this.setActivity('drawing');
+      this.wake();
+    } else {
+      this.setActivity('asleep');
+      if ((answer & TICK_LATER) !== 0) {
+        this.napTimer = window.setTimeout(() => this.wake(), Math.max(16, answer >> 8));
       }
-      if (now - this.lastTelemetryAt > 180) {
-        this.lastTelemetryAt = now;
-        this.emitTelemetry();
-      }
-      this.rafId = requestAnimationFrame(tick);
-    };
-    this.rafId = requestAnimationFrame(tick);
+    }
+  }
+
+  private wake(): void {
+    if (this.rafId || !this.live()) return;
+    this.rafId = requestAnimationFrame((now) => {
+      this.rafId = 0;
+      this.step(now);
+    });
+  }
+
+  private live(): ZrowuiWasmExports | null {
+    return this.holds.size > 0 || this.disposed ? null : this.exports;
   }
 
   private stopLoop(): void {
-    if (this.rafId) {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = 0;
-    }
+    cancelAnimationFrame(this.rafId);
+    window.clearTimeout(this.napTimer);
+    this.rafId = 0;
+    this.napTimer = 0;
   }
 
   private pointerCoords(e: PointerEvent | WheelEvent): [number, number] {
@@ -390,7 +517,7 @@ export class ZrowuiWasmHost {
   }
 
   private pushText(text: string): void {
-    if (!this.exports || !text) return;
+    if (!this.live() || !this.exports || !text) return;
     const bytes = encoder.encode(text);
     const ptr = this.exports.blood_alloc(bytes.byteLength, 16);
     if (ptr === 0) return;
@@ -402,65 +529,112 @@ export class ZrowuiWasmHost {
     } finally {
       this.exports.blood_free(ptr, bytes.byteLength);
     }
+    this.wake();
+  }
+
+  private point(kind: PointerKind, e: PointerEvent, button = e.button): void {
+    const wasm = this.live();
+    if (!wasm) return;
+    const [x, y] = this.pointerCoords(e);
+    wasm.zrowui_wasm_pointer(kind, x, y, button, modifierBits(e));
+    this.wake();
   }
 
   private onPointerMove = (e: PointerEvent): void => {
-    if (!this.exports) return;
-    const [x, y] = this.pointerCoords(e);
-    this.exports.zrowui_wasm_pointer(PointerKind.Move, x, y, e.button, modifierBits(e));
+    if (this.touch?.id === e.pointerId) {
+      // A finger scrolls, as a wheel does; a mouse carries things.
+      const dx = this.touch.x - e.clientX;
+      const dy = this.touch.y - e.clientY;
+      if (!this.touch.moved && Math.hypot(dx, dy) < 8) return;
+      this.touch = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: true };
+      const [x, y] = this.pointerCoords(e);
+      this.live()?.zrowui_wasm_wheel(x, y, dx, dy, 0);
+      this.wake();
+      return;
+    }
+    this.point(PointerKind.Move, e);
   };
 
   private onPointerDown = (e: PointerEvent): void => {
     this.canvas.focus({ preventScroll: true });
-    if (!this.exports) return;
-    const [x, y] = this.pointerCoords(e);
+    this.leaves = false;
+    if (!this.live()) return;
     this.canvas.setPointerCapture?.(e.pointerId);
-    this.exports.zrowui_wasm_pointer(PointerKind.Down, x, y, e.button, modifierBits(e));
+    if (e.pointerType === 'touch') {
+      this.touch = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+      return;
+    }
+    // The module keeps the time of its last turn, and it may have slept since: a double click is told by it.
+    if (!this.rafId) this.step(performance.now());
+    this.point(PointerKind.Down, e);
   };
 
   private onPointerUp = (e: PointerEvent): void => {
-    if (!this.exports) return;
-    const [x, y] = this.pointerCoords(e);
-    this.exports.zrowui_wasm_pointer(PointerKind.Up, x, y, e.button, modifierBits(e));
+    if (this.touch?.id === e.pointerId) {
+      const { moved } = this.touch;
+      this.touch = null;
+      if (moved || e.type === 'pointercancel') return;
+      if (!this.rafId) this.step(performance.now());
+      this.point(PointerKind.Move, e, 0);
+      this.point(PointerKind.Down, e, 0);
+      this.point(PointerKind.Up, e, 0);
+      this.point(PointerKind.Leave, e, 0);
+      return;
+    }
+    this.point(PointerKind.Up, e, Math.max(0, e.button));
   };
 
   private onPointerLeave = (e: PointerEvent): void => {
-    if (!this.exports) return;
-    const [x, y] = this.pointerCoords(e);
-    this.exports.zrowui_wasm_pointer(PointerKind.Leave, x, y, 0, modifierBits(e));
+    if (e.pointerType !== 'touch') this.point(PointerKind.Leave, e, 0);
+  };
+
+  private tellKeys = (): void => {
+    this.exports?.zrowui_wasm_command?.(WasmCommand.TakeKeys, document.activeElement === this.canvas ? 1 : 0);
+    this.wake();
+  };
+
+  private onContextMenu = (e: Event): void => {
+    if (this.live()) e.preventDefault();
   };
 
   private onWheel = (e: WheelEvent): void => {
-    if (!this.exports) return;
-    // Prevent page scroll while interacting inside the WASM canvas.
+    const wasm = this.live();
+    // Until the visitor has pressed something in the demo, the wheel over it scrolls the page.
+    if (!wasm || document.activeElement !== this.canvas) return;
     e.preventDefault();
+    const unit = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 20 : 1;
     const [x, y] = this.pointerCoords(e);
-    this.exports.zrowui_wasm_wheel(x, y, e.deltaX, e.deltaY, modifierBits(e));
+    wasm.zrowui_wasm_wheel(x, y, e.deltaX * unit, e.deltaY * unit, modifierBits(e));
+    this.wake();
   };
 
+  private keyBits(e: KeyboardEvent): number {
+    const bits = modifierBits(e);
+    return this.controlIsCommand && e.ctrlKey && !e.altKey ? (bits & ~2) | 8 : bits;
+  }
+
   private onKeyDown = (e: KeyboardEvent): void => {
-    if (!this.exports) return;
-    const code = domKeyCodeForWasm(e);
-    if (
-      e.key === 'ArrowUp' ||
-      e.key === 'ArrowDown' ||
-      e.key === 'ArrowLeft' ||
-      e.key === 'ArrowRight' ||
-      e.key === 'Space' ||
-      e.key === ' ' ||
-      e.key === 'Tab'
-    ) {
-      e.preventDefault();
-    }
-    this.exports.zrowui_wasm_key(1, code, modifierBits(e));
-    if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
-      this.pushText(e.key);
-    }
+    const wasm = this.live();
+    if (!wasm) return;
+    const held = e.metaKey || e.ctrlKey;
+    if (held && BROWSER_KEYS.has(e.code) && !(e.shiftKey && e.code === 'KeyC')) return;
+    // Escape, then Tab goes on to the page: a canvas must not be a trap for the keyboard.
+    if (e.code === 'Tab' && this.leaves) return;
+    this.leaves = e.code === 'Escape';
+    e.preventDefault();
+    wasm.zrowui_wasm_key(1, domKeyCodeForWasm(e), this.keyBits(e));
+    if (e.key.length === 1 && !held) this.pushText(e.key);
+    this.wake();
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
-    if (!this.exports) return;
-    this.exports.zrowui_wasm_key(0, domKeyCodeForWasm(e), modifierBits(e));
+    this.live()?.zrowui_wasm_key(0, domKeyCodeForWasm(e), this.keyBits(e));
+    this.wake();
+  };
+
+  private onPaste = (e: ClipboardEvent): void => {
+    if (document.activeElement !== this.canvas) return;
+    this.pushText(e.clipboardData?.getData('text/plain') ?? '');
   };
 
   private onImeInput = (): void => {
@@ -476,23 +650,34 @@ export class ZrowuiWasmHost {
     this.canvas.addEventListener('pointermove', this.onPointerMove);
     this.canvas.addEventListener('pointerdown', this.onPointerDown);
     this.canvas.addEventListener('pointerup', this.onPointerUp);
+    this.canvas.addEventListener('pointercancel', this.onPointerUp);
+    this.canvas.addEventListener('contextmenu', this.onContextMenu);
+    document.addEventListener('paste', this.onPaste);
+    this.canvas.addEventListener('focus', this.tellKeys);
+    this.canvas.addEventListener('blur', this.tellKeys);
     this.canvas.addEventListener('pointerleave', this.onPointerLeave);
     this.canvas.addEventListener('wheel', this.onWheel, { passive: false });
     this.canvas.addEventListener('keydown', this.onKeyDown);
     this.canvas.addEventListener('keyup', this.onKeyUp);
     this.imeInput.addEventListener('input', this.onImeInput);
 
-    this.ro = new ResizeObserver(() => this.measureSize());
+    this.ro = new ResizeObserver(this.onResize);
     this.ro.observe(this.canvas);
   }
 
   dispose(): void {
     this.disposed = true;
     this.stopLoop();
+    window.clearTimeout(this.statsTimer);
     this.ro?.disconnect();
     this.canvas.removeEventListener('pointermove', this.onPointerMove);
     this.canvas.removeEventListener('pointerdown', this.onPointerDown);
     this.canvas.removeEventListener('pointerup', this.onPointerUp);
+    this.canvas.removeEventListener('pointercancel', this.onPointerUp);
+    this.canvas.removeEventListener('contextmenu', this.onContextMenu);
+    document.removeEventListener('paste', this.onPaste);
+    this.canvas.removeEventListener('focus', this.tellKeys);
+    this.canvas.removeEventListener('blur', this.tellKeys);
     this.canvas.removeEventListener('pointerleave', this.onPointerLeave);
     this.canvas.removeEventListener('wheel', this.onWheel);
     this.canvas.removeEventListener('keydown', this.onKeyDown);

@@ -169,51 +169,26 @@ export const BENCH_TABS: BenchTableDef[] = [
   },
 ];
 
-export const FILM_CODE_SNIPPET = `fn scene(e: Look, film: Film, f: Frame) -> View<FilmMsg> {
-    if f.name == "title" {
-        return title_view(f, "Pure Blood GPU UI", e.big, "", e.small, 0.1f32)
+export const VIEW_SNIPPET = `pub struct Counter { pub value: i64 }
+
+@derive(Copy, Eq, Show)
+pub enum Msg { Add, Reset }
+
+pub fn update(mut s: Counter, move msg: Msg) {
+    match msg {
+        .Add => s.value += 1i64
+        .Reset => s.value = 0i64
     }
-    let track = film.clips[f.clip ?? 0u64].track
-    let seen = Window.centred(f.w, 60.0f32, 1440.0f32, 810.0f32, 13.0f32)
-        .seen(track, camera_at(e.camera, f.clip_t))
-    box_view<FilmMsg>(Style.new().size(f.w, f.h), [
-        ground_view(f, "film-silk", e.ground),
-        window_view(seen, f.picture, 1.0f32),
-        pointer_view(seen, f, track, PointerLook.arrow(1.25f32)),
-        caption_view(f, track, 910.0f32, e.line, e.note),
+}
+
+pub fn view(s: Counter) -> zrowui_ui.View<Msg> {
+    let th = zrowui_ui.Theme.dark()
+    let ink = zrowui_ui.Style.new().color(th.text_primary)
+    zrowui_ui.row<Msg>(zrowui_ui.Style.new().gap(12.0f32), [
+        zrowui_ui.text<Msg>("\${s.value}", ink),
+        zrowui_ui.primary_button<Msg>(th, "Add", .Add),
+        zrowui_ui.secondary_button<Msg>(th, "Reset", .Reset),
     ])
-}
-
-let film = Film.new(1920u32, 1080u32)
-film.shots = [
-    Shot.new("title", 1.9f32, Enter.cut()),
-    Shot.new("window", track.seconds() + 0.7f32, Enter.tiles(0.9f32, 0.5f32, 0.45f32, warm))
-        .showing("app", 0.7f32),
-]
-let report = roll<Look>(film, look, scene, FilmOptions.parse(args)?)?`;
-
-export const LANE_CODE_SNIPPET = `pub enum Job { Load(str), Primes(u64) }
-pub enum Msg { Open(str), Loaded(str), Counted(u64), Failed(str) }
-
-// update has no \`needs\`: Fs, sockets, and processes cannot compile here.
-pub fn update(mut s: State, move m: Msg, jobs: zrowui_lane.LaneDesk<Job, Msg>) {
-    match move m {
-        .Open(path) => { s.line = "Reading..."; let _ = jobs.send(.Load(path)) }
-        .Loaded(text) => { s.line = ""; s.text = text }
-        .Counted(n) => s.line = "$n primes"
-        .Failed(why) => s.line = why
-    }
-}
-
-pub fn do_it(move job: Job) -> Msg needs { std.sys.Fs } {
-    match move job {
-        .Load(path) => .Loaded(std.sys.Fs.read_text(path) catch { _ => return .Failed("Read failed") })
-        .Primes(n) => .Counted(count_primes(n))
-    }
-}
-
-fn beside(port: std.sync.Channel<zrowui_lane.LaneWorker<Job, Msg>>) needs { std.sys.Fs, zrowui_lane.LoopWake } {
-    zrowui_lane.serve(port) { move job => do_it(move job) }
 }`;
 
 export const CLI_COMMANDS: { cmd: string; desc: string; example: string }[] = [

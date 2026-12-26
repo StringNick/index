@@ -1,16 +1,21 @@
 import { COSMIC_WGSL } from './cosmic-wgsl';
 import { COSMIC_VERT_GLSL, COSMIC_FRAG_GLSL } from './cosmic-glsl';
+import { FlowGL } from './flow-webgl';
+import { FlowRig } from './flow-ribbons';
+import { createFlowStill, type FlowStill } from './flow-still';
 
-export type CosmicVariant = 'orbital' | 'nebula' | 'telemetry';
+export type CosmicVariant = 'flow' | 'orbital' | 'nebula' | 'telemetry';
 export type CosmicBackend = 'WebGPU' | 'WebGL2' | 'Canvas2D' | 'Static';
 
 const VARIANT_INDEX: Record<CosmicVariant, number> = {
+  flow: 0,
   orbital: 0,
   nebula: 1,
   telemetry: 2,
 };
 
-const STORAGE_VARIANT_KEY = 'zrowui:shader-variant';
+const VARIANTS: readonly CosmicVariant[] = ['flow', 'orbital', 'nebula', 'telemetry'];
+
 
 interface Renderer {
   backend: CosmicBackend;
@@ -202,20 +207,18 @@ function initWebGL2(canvas: HTMLCanvasElement): Renderer | null {
   };
 }
 
+function isVariant(v: string | null): v is CosmicVariant {
+  return v !== null && (VARIANTS as readonly string[]).includes(v);
+}
+
 function readInitialVariant(): CosmicVariant {
   try {
     const q = new URLSearchParams(window.location.search).get('shader');
-    if (q === 'orbital' || q === 'nebula' || q === 'telemetry') return q;
+    if (isVariant(q)) return q;
   } catch {
     // ignore URL parse errors
   }
-  try {
-    const v = localStorage.getItem(STORAGE_VARIANT_KEY);
-    if (v === 'orbital' || v === 'nebula' || v === 'telemetry') return v;
-  } catch {
-    // ignore storage errors
-  }
-  return 'orbital';
+  return 'flow';
 }
 
 // --- Canvas2D pixel-tile fallback (matches WGSL/GLSL scenes on the 9px tile grid) ---
@@ -675,16 +678,29 @@ function initCanvas2D(canvas: HTMLCanvasElement): Renderer | null {
   };
 }
 
+function isFlow(v: CosmicVariant): boolean {
+  return v === 'flow';
+}
+
 export class CosmicEngine {
   private canvas: HTMLCanvasElement;
   private renderer: Renderer | null = null;
+  private flowGl: FlowGL | null = null;
+  private flowStill: FlowStill | null = null;
+  private readonly rig = new FlowRig();
+  private backend: CosmicBackend = 'Static';
   private variant: CosmicVariant = readInitialVariant();
   private uniforms = new Float32Array(16);
   private rafId = 0;
   private disposed = false;
+  private generation = 0;
+  private built = false;
+  private lossTimer = 0;
   private startMs = performance.now();
   private lastMs = performance.now();
   private reducedMotion = false;
+  private userPaused = false;
+  private intensity = 1;
 
   private widthCss = 1280;
   private heightCss = 800;
@@ -722,72 +738,128 @@ export class CosmicEngine {
   }
 
   getBackend(): CosmicBackend {
-    return this.renderer?.backend ?? 'Static';
+    return this.backend;
   }
 
   setVariant(v: CosmicVariant): void {
+    const wasFlow = isFlow(this.variant);
     this.variant = v;
-    try {
-      localStorage.setItem(STORAGE_VARIANT_KEY, v);
-    } catch {
-      // ignore storage errors
-    }
     this.stir = Math.max(this.stir, 0.72);
     this.onVariant?.(v);
-    if (this.reducedMotion) this.renderOnce(performance.now());
+    if (isFlow(v) !== wasFlow) {
+      // flow runs on WebGL2 and the scene variants prefer WebGPU, so the canvas context changes.
+      void this.build();
+    } else if (this.reducedMotion) {
+      this.renderOnce(performance.now());
+    }
   }
 
   setRecede(v: number): void {
     this.targetRecede = Math.max(0, Math.min(1, v));
   }
 
+  /** 0 stops drawing (the last frame stays). Flow also dims the smoke and ribbons in proportion. */
+  setIntensity(v: number): void {
+    this.intensity = Math.max(0, Math.min(1, v));
+    this.ensureLoop();
+    if (this.reducedMotion) this.renderOnce(performance.now());
+  }
+
+  pause(): void {
+    this.userPaused = true;
+    this.ensureLoop();
+  }
+
+  resume(): void {
+    this.userPaused = false;
+    this.ensureLoop();
+  }
+
   async start(): Promise<CosmicBackend> {
-    this.measure();
-    // Try WebGPU first, fall back cleanly to WebGL2, then Canvas2D pixel-tile renderer.
-    let r = await initWebGPU(this.canvas);
-    if (!r && !this.disposed) {
-      r = initWebGL2(this.canvas);
-    }
-    if (!r && !this.disposed) {
-      r = initCanvas2D(this.canvas);
-    }
-    if (this.disposed) {
-      r?.dispose();
-      return 'Static';
-    }
-    this.renderer = r;
-    if (r) {
-      r.resize(this.widthCss, this.heightCss, this.dpr);
-      this.onBackend?.(r.backend);
-      this.renderOnce(performance.now());
-      if (!this.reducedMotion) {
-        this.rafId = requestAnimationFrame(this.tick);
+    await this.build();
+    return this.backend;
+  }
+
+  private async build(): Promise<void> {
+    const gen = ++this.generation;
+    this.stopLoop();
+    this.releaseBackends();
+    if (this.built) this.swapCanvas();
+    this.built = true;
+
+    let scene: Renderer | null = null;
+    let flow: FlowGL | null = null;
+    let still: FlowStill | null = null;
+    if (isFlow(this.variant)) {
+      flow = FlowGL.create(this.canvas, () => this.onContextLost());
+      if (!flow) {
+        // The canvas may already hold a WebGL2 context, so the still gets a fresh element.
+        this.swapCanvas();
+        still = createFlowStill(this.canvas);
       }
-      return r.backend;
+    } else {
+      scene = await initWebGPU(this.canvas);
+      if (!scene && !this.disposed) scene = initWebGL2(this.canvas);
+      if (!scene && !this.disposed) scene = initCanvas2D(this.canvas);
     }
-    this.onBackend?.('Static');
-    return 'Static';
+    if (gen !== this.generation || this.disposed) {
+      scene?.dispose();
+      flow?.dispose();
+      return;
+    }
+
+    this.renderer = scene;
+    this.flowGl = flow;
+    this.flowStill = still;
+    this.backend = scene?.backend ?? flow?.backend ?? still?.backend ?? 'Static';
+    this.measure();
+    if (flow) flow.warm(this.rig, 0);
+    this.onBackend?.(this.backend);
+    this.lastMs = performance.now();
+    this.renderOnce(performance.now());
+    this.ensureLoop();
+  }
+
+  private releaseBackends(): void {
+    this.renderer?.dispose();
+    this.renderer = null;
+    this.flowGl?.dispose();
+    this.flowGl = null;
+    this.flowStill?.dispose();
+    this.flowStill = null;
+    this.backend = 'Static';
+  }
+
+  private swapCanvas(): void {
+    const next = this.canvas.cloneNode(false) as HTMLCanvasElement;
+    this.canvas.replaceWith(next);
+    this.canvas = next;
   }
 
   private measure(): void {
     const rect = this.canvas.getBoundingClientRect();
     this.widthCss = Math.max(1, rect.width || window.innerWidth);
     this.heightCss = Math.max(1, rect.height || window.innerHeight);
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cap = this.flowGl ? this.flowGl.dprCap : this.flowStill ? 1.5 : 2;
+    this.dpr = Math.min(cap, window.devicePixelRatio || 1);
     this.renderer?.resize(this.widthCss, this.heightCss, this.dpr);
+    this.flowGl?.resize(this.widthCss, this.heightCss, this.dpr);
+    this.flowStill?.resize(this.widthCss, this.heightCss, this.dpr);
+    this.rig.resize(this.widthCss, this.heightCss);
   }
 
   private bindEvents(): void {
     window.addEventListener('resize', this.onResize, { passive: true });
     window.addEventListener('pointermove', this.onPointerMove, { passive: true });
     document.addEventListener('pointerleave', this.onPointerLeave, { passive: true });
+    document.addEventListener('visibilitychange', this.onVisibility);
     window.addEventListener('scroll', this.onScroll, { passive: true });
     this.onScroll();
   }
 
   private onResize = (): void => {
     this.measure();
-    if (this.reducedMotion) this.renderOnce(performance.now());
+    if (this.reducedMotion || this.flowStill) this.renderOnce(performance.now());
   };
 
   private onPointerMove = (e: PointerEvent): void => {
@@ -800,10 +872,17 @@ export class CosmicEngine {
     this.targetPresence = 1;
     const speed = Math.hypot(dx, dy);
     this.stir = Math.min(1, this.stir + speed * 0.0085);
+    // Touch does not drive the ribbons: they keep to the autonomous path.
+    if (e.pointerType !== 'touch') this.rig.pointer(e.clientX, e.clientY, this.nowS());
   };
 
   private onPointerLeave = (): void => {
     this.targetPresence = 0;
+    this.rig.pointerLeave();
+  };
+
+  private onVisibility = (): void => {
+    this.ensureLoop();
   };
 
   private onScroll = (): void => {
@@ -816,7 +895,75 @@ export class CosmicEngine {
     }
   };
 
+  private nowS(): number {
+    return (performance.now() - this.startMs) / 1000;
+  }
+
+  private onContextLost(): void {
+    window.clearTimeout(this.lossTimer);
+    // If the context does not come back, rebuild on a fresh canvas (falls back to the still).
+    this.lossTimer = window.setTimeout(() => {
+      if (!this.disposed && this.flowGl?.isLost()) void this.build();
+    }, 1500);
+  }
+
+  private wantsLoop(): boolean {
+    return (
+      !this.disposed &&
+      (this.renderer !== null || this.flowGl !== null) &&
+      !this.userPaused &&
+      !this.reducedMotion &&
+      this.intensity > 0 &&
+      document.visibilityState !== 'hidden'
+    );
+  }
+
+  private ensureLoop(): void {
+    if (this.wantsLoop()) {
+      if (this.rafId === 0) {
+        this.lastMs = performance.now();
+        this.rafId = requestAnimationFrame(this.tick);
+      }
+    } else {
+      this.stopLoop();
+    }
+  }
+
+  private stopLoop(): void {
+    if (this.rafId !== 0) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
+  }
+
   private renderOnce(now: number): void {
+    if (this.flowGl || this.flowStill) {
+      this.renderFlow(now, !this.reducedMotion);
+      return;
+    }
+    this.renderScene(now);
+  }
+
+  private renderFlow(now: number, step: boolean): void {
+    if (this.flowStill) return; // painted on resize
+    const gl = this.flowGl;
+    if (!gl) return;
+    const wallMs = now - this.lastMs;
+    this.lastMs = now;
+    const dt = Math.min(1 / 30, Math.max(1 / 120, wallMs / 1000));
+    const t = (now - this.startMs) / 1000;
+    if (step) {
+      this.recede += (this.targetRecede - this.recede) * (1 - Math.exp(-dt * 6.5));
+      this.rig.step(dt, t);
+    } else {
+      this.recede = this.targetRecede;
+    }
+    gl.frame(this.rig, dt, t, this.intensity * (1 - 0.7 * this.recede), step);
+    // Ignore long gaps (tab switch) so they do not count as slow frames.
+    if (step && wallMs > 0 && wallMs < 250 && gl.reportFrame(wallMs)) this.measure();
+  }
+
+  private renderScene(now: number): void {
     if (!this.renderer) return;
     const dt = Math.min(0.05, Math.max(0.001, (now - this.lastMs) / 1000));
     this.lastMs = now;
@@ -861,19 +1008,21 @@ export class CosmicEngine {
   }
 
   private tick = (now: number): void => {
+    this.rafId = 0;
     if (this.disposed) return;
     this.renderOnce(now);
-    this.rafId = requestAnimationFrame(this.tick);
+    if (this.wantsLoop()) this.rafId = requestAnimationFrame(this.tick);
   };
 
   dispose(): void {
     this.disposed = true;
-    cancelAnimationFrame(this.rafId);
+    this.stopLoop();
+    window.clearTimeout(this.lossTimer);
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('pointermove', this.onPointerMove);
     document.removeEventListener('pointerleave', this.onPointerLeave);
+    document.removeEventListener('visibilitychange', this.onVisibility);
     window.removeEventListener('scroll', this.onScroll);
-    this.renderer?.dispose();
-    this.renderer = null;
+    this.releaseBackends();
   }
 }
