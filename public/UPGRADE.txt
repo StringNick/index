@@ -1,0 +1,28 @@
+zrowui-blood Upgrade Index
+===========================
+
+This file tracks release-to-release upgrade guides for downstream Blood consumers
+of `zrowui-blood`. Per-version guides live under `upgrades/vX.Y.Z.txt` (newest first).
+
+Latest Release: v0.1.0 (baseline)
+---------------------------------
+Version: v0.1.0
+From: none (initial tagged baseline)
+Blood Toolchain: 0.0.23
+ABI Hashes: ABI_HASH = 0x9dd9a725, EXT_ABI_HASH = 0x0f18d535
+Full Guide: upgrades/v0.1.0.txt
+
+Quick Remote Install (Blood 0.0.23):
+  blood pkg add github:zrowdev/zrowui-blood@v0.1.0 --name zrowui_ui --path pkg/zrowui_ui --allow-ffi
+  blood pkg lock
+
+Agent Skills & Docs:
+  zrowui-cli install-skills --dir . --llms
+  zrowui-cli llms --full --out llms-full.txt
+
+Notes:
+- Place transitive `Grant` entries (caps and `allow_ffi: true`) printed by
+  `blood pkg add` into your consumer `workspace.blood` (or `package.blood` if
+  there is no workspace). Fetched packages' own `grants` do not count, and a
+  direct `Dep` cannot also have a `Grant`.
+- For cutting a new `zrowui-blood` library release, follow `skills/zrowui-lib-release/SKILL.md`.
