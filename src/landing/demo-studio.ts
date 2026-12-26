@@ -39,7 +39,10 @@ export function mountDemoStudio(container: HTMLElement): () => void {
   let activeApp: AppId = 'demo';
   let activeScene = 0;
   try {
-    const q = new URLSearchParams(window.location.search).get('scene');
+    const params = new URLSearchParams(window.location.search);
+    const demoParam = params.get('demo');
+    if (demoParam === 'zrow3' || demoParam === 'workbench') activeApp = 'workbench';
+    const q = params.get('scene');
     if (q !== null) {
       const parsed = Number.parseInt(q, 10);
       if (parsed >= 0 && parsed < DEMO_SCENES.length) activeScene = parsed;

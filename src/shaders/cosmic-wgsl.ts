@@ -143,10 +143,10 @@ fn scene_orbital(
   // Two 9x9 bitmask orbital probes drifting along arcs above the limb
   for (var k: u32 = 0u; k < 2u; k = k + 1u) {
     let fk = f32(k);
-    let path = fract(0.28 + fk * 0.34 + t * (0.0085 + fk * 0.0028));
+    let path = fract(0.58 + fk * 0.24 + t * (0.0085 + fk * 0.0028));
     let cx = floor(path * (g.x + 24.0)) - 12.0;
     if (id.x < cx || id.x >= cx + 9.0) { continue; }
-    let arc_y = 0.24 + fk * 0.14 + sin(path * 6.283185 + fk * 1.7) * 0.06 + (1.0 - rv) * 0.35;
+    let arc_y = 0.20 + fk * 0.22 + sin(path * 6.283185 + fk * 1.7) * 0.05 + (1.0 - rv) * 0.35;
     let cy = floor(arc_y * sz.y / cell);
     let seen = hand_on * exp(-pow((hand_at.x / cell - cx - 4.5) / 28.0, 2.0));
     let bob = floor(sin(t * 2.2 + fk * 2.1) * 0.8 + seen * hand_stir * abs(sin(t * 6.0 + fk)) * 2.2);

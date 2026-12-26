@@ -228,7 +228,7 @@ void main() {
       vec4 er, erad, ecol, em;
       loadInst(vInst + 1, er, erad, ecol, em);
       bw = er;
-      int paint = int(em.x + 0.5);
+      int paint = int(em.y + 0.5);
       uint flags = floatBitsToUint(em.z);
       dashed = (flags & 1u) != 0u;
       hasSides = (flags & 4u) != 0u;
@@ -318,7 +318,7 @@ void main() {
     if (hasExt) {
       vec4 er, erad, ecol, em;
       loadInst(vInst + 1, er, erad, ecol, em);
-      int paint = int(em.x + 0.5);
+      int paint = int(em.y + 0.5);
       if (paint == 1 || paint == 3) {
         int stopCount = int((floatBitsToUint(em.z) >> 8u) & 0x3Fu);
         color = sampleLinearGradient(vP, erad, color, ecol, vInst, paint == 3 ? stopCount : 0);

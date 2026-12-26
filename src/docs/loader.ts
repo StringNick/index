@@ -160,9 +160,10 @@ function normalizePackage(raw: unknown): DocPackage {
 function normalizeGuide(raw: unknown): DocGuide {
   const o = (raw && typeof raw === 'object' ? raw : {}) as RawObj;
   const id = str(o.id || o.slug || o.name);
+  const rawTitle = str(o.title || id).replace(/`([^`]+)`/g, '$1');
   return {
     id,
-    title: str(o.title || id),
+    title: rawTitle,
     description: str(o.description || o.summary) || undefined,
     body: str(o.markdown || o.body || o.content),
     file: str(o.sourceFile || o.file || o.path) || undefined,

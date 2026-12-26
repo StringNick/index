@@ -287,7 +287,7 @@ export class ZrowuiCanvas2DRenderer implements ZrowuiRenderer {
     let usedGrad = false;
     if (hasExt) {
       const ext = base + 16;
-      const paint = Math.round(f32[ext + 12]);
+      const paint = Math.round(f32[ext + 13]);
       if (paint === 1 || paint === 3) {
         const flags = u32[ext + 14];
         const stopCount = (flags >>> 8) & 0x3f;
@@ -462,7 +462,7 @@ export class ZrowuiCanvas2DRenderer implements ZrowuiRenderer {
             bwR = f32[ext + 1];
             bwB = f32[ext + 2];
             bwL = f32[ext + 3];
-            paint = Math.round(f32[ext + 12]);
+            paint = Math.round(f32[ext + 13]);
             const flags = u32[ext + 14];
             dashed = (flags & 1) !== 0;
             hasSides = (flags & 4) !== 0;

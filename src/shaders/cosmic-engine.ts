@@ -365,10 +365,10 @@ function initCanvas2D(canvas: HTMLCanvasElement): Renderer | null {
     }
 
     for (let k = 0; k < 2; k++) {
-      const path = fract(0.28 + k * 0.34 + t * (0.0085 + k * 0.0028));
+      const path = fract(0.58 + k * 0.24 + t * (0.0085 + k * 0.0028));
       const cx = Math.floor(path * (gx + 24)) - 12;
       if (idx < cx || idx >= cx + 9) continue;
-      const arcY = 0.24 + k * 0.14 + Math.sin(path * 6.283185 + k * 1.7) * 0.06 + (1 - rv) * 0.35;
+      const arcY = 0.20 + k * 0.22 + Math.sin(path * 6.283185 + k * 1.7) * 0.05 + (1 - rv) * 0.35;
       const cy = Math.floor((arcY * szY) / cell);
       const dxp = (handAtX / cell - cx - 4.5) / 28;
       const seen = handOn * Math.exp(-(dxp * dxp));
