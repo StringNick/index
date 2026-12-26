@@ -227,7 +227,7 @@ export const CLI_COMMANDS: { cmd: string; desc: string; example: string }[] = [
   { cmd: 'codegen', desc: 'Emit 8 TS / C11 / GLSL / Metal / WGSL SSOT files', example: 'zrowui-cli codegen --out-dir ./generated' },
   { cmd: 'ext-init', desc: 'Scaffold a pure-Blood Extension ABI 1.5 plugin package', example: 'zrowui-cli ext-init --name zrow-editor --out-dir ./zrow-editor' },
   { cmd: 'ext-codegen', desc: 'Emit modular Bun/Solid TS and C11 plugin bindings', example: 'zrowui-cli ext-codegen --manifest ./zrow-editor --out-dir ./zrow-editor/gen --target all' },
-  { cmd: 'install-skills', desc: 'Install 21 agent skills + optional llms.txt bundle', example: 'zrowui-cli install-skills --dir . --llms' },
+  { cmd: 'install-skills', desc: 'Install 22 agent skills + optional llms.txt bundle', example: 'zrowui-cli install-skills --dir . --llms' },
   { cmd: 'llms', desc: 'Generate compact or full llms.txt API index', example: 'zrowui-cli llms --full --out llms-full.txt' },
   { cmd: 'run', desc: 'Build and launch on iOS or Android device/simulator', example: 'zrowui-cli run ios --device simulator --logs' },
   { cmd: 'pack', desc: 'Bundle macOS/Windows/iOS/Android app artifacts', example: 'zrowui-cli pack --config zrowui.json --platform macos --arch arm64' },
@@ -250,6 +250,7 @@ export const SKILLS_LIST: string[] = [
   'zrowui-glance',
   'zrowui-input',
   'zrowui-lane',
+  'zrowui-lib-release',
   'zrowui-lists',
   'zrowui-measure',
   'zrowui-motion',
@@ -259,6 +260,93 @@ export const SKILLS_LIST: string[] = [
   'zrowui-tray',
   'zrowui-ts',
   'zrowui-ui-testing',
+];
+
+export interface SkillGroup {
+  label: string;
+  skills: string[];
+}
+
+export const SKILL_GROUPS: SkillGroup[] = [
+  {
+    label: 'Core UI',
+    skills: [
+      'zrowui-blood',
+      'zrowui-style',
+      'zrowui-input',
+      'zrowui-motion',
+      'zrowui-lists',
+      'zrowui-feel',
+      'zrowui-tray',
+    ],
+  },
+  {
+    label: 'Concurrency & Perf',
+    skills: ['zrowui-lane', 'zrowui-measure', 'zrowui-diagnose'],
+  },
+  {
+    label: 'Testing & DevTools',
+    skills: ['zrowui-ui-testing', 'zrowui-ai-devtools'],
+  },
+  {
+    label: 'Film & Video',
+    skills: ['zrowui-film', 'zrowui-film-app', 'zrowui-film-graphics', 'zrowui-film-sound'],
+  },
+  {
+    label: 'Mobile & Release',
+    skills: [
+      'zrowui-phone',
+      'zrowui-abilities',
+      'zrowui-glance',
+      'zrowui-release',
+      'zrowui-lib-release',
+    ],
+  },
+  {
+    label: 'TypeScript & C ABI',
+    skills: ['zrowui-ts'],
+  },
+];
+
+export const REMOTE_PKG_CLI = `blood pkg add github:zrowdev/zrowui-blood@v0.1.0 --name zrowui_ui --path pkg/zrowui_ui --allow-ffi
+blood pkg lock`;
+
+export const REMOTE_DEP_MANIFEST = `Dep {
+    name: "zrowui_ui"
+    source: .Git {
+        url: "https://github.com/zrowdev/zrowui-blood.git"
+        tag: "v0.1.0"
+        path: "pkg/zrowui_ui"
+    }
+    caps: [.Env]
+    allow_ffi: true
+}`;
+
+export const REMOTE_DEP_NOTES: string[] = [
+  'Blood 0.0.23 has no central registry; dependencies use .Git sources pinned by package.lock.',
+  'Pass --name <pkg_name> whenever the folder name differs from Package.name (for example pkg/lane -> --name zrowui_lane, pkg/feel -> --name zrowui_feel; Blood 0.0.23 has no aliases).',
+  'blood pkg add prints transitive Grant { via: [...], caps: [...], allow_ffi: true } lines required in your workspace.blood (fetched dependencies\' own grants are ignored).',
+];
+
+export const LLM_ENDPOINTS: { file: string; desc: string; hrefRoot: string; hrefDocs: string }[] = [
+  {
+    file: 'llms.txt',
+    desc: 'Compact ~9 KB orientation index for LLM sessions and coding agents.',
+    hrefRoot: './llms.txt',
+    hrefDocs: '../llms.txt',
+  },
+  {
+    file: 'llms-full.txt',
+    desc: 'Complete verified API signatures across workspace packages.',
+    hrefRoot: './llms-full.txt',
+    hrefDocs: '../llms-full.txt',
+  },
+  {
+    file: 'UPGRADE.txt',
+    desc: 'Per-version migration notes published via zrowui-lib-release alongside upgrades/vX.Y.Z.txt.',
+    hrefRoot: './UPGRADE.txt',
+    hrefDocs: '../UPGRADE.txt',
+  },
 ];
 
 export const CODEGEN_OUTPUTS: { file: string; contents: string }[] = [
@@ -285,11 +373,14 @@ export const FEEL_PRIMARY_CUES: { cue: string; label: string }[] = [
 
 export const FEEL_STEP_CUES: string[] = ['step-0', 'step-1', 'step-2', 'step-3', 'step-4'];
 
-export const QUICKSTART_SNIPPETS: Record<'cli' | 'skill', string> = {
-  cli: `export PATH="$HOME/.blood/bin:$PATH"
+export type QuickstartTabId = 'remote' | 'skills' | 'local';
+
+export const QUICKSTART_SNIPPETS: Record<QuickstartTabId, string> = {
+  remote: REMOTE_PKG_CLI,
+  skills: `zrowui-cli install-skills --dir . --llms
+zrowui-cli llms --full --out llms-full.txt`,
+  local: `export PATH="$HOME/.blood/bin:$PATH"
 blood run app/counter_demo          # native macOS Metal window
 blood run app/counter_demo -- --headless
 blood run app/jobs_demo             # pkg/lane worker demo`,
-  skill: `zrowui-cli install-skills --dir . --llms
-zrowui-cli llms --full --out llms-full.txt`,
 };

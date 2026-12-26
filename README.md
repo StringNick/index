@@ -20,11 +20,17 @@ bun run build
 bun run preview
 ```
 
-Regenerate and check API documentation from `zrowui-blood`:
+Regenerate and check API documentation from `zrowui-blood` (auto-detects standalone `zrowui-web/` using `../zrowui-blood` or `zrowui-blood/web/` subtree using `..`, and syncs `public/llms.txt`, `public/llms-full.txt`, and `public/UPGRADE.txt` via `--sync-public ./public`):
 
 ```sh
 bun run gen:docs
 bun run check:docs
+```
+
+Run the headless WASM smoke suite verifying both `public/wasm/zrowui_demo.wasm` and `public/wasm/zrow3_workbench.wasm` (ABI imports/exports, scenes, theme flip, cues, scrolling, text input, origin bounds, and multi-frame streaming):
+
+```sh
+bun run test:wasm
 ```
 
 Rebuild `zrowui_demo.wasm` from `zrowui-blood`:

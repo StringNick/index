@@ -15,11 +15,17 @@ import {
   FEEL_PRIMARY_CUES,
   FEEL_STEP_CUES,
   LANE_CODE_SNIPPET,
+  LLM_ENDPOINTS,
   QUICKSTART_SNIPPETS,
+  REMOTE_DEP_MANIFEST,
+  REMOTE_DEP_NOTES,
+  REMOTE_PKG_CLI,
   REPO_URL,
+  SKILL_GROUPS,
   SKILLS_LIST,
   TARGET_ROWS,
   type BenchTabId,
+  type QuickstartTabId,
 } from './data';
 import { mountDemoStudio } from './demo-studio';
 import { mountFilmShowcase } from './film-player';
@@ -31,6 +37,7 @@ const SHADER_VARIANTS: { id: CosmicVariant; label: string; key: string; cue: str
 ];
 
 type DevtoolsTabId = 'cli' | 'audit' | 'codegen' | 'skills' | 'release';
+type StartTabId = 'remote' | 'skills' | 'llm';
 
 function makeBand(id: string, title: string, lead: string, meta?: string): {
   section: HTMLElement;
@@ -177,7 +184,12 @@ function buildHero(
   actions.append(ctaDemo, ctaDocs, ctaGh);
 
   // Copyable quickstart switcher
-  let qsMode: 'cli' | 'skill' = 'cli';
+  let qsMode: QuickstartTabId = 'remote';
+  const qsTabs: { id: QuickstartTabId; label: string }[] = [
+    { id: 'remote', label: 'Remote Pkg' },
+    { id: 'skills', label: 'Agent Skills' },
+    { id: 'local', label: 'Run Locally' },
+  ];
   const qs = document.createElement('div');
   qs.className = 'quickstart';
 
@@ -186,41 +198,35 @@ function buildHero(
 
   const qsGroup = document.createElement('div');
   qsGroup.className = 'seg-group';
-  const btnCli = document.createElement('button');
-  btnCli.type = 'button';
-  btnCli.className = 'seg-btn';
-  btnCli.setAttribute('data-cue', 'none');
-  btnCli.textContent = 'Blood CLI';
-
-  const btnSkill = document.createElement('button');
-  btnSkill.type = 'button';
-  btnSkill.className = 'seg-btn';
-  btnSkill.setAttribute('data-cue', 'none');
-  btnSkill.textContent = 'AI Agent Skill';
+  const qsBtns = new Map<QuickstartTabId, HTMLButtonElement>();
 
   const qsPre = document.createElement('pre');
   const qsCode = document.createElement('code');
   qsPre.appendChild(qsCode);
 
   const renderQs = () => {
-    btnCli.setAttribute('aria-pressed', String(qsMode === 'cli'));
-    btnSkill.setAttribute('aria-pressed', String(qsMode === 'skill'));
+    for (const [id, b] of qsBtns) {
+      b.setAttribute('aria-pressed', String(id === qsMode));
+    }
     highlightCode(qsCode, QUICKSTART_SNIPPETS[qsMode], 'sh');
   };
 
-  btnCli.addEventListener('click', (ev) => {
-    qsMode = 'cli';
-    feel.play('pick', feel.panFromEvent(ev));
-    renderQs();
-  });
-  btnSkill.addEventListener('click', (ev) => {
-    qsMode = 'skill';
-    feel.play('pick', feel.panFromEvent(ev));
-    renderQs();
-  });
+  for (const t of qsTabs) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'seg-btn';
+    b.setAttribute('data-cue', 'none');
+    b.textContent = t.label;
+    b.addEventListener('click', (ev) => {
+      qsMode = t.id;
+      feel.play('pick', feel.panFromEvent(ev));
+      renderQs();
+    });
+    qsBtns.set(t.id, b);
+    qsGroup.appendChild(b);
+  }
   renderQs();
 
-  qsGroup.append(btnCli, btnSkill);
   const copyBtn = createCopyButton(() => QUICKSTART_SNIPPETS[qsMode]);
   qsBar.append(qsGroup, copyBtn);
 
@@ -254,7 +260,7 @@ function buildHero(
   varSpan.textContent = 'Scene: orbital';
 
   const tcSpan = document.createElement('span');
-  tcSpan.textContent = 'Blood 0.0.23 · 51 pkgs · 10,771 fns';
+  tcSpan.textContent = 'Blood 0.0.23 · 51 pkgs · 10,772 fns';
 
   readout.append(backendSpan, varSpan, tcSpan);
   foot.append(scrollCue, readout);
@@ -276,7 +282,7 @@ function buildTargetsBand(): HTMLElement {
     'targets',
     'Six native targets',
     'One pure-Blood UI tree compiles across desktop, mobile, and browser hosts without shipping JavaScript in native binaries.',
-    '51 pkg/* members\n11 app/* targets\n10,771 public fns\nABI_HASH 0x9dd9a725',
+    '51 pkg/* members\n11 app/* targets\n10,772 public fns\nABI_HASH 0x9dd9a725',
   );
 
   const wrap = document.createElement('div');
@@ -463,12 +469,172 @@ function buildFeelAndLaneBand(): HTMLElement {
   return section;
 }
 
+function buildStartBand(): HTMLElement {
+  const { section, stage } = makeBand(
+    'start',
+    'Start in 60 seconds',
+    'Pin zrowui-blood as a remote Blood 0.0.23 Git dependency, install all 22 built-in agent skills, or hand llms.txt and UPGRADE.txt straight to your editor.',
+    'Blood 0.0.23 .Git deps\n22 packaged skills\nllms.txt & UPGRADE.txt',
+  );
+
+  let activeTab: StartTabId = 'remote';
+  const tabs: { id: StartTabId; label: string }[] = [
+    { id: 'remote', label: 'Blood Remote Dep' },
+    { id: 'skills', label: '22 Built-in Skills' },
+    { id: 'llm', label: 'LLM Context & Upgrades' },
+  ];
+
+  const strip = document.createElement('div');
+  strip.className = 'tab-strip';
+  strip.setAttribute('role', 'tablist');
+  strip.setAttribute('aria-label', 'Quickstart options');
+
+  const panel = document.createElement('div');
+  panel.setAttribute('role', 'tabpanel');
+
+  const btns = new Map<StartTabId, HTMLButtonElement>();
+  const siteBase = new URL('./', window.location.href).href;
+
+  const render = () => {
+    for (const [id, b] of btns) {
+      b.setAttribute('aria-selected', String(id === activeTab));
+    }
+    panel.textContent = '';
+
+    if (activeTab === 'remote') {
+      const notes = document.createElement('ul');
+      notes.className = 'start-notes';
+      for (const note of REMOTE_DEP_NOTES) {
+        const li = document.createElement('li');
+        li.textContent = note;
+        notes.appendChild(li);
+      }
+      const stack = document.createElement('div');
+      stack.className = 'start-stack';
+      stack.append(
+        createCodeBlock('Install via Blood CLI', REMOTE_PKG_CLI, 'sh'),
+        createCodeBlock('package.blood manifest entry', REMOTE_DEP_MANIFEST, 'blood'),
+        notes,
+      );
+      panel.appendChild(stack);
+    } else if (activeTab === 'skills') {
+      const stack = document.createElement('div');
+      stack.className = 'start-stack';
+      const p = document.createElement('p');
+      p.className = 'devtools-summary';
+      p.textContent =
+        'One command installs all 22 skills into .agents/skills/ (symlinked to .claude/skills/) plus llms.txt. Library releases use zrowui-lib-release to publish per-version UPGRADE.txt and upgrades/vX.Y.Z.txt migration guides.';
+
+      const groups = document.createElement('div');
+      groups.className = 'skill-groups';
+      for (const g of SKILL_GROUPS) {
+        const row = document.createElement('div');
+        row.className = 'skill-group-row';
+        const lbl = document.createElement('span');
+        lbl.className = 'skill-group-label';
+        lbl.textContent = `${g.label} (${g.skills.length})`;
+        const list = document.createElement('div');
+        list.className = 'skill-group-items';
+        for (const sk of g.skills) {
+          const a = document.createElement('a');
+          a.href = `./docs/#guide/${sk}`;
+          a.className = 'skill-chip';
+          a.textContent = sk;
+          list.appendChild(a);
+        }
+        row.append(lbl, list);
+        groups.appendChild(row);
+      }
+
+      stack.append(
+        p,
+        createCodeBlock('Install 22 skills & generate llms.txt', QUICKSTART_SNIPPETS.skills, 'sh'),
+        groups,
+      );
+      panel.appendChild(stack);
+    } else {
+      const stack = document.createElement('div');
+      stack.className = 'start-stack';
+      const p = document.createElement('p');
+      p.className = 'devtools-summary';
+      p.textContent =
+        'Fetch static context bundles straight from this site, or open the interactive upgrade notes in Docs.';
+
+      const wrap = document.createElement('div');
+      wrap.className = 'table-wrap';
+      const table = document.createElement('table');
+      table.className = 'data-table';
+      table.innerHTML = '<thead><tr><th>Endpoint</th><th>Contents</th><th>Fetch</th></tr></thead>';
+      const tbody = document.createElement('tbody');
+      for (const ep of LLM_ENDPOINTS) {
+        const tr = document.createElement('tr');
+        const td1 = document.createElement('td');
+        const link = document.createElement('a');
+        link.href = ep.hrefRoot;
+        link.className = 'pkg-name';
+        link.textContent = ep.file;
+        td1.appendChild(link);
+        const td2 = document.createElement('td');
+        td2.className = 'note-cell';
+        td2.textContent = ep.desc;
+        const td3 = document.createElement('td');
+        td3.style.whiteSpace = 'nowrap';
+        td3.appendChild(createCopyButton(`curl -fsSLO ${siteBase}${ep.file}`, 'Copy curl'));
+        tr.append(td1, td2, td3);
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      wrap.appendChild(table);
+
+      const curlSnippet = LLM_ENDPOINTS.map((ep) => `curl -fsSLO ${siteBase}${ep.file}`).join('\n');
+      const docsLinkRow = document.createElement('div');
+      docsLinkRow.className = 'start-link-row';
+      const upgradeLink = document.createElement('a');
+      upgradeLink.href = './docs/#upgrade';
+      upgradeLink.className = 'btn-secondary';
+      upgradeLink.innerHTML = `<span>Read Upgrade Notes in Docs</span>${icons.arrowRight()}`;
+      const qsDocsLink = document.createElement('a');
+      qsDocsLink.href = './docs/#quickstart';
+      qsDocsLink.className = 'btn-secondary';
+      qsDocsLink.innerHTML = `<span>Docs Quickstart &amp; Skills</span>${icons.arrowRight()}`;
+      docsLinkRow.append(upgradeLink, qsDocsLink);
+
+      stack.append(
+        p,
+        wrap,
+        createCodeBlock('Download context & upgrade notes', curlSnippet, 'sh'),
+        docsLinkRow,
+      );
+      panel.appendChild(stack);
+    }
+  };
+
+  for (const t of tabs) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tab-btn';
+    b.setAttribute('role', 'tab');
+    b.setAttribute('data-cue', 'none');
+    b.textContent = t.label;
+    b.addEventListener('click', (ev) => {
+      activeTab = t.id;
+      feel.play('pick', feel.panFromEvent(ev));
+      render();
+    });
+    btns.set(t.id, b);
+    strip.appendChild(b);
+  }
+  render();
+  stage.append(strip, panel);
+  return section;
+}
+
 function buildDevtoolsBand(): HTMLElement {
   const { section, stage } = makeBand(
     'devtools',
     'AI-first devtools',
     'Standalone native Blood CLI with zero OS windows, zero Screen Recording prompts, and zero JS runtime.',
-    '18 CLI subcommands\n21 agent skills\n8 SSOT codegen files',
+    '18 CLI subcommands\n22 agent skills\n8 SSOT codegen files',
   );
 
   let activeTab: DevtoolsTabId = 'cli';
@@ -476,7 +642,7 @@ function buildDevtoolsBand(): HTMLElement {
     { id: 'cli', label: 'Headless CLI (18)' },
     { id: 'audit', label: 'Audit & Replay' },
     { id: 'codegen', label: 'Blood SSOT Codegen' },
-    { id: 'skills', label: '21 Agent Skills' },
+    { id: 'skills', label: '22 Agent Skills' },
     { id: 'release', label: 'Signed Delta Releases' },
   ];
 
@@ -561,7 +727,7 @@ zrowui-cli replay --repro bug.zrepro --frame 8 --out frame8.png --gpu auto`,
       const p = document.createElement('p');
       p.className = 'devtools-summary';
       p.textContent =
-        'Install all 21 packaged guides into .agents/skills (linked into .claude/skills) alongside a verified llms.txt index.';
+        'Install all 22 packaged guides into .agents/skills (linked into .claude/skills) alongside a verified llms.txt index.';
       const grid = document.createElement('div');
       grid.className = 'skill-list';
       grid.style.marginTop = '14px';
@@ -619,6 +785,8 @@ function buildFooter(): HTMLElement {
     <span>zrowui-blood — Pure Blood GPU UI Engine · Self-hosted Schibsted Grotesk &amp; Martian Mono</span>
     <nav class="footer-links" aria-label="Footer links">
       <a href="./docs/">Docs</a>
+      <a href="./llms.txt">llms.txt</a>
+      <a href="./UPGRADE.txt">UPGRADE.txt</a>
       <a href="${REPO_URL}" target="_blank" rel="noopener noreferrer">GitHub</a>
       <a href="https://blood-lang.org" target="_blank" rel="noopener noreferrer">blood-lang.org</a>
       <a href="#demo">Live WASM</a>
@@ -681,6 +849,7 @@ function boot(): void {
     buildTargetsBand(),
     buildBenchBand(),
     buildFeelAndLaneBand(),
+    buildStartBand(),
     buildDevtoolsBand(),
   );
 

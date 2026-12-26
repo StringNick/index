@@ -9,7 +9,32 @@ export interface SearchHit {
 }
 
 export function buildSearchIndex(bundle: DocsBundle): SearchHit[] {
-  const hits: SearchHit[] = [];
+  const hits: SearchHit[] = [
+    {
+      title: 'Quickstart & Skills',
+      subtitle: 'Remote Blood 0.0.23 .Git install, 22 agent skills, llms.txt & llms-full.txt',
+      kind: 'Overview',
+      route: '#quickstart',
+      haystack: 'quickstart install remote pkg blood pkg add git package.blood grant skills 22 llms.txt llms-full.txt',
+    },
+    {
+      title: 'Upgrade Notes (UPGRADE.txt)',
+      subtitle: 'Per-version migration guides and breaking changes',
+      kind: 'Overview',
+      route: '#upgrade',
+      haystack: 'upgrade migration notes upgrade.txt upgrades v0.1.0 zrowui-lib-release',
+    },
+  ];
+
+  for (const u of bundle.upgrades ?? []) {
+    hits.push({
+      title: `Upgrade ${u.version}`,
+      subtitle: u.file,
+      kind: 'Upgrade',
+      route: '#upgrade',
+      haystack: `upgrade ${u.version} ${u.file}`.toLowerCase(),
+    });
+  }
 
   for (const g of bundle.guides) {
     hits.push({

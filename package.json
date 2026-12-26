@@ -9,8 +9,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4173",
     "typecheck": "tsc --noEmit",
-    "gen:docs": "python3 ../zrowui-blood/tools/gen_web_docs.py --root ../zrowui-blood --out ./public/docs/docs.json",
-    "check:docs": "python3 ../zrowui-blood/tools/gen_web_docs.py --root ../zrowui-blood --out ./public/docs/docs.json --check"
+    "test:wasm": "bun scripts/test-wasm.ts",
+    "gen:docs": "ROOT=$([ -f ../workspace.blood ] && echo .. || echo ../zrowui-blood); python3 \"$ROOT/tools/gen_web_docs.py\" --root \"$ROOT\" --out ./public/docs/docs.json --sync-public ./public",
+    "check:docs": "ROOT=$([ -f ../workspace.blood ] && echo .. || echo ../zrowui-blood); python3 \"$ROOT/tools/gen_web_docs.py\" --root \"$ROOT\" --out ./public/docs/docs.json --sync-public ./public --check"
   },
   "devDependencies": {
     "typescript": "^5.8.2",

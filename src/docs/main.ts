@@ -2,7 +2,20 @@ import { feel } from '../audio/feel';
 import { bindFeelDelegation, createCodeBlock, createSoundToggle } from '../shared/dom';
 import { icons } from '../shared/icons';
 import { renderMarkdown } from '../shared/markdown';
-import { CLI_COMMANDS, FEEL_PRIMARY_CUES, FEEL_STEP_CUES, REPO_URL, SKILLS_LIST, TARGET_ROWS } from '../landing/data';
+import {
+  CLI_COMMANDS,
+  FEEL_PRIMARY_CUES,
+  FEEL_STEP_CUES,
+  LLM_ENDPOINTS,
+  QUICKSTART_SNIPPETS,
+  REMOTE_DEP_MANIFEST,
+  REMOTE_DEP_NOTES,
+  REMOTE_PKG_CLI,
+  REPO_URL,
+  SKILL_GROUPS,
+  SKILLS_LIST,
+  TARGET_ROWS,
+} from '../landing/data';
 import { loadDocs } from './loader';
 import { buildSearchIndex, runSearch, type SearchHit } from './search';
 import type { DocCliCommand, DocCue, DocFunc, DocPackage, DocsBundle, DocTarget, DocType } from './types';
@@ -134,6 +147,8 @@ function renderOverview(bundle: DocsBundle, article: HTMLElement): void {
   table.innerHTML = '<thead><tr><th>Section</th><th>Jump to</th></tr></thead>';
   const tbody = document.createElement('tbody');
   const links: [string, string, string][] = [
+    ['Quickstart & Skills', '#quickstart', 'Remote Blood 0.0.23 .Git install, 22 built-in agent skills & llms.txt'],
+    ['Upgrade Notes (UPGRADE.txt)', '#upgrade', 'Per-version migration guides and raw UPGRADE.txt endpoint'],
     ['Core UI API', '#pkg/zrowui_ui', 'View, Style, AppSession, Reconciler, Theme'],
     ['CLI Reference', '#cli', 'All headless screenshot, audit, replay, codegen & release subcommands'],
     ['Six Native Targets', '#targets', 'macOS, Linux, Windows, iOS, Android, and WASM32 matrix'],
@@ -659,6 +674,167 @@ function renderMissingRoute(title: string, desc: string, article: HTMLElement): 
   article.appendChild(box);
 }
 
+function renderQuickstart(article: HTMLElement): void {
+  const h1 = document.createElement('h1');
+  h1.textContent = 'Quickstart & Skills';
+  article.appendChild(h1);
+
+  const lead = document.createElement('p');
+  lead.className = 'docs-lead';
+  lead.textContent =
+    'Pin zrowui-blood as a remote Blood 0.0.23 Git dependency, install the 22 built-in agent skills, and pull verified LLM context files directly from this site.';
+  article.appendChild(lead);
+
+  const h2Remote = document.createElement('h2');
+  h2Remote.textContent = 'Remote Blood 0.0.23 library install';
+  article.appendChild(h2Remote);
+
+  article.appendChild(createCodeBlock('Install via Blood CLI', REMOTE_PKG_CLI, 'sh'));
+  article.appendChild(createCodeBlock('package.blood manifest entry', REMOTE_DEP_MANIFEST, 'blood'));
+
+  const notes = document.createElement('ul');
+  for (const note of REMOTE_DEP_NOTES) {
+    const li = document.createElement('li');
+    li.textContent = note;
+    notes.appendChild(li);
+  }
+  article.appendChild(notes);
+
+  const h2Skills = document.createElement('h2');
+  h2Skills.textContent = 'Built-in Agent Skills (22)';
+  article.appendChild(h2Skills);
+
+  const skillLead = document.createElement('p');
+  skillLead.className = 'docs-prose';
+  skillLead.textContent =
+    'One command installs all 22 packaged skills into .agents/skills/ (symlinked to .claude/skills/) plus llms.txt. Library releases use zrowui-lib-release to publish per-version UPGRADE.txt and upgrades/vX.Y.Z.txt migration guides.';
+  article.appendChild(skillLead);
+  article.appendChild(
+    createCodeBlock('Install skills & generate llms.txt', QUICKSTART_SNIPPETS.skills, 'sh'),
+  );
+
+  const skillWrap = document.createElement('div');
+  skillWrap.className = 'docs-table-wrap';
+  const skillTable = document.createElement('table');
+  skillTable.className = 'docs-table';
+  skillTable.innerHTML = '<thead><tr><th>Group</th><th>Skills</th></tr></thead>';
+  const skillBody = document.createElement('tbody');
+  for (const g of SKILL_GROUPS) {
+    const tr = document.createElement('tr');
+    const td1 = document.createElement('td');
+    td1.style.fontWeight = '600';
+    td1.style.whiteSpace = 'nowrap';
+    td1.textContent = `${g.label} (${g.skills.length})`;
+    const td2 = document.createElement('td');
+    td2.style.display = 'flex';
+    td2.style.flexWrap = 'wrap';
+    td2.style.gap = '6px';
+    for (const sk of g.skills) {
+      const a = document.createElement('a');
+      a.href = `#guide/${sk}`;
+      a.className = 'docs-chip mono';
+      a.style.fontSize = '11.5px';
+      a.textContent = sk;
+      td2.appendChild(a);
+    }
+    tr.append(td1, td2);
+    skillBody.appendChild(tr);
+  }
+  skillTable.appendChild(skillBody);
+  skillWrap.appendChild(skillTable);
+  article.appendChild(skillWrap);
+
+  const h2Llm = document.createElement('h2');
+  h2Llm.textContent = 'Direct web endpoints';
+  article.appendChild(h2Llm);
+
+  const epWrap = document.createElement('div');
+  epWrap.className = 'docs-table-wrap';
+  const epTable = document.createElement('table');
+  epTable.className = 'docs-table';
+  epTable.innerHTML = '<thead><tr><th>File</th><th>Description</th></tr></thead>';
+  const epBody = document.createElement('tbody');
+  for (const ep of LLM_ENDPOINTS) {
+    const tr = document.createElement('tr');
+    const td1 = document.createElement('td');
+    const a = document.createElement('a');
+    a.href = ep.hrefDocs;
+    a.className = 'mono';
+    a.style.fontSize = '12.5px';
+    a.textContent = ep.hrefDocs;
+    td1.appendChild(a);
+    const td2 = document.createElement('td');
+    td2.style.color = 'var(--ink-secondary)';
+    td2.textContent = ep.desc;
+    tr.append(td1, td2);
+    epBody.appendChild(tr);
+  }
+  epTable.appendChild(epBody);
+  epWrap.appendChild(epTable);
+  article.appendChild(epWrap);
+}
+
+function renderUpgrade(bundle: DocsBundle, article: HTMLElement): void {
+  const h1 = document.createElement('h1');
+  h1.textContent = 'Upgrade Notes';
+  article.appendChild(h1);
+
+  const lead = document.createElement('p');
+  lead.className = 'docs-lead';
+  lead.textContent =
+    'Per-version migration guides and upgrade instructions published via zrowui-lib-release alongside UPGRADE.txt.';
+  article.appendChild(lead);
+
+  const meta = document.createElement('div');
+  meta.className = 'docs-meta-row';
+  const rawLink = document.createElement('a');
+  rawLink.href = '../UPGRADE.txt';
+  rawLink.className = 'docs-chip is-ice';
+  rawLink.textContent = 'Open raw ../UPGRADE.txt';
+  meta.appendChild(rawLink);
+  const qsLink = document.createElement('a');
+  qsLink.href = '#quickstart';
+  qsLink.className = 'docs-chip';
+  qsLink.textContent = 'Quickstart & Skills';
+  meta.appendChild(qsLink);
+  article.appendChild(meta);
+
+  const hasGuide = Boolean(bundle.upgradeGuide && bundle.upgradeGuide.trim());
+  const upgrades = bundle.upgrades ?? [];
+
+  if (!hasGuide && upgrades.length === 0) {
+    const box = document.createElement('div');
+    box.className = 'docs-notice';
+    const h2 = document.createElement('h2');
+    h2.textContent = 'No embedded upgrade notes in this docs.json';
+    const p = document.createElement('p');
+    p.textContent =
+      'Regenerate docs with bun run gen:docs to embed UPGRADE.txt and per-version upgrades/*.txt files, or open ../UPGRADE.txt directly.';
+    box.append(h2, p, rawLink.cloneNode(true));
+    article.appendChild(box);
+    return;
+  }
+
+  if (hasGuide && bundle.upgradeGuide) {
+    const h2 = document.createElement('h2');
+    h2.textContent = 'UPGRADE.txt';
+    article.appendChild(h2);
+    article.appendChild(createCodeBlock('UPGRADE.txt', bundle.upgradeGuide, 'text'));
+  }
+
+  if (upgrades.length > 0) {
+    const h2 = document.createElement('h2');
+    h2.textContent = 'Version migration guides';
+    article.appendChild(h2);
+    for (const u of upgrades) {
+      const h3 = document.createElement('h3');
+      h3.textContent = u.version ? `${u.version} (${u.file})` : u.file;
+      article.appendChild(h3);
+      article.appendChild(createCodeBlock(u.file || u.version, u.content, 'text'));
+    }
+  }
+}
+
 function renderUnavailable(article: HTMLElement): void {
   const box = document.createElement('div');
   box.className = 'docs-notice';
@@ -681,7 +857,7 @@ function renderUnavailable(article: HTMLElement): void {
   wrap.className = 'docs-table-wrap';
   const table = document.createElement('table');
   table.className = 'docs-table';
-  table.innerHTML = '<thead><tr><th>Packaged Agent Skills (21)</th><th>CLI Subcommands (18)</th></tr></thead>';
+  table.innerHTML = '<thead><tr><th>Packaged Agent Skills (22)</th><th>CLI Subcommands (18)</th></tr></thead>';
   const tbody = document.createElement('tbody');
   const rows = Math.max(SKILLS_LIST.length, CLI_COMMANDS.length);
   for (let i = 0; i < rows; i++) {
@@ -845,7 +1021,11 @@ async function boot(): Promise<void> {
 
   // Build sidebar groups
   const gOverview = makeNavGroup('Overview', null, true);
-  gOverview.list.appendChild(makeNavLink('Overview', '#overview'));
+  gOverview.list.append(
+    makeNavLink('Overview', '#overview'),
+    makeNavLink('Quickstart & Skills', '#quickstart'),
+    makeNavLink('Upgrade Notes (UPGRADE.txt)', '#upgrade'),
+  );
   sidebar.appendChild(gOverview.details);
 
   if (bundle.guides.length > 0) {
@@ -906,6 +1086,10 @@ async function boot(): Promise<void> {
 
     if (hash === '#overview' || hash === '#') {
       renderOverview(bundle, article);
+    } else if (hash === '#quickstart') {
+      renderQuickstart(article);
+    } else if (hash === '#upgrade') {
+      renderUpgrade(bundle, article);
     } else if (hash.startsWith('#guide/')) {
       renderGuide(bundle, decodeURIComponent(hash.slice('#guide/'.length)), article);
     } else if (hash.startsWith('#pkg/')) {

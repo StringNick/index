@@ -111,6 +111,12 @@ export interface DocPackage {
   exports: DocFunc[];
 }
 
+export interface DocUpgradeEntry {
+  version: string;
+  file: string;
+  content: string;
+}
+
 export interface DocsBundle {
   version: string;
   toolchain: string;
@@ -119,6 +125,8 @@ export interface DocsBundle {
   commit?: string;
   stats?: DocStats;
   overviewMarkdown?: string;
+  upgradeGuide?: string;
+  upgrades?: DocUpgradeEntry[];
   guides: DocGuide[];
   packages: DocPackage[];
   cli: DocCliCommand[];

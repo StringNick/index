@@ -11,6 +11,7 @@ import type {
   DocStats,
   DocTarget,
   DocType,
+  DocUpgradeEntry,
   DocVariant,
 } from './types';
 import { REPO_URL } from '../landing/data';
@@ -209,6 +210,16 @@ function normalizeCue(raw: unknown): DocCue {
   };
 }
 
+function normalizeUpgrade(raw: unknown): DocUpgradeEntry | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as RawObj;
+  const version = str(o.version);
+  const file = str(o.file);
+  const content = str(o.content);
+  if (!version && !file && !content) return null;
+  return { version, file, content };
+}
+
 function normalizeSimple(raw: unknown): DocSimpleEntry {
   const o = (raw && typeof raw === 'object' ? raw : {}) as RawObj;
   return {
@@ -254,6 +265,12 @@ export async function loadDocs(): Promise<LoadDocsResult> {
           ? raw.feelCues
           : [];
 
+      const rawUpgrades = Array.isArray(raw.upgrades)
+        ? raw.upgrades
+            .map(normalizeUpgrade)
+            .filter((entry): entry is DocUpgradeEntry => entry !== null)
+        : undefined;
+
       const bundle: DocsBundle = {
         version: String(raw.schemaVersion ?? raw.version ?? '1'),
         toolchain: str(raw.toolchain || raw.blood_version, '0.0.23'),
@@ -262,6 +279,8 @@ export async function loadDocs(): Promise<LoadDocsResult> {
         commit: str(raw.repoCommit || raw.commit || raw.git_sha) || undefined,
         stats: raw.stats && typeof raw.stats === 'object' ? (raw.stats as DocStats) : undefined,
         overviewMarkdown: str(raw.overviewMarkdown || raw.overview || raw.readme) || undefined,
+        upgradeGuide: str(raw.upgradeGuide || raw.upgrade_guide) || undefined,
+        upgrades: rawUpgrades,
         guides: Array.isArray(raw.guides) ? raw.guides.map(normalizeGuide) : [],
         packages: Array.isArray(raw.packages) ? raw.packages.map(normalizePackage) : [],
         cli: Array.isArray(raw.cli)
