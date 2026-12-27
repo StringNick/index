@@ -21,6 +21,7 @@ export const SHARE = {
   home: { share: 'home', shareAlt: 'zrowui: The UI engine for apps that feel instant. Two small pixel creatures walk along a hill at dusk.' },
   docs: { share: 'docs', shareAlt: 'zrowui docs: Build an app with zrowui.' },
   reference: { share: 'reference', shareAlt: 'zrowui reference: Every package, type and command.' },
+  compare: { share: 'compare', shareAlt: 'zrowui next to Rune, NSH and MyGo: four engines, the same four scenes, one Mac.' },
   changelog: { share: 'changelog', shareAlt: 'zrowui changelog: What is new in zrowui.' },
 };
 
@@ -37,6 +38,13 @@ export const PAGES: PageMeta[] = [
     description: 'How to build an app with zrowui: a quickstart, guides from the first view to a release, and a page for every public type, function and command.',
     ...SHARE.docs,
     crumbs: [['Docs', '/docs/']],
+  },
+  {
+    path: '/compare/',
+    title: 'zrowui compared with Rune, NSH and MyGo',
+    description: 'Start, memory and the cost of a frame of four engines for native apps, measured with the same scenes on one Mac. All numbers, also the ones we lose.',
+    ...SHARE.compare,
+    crumbs: [['Comparison', '/compare/']],
   },
   {
     path: '/changelog/',

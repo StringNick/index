@@ -1,7 +1,7 @@
 // Guides, and the pages of the reference that are not packages.
 import { el, link } from '../landing/dom';
 import { feel } from '../audio/feel';
-import { CLI_COMMANDS, TARGET_ROWS } from '../landing/data';
+import { CLI_COMMANDS, INSTALL, TARGET_ROWS } from '../landing/data';
 import { markdown, prose, shell, sourceLink } from './code';
 import { COMMAND_GROUPS, pageInfo } from './content';
 import type { Page } from './page';
@@ -26,7 +26,7 @@ export function renderGuide(page: Page, g: DocGuide): void {
 /** Usage with a line for each option, as it would be typed over several lines. */
 function usageLines(usage: string): string {
   return usage
-    .split(/ \| (?=zrowui-cli )/)
+    .split(/ \| (?=zrowui )/)
     .map((one) => one.replace(/ (?=(?:\[?--\w))(?![^[]*\])| (?=\[)/g, '\n    ').replace(/\n {4}(?=\| )/g, ' '))
     .join('\n\n');
 }
@@ -57,7 +57,7 @@ function entries(list: DocEntry[], page: Page): HTMLElement[] {
 
 export function renderCli(page: Page): void {
   const { article, docs } = page;
-  article.append(prose('', 'Build it from the repository with `blood build app/zrowui_cli -o target/zrowui-cli`. The pictures are of scenes that are built in, such as `counter`. For your own views use a test, as in `zrowui-ui-testing`.', page.symbols));
+  article.append(prose('', `Install it with \`${INSTALL}\`, or build it from the repository with \`blood build app/zrowui_cli -o target/zrowui\`. The pictures are of scenes that are built in, such as \`counter\`. For your own views use a test, as in \`zrowui-ui-testing\`.`, page.symbols));
   const known = new Set(COMMAND_GROUPS.flatMap((g) => g.commands));
   const groups = [...COMMAND_GROUPS, { name: 'More', commands: docs.cli.map((c) => c.name).filter((n) => !known.has(n)) }];
   for (const g of groups) {
@@ -81,7 +81,7 @@ export function renderTargets(page: Page): void {
       [
         '- **Shaders of your own.** One GLSL text runs on Metal and in the browser. Windows takes its own HLSL text. Linux and Android, which draw with Vulkan, leave out the shaders of an app.',
         '- **Abilities of a phone.** The same code asks for the camera or a place on iOS and Android. On macOS and Linux an ability that is not there is answered `Unavailable`. See `zrowui-abilities`.',
-        '- **Packing.** `zrowui-cli pack` makes bundles for macOS, Windows, iOS and Android, and `zrowui-cli run` starts an app on a phone or in a simulator.',
+        '- **Packing.** `zrowui pack` makes bundles for macOS, Windows, iOS and Android, and `zrowui run` starts an app on a phone or in a simulator.',
       ].join('\n'),
       page.symbols,
     ),
@@ -161,5 +161,5 @@ function upgradeMarkdown(text: string): string {
 export function renderUpgrade(page: Page): void {
   const { article, docs } = page;
   for (const u of docs.upgrades) article.append(el('h2', '', u.version), markdown(upgradeMarkdown(u.content), page.symbols));
-  article.append(el('p', 'note', 'For scripts and agents the same text is in ', link('/UPGRADE.txt', 'UPGRADE.txt'), '. ', link(href('quickstart', 'add-zrowui-to-your-package'), 'How to add zrowui to a package')));
+  article.append(el('p', 'note', 'For scripts and agents the same text is in ', link('/UPGRADE.txt', 'UPGRADE.txt'), '. ', link(href('quickstart', 'add-zrowui-to-a-package-you-have'), 'How to add zrowui to a package')));
 }

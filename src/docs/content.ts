@@ -51,7 +51,7 @@ export const GUIDE_GROUPS: PageGroup[] = [
     name: 'Test it',
     pages: [
       guide('zrowui-ui-testing', 'Headless testing', 'Press, type, look and compare without opening a window. A test runs the same view and update functions as the app.'),
-      guide('zrowui-ai-devtools', 'Developer tools', 'The parts of zrowui-cli beyond pictures: generated bindings, plugins, the benchmark of the built-in scenes, and every flag.'),
+      guide('zrowui-ai-devtools', 'Developer tools', 'The parts of zrowui beyond pictures: generated bindings, plugins, the benchmark of the built-in scenes, and every flag.'),
     ],
   },
   {
@@ -92,7 +92,7 @@ export const GUIDE_GROUPS: PageGroup[] = [
 
 export const TOOL_PAGES: PageInfo[] = [
   { page: 'packages', name: 'All packages', about: 'Everything in the workspace, by layer. An app needs the first one, and the others are there when you go deeper.' },
-  { page: 'cli', name: 'Commands', about: 'zrowui-cli takes pictures of an interface, checks it, measures it and packs it. It is a native program and opens no window to do so.' },
+  { page: 'cli', name: 'Commands', about: 'zrowui takes pictures of an interface, checks it, measures it and packs it. It is a native program and opens no window to do so.' },
   { page: 'targets', name: 'Platforms', about: 'The window system and the graphics API that zrowui uses on each platform, and the packages behind them.' },
   { page: 'feel', name: 'Sound cues', about: 'The cues that controls play, with their level and the tap that goes along. Press one to hear it.' },
   { page: 'film', name: 'Film shaders', about: 'Transitions and moving grounds that come with the film package.' },

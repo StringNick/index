@@ -1,0 +1,63 @@
+/* The table with one column for each engine, in the landing and in /compare/. */
+.versus {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.versus :is(th, td) {
+  padding: 13px 0 13px 20px;
+  border-top: 1px solid var(--hair);
+  text-align: right;
+  font-weight: 400;
+}
+
+.versus thead :is(th, td) {
+  padding-top: 0;
+  border-top: 0;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.versus thead .is-ours { color: #ff9166; }
+
+.versus tbody th {
+  padding-left: 0;
+  text-align: left;
+  color: var(--ink);
+}
+
+.versus-unit,
+.versus td { color: var(--quiet); }
+
+.versus td { font-variant-numeric: tabular-nums; }
+
+.versus td.is-best {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.only-read {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The name of a row takes a line of its own on a phone. */
+@media (max-width: 760px) {
+  .versus :is(thead, tbody, tr, th, td) { display: block; }
+  .versus tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px 8px;
+    padding: 12px 0;
+    border-top: 1px solid var(--hair);
+  }
+  .versus thead tr { padding-top: 0; border-top: 0; }
+  .versus thead td { display: none; }
+  .versus :is(th, td) { padding: 0; border: 0; }
+  .versus tbody th { grid-column: 1 / -1; }
+  .versus thead th { font-size: 14px; }
+}

@@ -48,7 +48,7 @@ export function buildIndex(docs: Docs): Entry[] {
       add('Guides', words, name, '', href('guide', g.id, at), 8);
     }
   }
-  for (const c of docs.cli) add('Commands', `zrowui-cli ${c.name}`, '', c.summary, href('cli', c.name), 20);
+  for (const c of docs.cli) add('Commands', `zrowui ${c.name}`, '', c.summary, href('cli', c.name), 20);
   for (const c of docs.cues) add('Guides', c.name, 'Sound cues', '', href('feel'), -60);
   for (const p of docs.packages) {
     const ns = p.namespace;

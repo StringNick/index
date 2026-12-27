@@ -4,7 +4,7 @@ import { brandMark } from '../shared/brand';
 import { bindFeelDelegation, createCodeBlock, createCopyButton, createSoundToggle } from '../shared/dom';
 import { takeOver } from '../shared/take-over';
 import { mountClip, type Clip } from './clip';
-import { QUICKSTART_SNIPPETS, REPO_URL, SKILLS_LIST, TARGET_ROWS } from './data';
+import { AGENT_PROMPT, INSTALL, NEW_APP, NOT_PUBLIC, REPO_IS_PUBLIC, REPO_URL, SKILLS_LIST, TARGET_ROWS } from './data';
 import { mountDemoStudio, mountWindow, SHADER_LAB, STUDIO } from './demo-studio';
 import { el, link, section } from './dom';
 import { mountFilm } from './film-player';
@@ -20,6 +20,7 @@ function buildNav(): HTMLElement {
     link('#shaders', 'Shaders'),
     link('#agents', 'For AI'),
     link('#speed', 'Speed'),
+    link('#start', 'Install'),
     link('./docs/', 'Docs'),
     link(REPO_URL, 'GitHub'),
   );
@@ -32,7 +33,6 @@ function buildNav(): HTMLElement {
 /** `given` is the first screen as the build has written it. */
 function buildHero(given: HTMLElement | null): HTMLElement {
   const tryIt = link('#demo', 'Try it here', 'btn-primary');
-  const docs = link('./docs/quickstart/', 'Read the quickstart', 'hero-docs');
   const words = el(
     'div',
     'hero-words',
@@ -42,9 +42,11 @@ function buildHero(given: HTMLElement | null): HTMLElement {
       'hero-lead',
       'Build any interface in one language and draw it on the GPU. A whole native app is 5.4 MiB, and it draws nothing while nothing changes.',
     ),
-    el('div', 'hero-actions', tryIt, docs),
+    el('div', 'hero-actions', tryIt, REPO_IS_PUBLIC ? command(INSTALL) : link('#start', 'Install it', 'hero-docs')),
   );
   const hero = given ?? el('div', 'hero', words);
+  // The words that the build has written cannot copy anything yet.
+  given?.querySelector('.command')?.replaceWith(command(INSTALL));
   // The evening goes by while the page is scrolled, as it does from step to step in the first run of zrow3.
   const scene = new Landscape(hero);
   const evening = () => {
@@ -103,11 +105,11 @@ function buildShaders(): HTMLElement {
 
 /** What an agent asks, and the command or call that answers. All of them run without a window. */
 const AGENT_TOOLS: [string, string, string][] = [
-  ['See it', 'zrowui-cli shot', 'A picture of the interface, with its tree as JSON beside it.'],
-  ['Watch it move', 'zrowui-cli record', 'A sheet of frames on a fixed clock.'],
+  ['See it', 'zrowui shot', 'A picture of the interface, with its tree as JSON beside it.'],
+  ['Watch it move', 'zrowui record', 'A sheet of frames on a fixed clock.'],
   ['Use it', 'sess.click_test_id("save")', 'Presses, keys, drags and text, inside the test.'],
-  ['Judge it', 'zrowui-cli audit', 'Contrast, missing labels, cut text, targets that overlap.'],
-  ['Repeat a bug', 'zrowui-cli replay', 'A recorded session gives the same bytes on every run.'],
+  ['Judge it', 'zrowui audit', 'Contrast, missing labels, cut text, targets that overlap.'],
+  ['Repeat a bug', 'zrowui replay', 'A recorded session gives the same bytes on every run.'],
   ['Learn it', 'llms.txt', `${SKILLS_LIST.length} skills for a model that has never seen the framework.`],
 ];
 
@@ -126,7 +128,7 @@ function buildAgents(): HTMLElement {
       'part-lead',
       'A coding agent is only as good as what it can check. Here it sees what it drew, presses it and reads what is wrong, with no window open and no screen recorded.',
     ),
-    el('div', 'agent-start', command('zrowui-cli install-skills'), link('./llms.txt', 'Read llms.txt')),
+    el('div', 'agent-start', command('zrowui install-skills'), link('./llms.txt', 'Read llms.txt')),
     mountClip({
       name: 'agent',
       width: 1240,
@@ -256,19 +258,40 @@ function buildPlatforms(): HTMLElement {
   return section('platforms', 'Six platforms, one tree', list);
 }
 
-function buildStart(): HTMLElement {
-  const cmd = QUICKSTART_SNIPPETS.remote;
-  const pre = el('pre', '', el('code', '', cmd));
+/** Text to copy, whole, in a box of its own. */
+function paste(text: string): HTMLElement {
+  const pre = el('pre', '', el('code', '', text));
   pre.tabIndex = 0;
+  return el('div', 'install', pre, createCopyButton(text));
+}
+
+function buildStart(): HTMLElement {
+  const way = (title: string, about: string, ...kids: HTMLElement[]) => el('div', 'way', el('h3', '', title), el('p', '', about), ...kids);
   return section(
     'start',
-    'Add it to a Blood package',
-    el('div', 'install', pre, createCopyButton(cmd)),
+    'Start with one paste',
+    el('p', 'part-lead', 'One command brings the tool. The tool makes a small app that runs, with a test and the skills for your agent.'),
+    el(
+      'div',
+      'ways',
+      way('With your agent', 'Paste this into Claude Code, Codex, Cursor or another one, and say what you want at the end.', paste(AGENT_PROMPT)),
+      way(
+        'By hand',
+        'It puts zrowui into ~/.zrowui/bin and into your PATH, and brings Blood if you have none.',
+        paste(INSTALL),
+        el('p', '', 'Then make an app and open its window. The first build takes a few minutes.'),
+        paste(NEW_APP),
+        el('p', '', 'You already have a project? This gives your agent the skills.'),
+        paste('zrowui install-skills --dir . --llms'),
+      ),
+    ),
+    el('p', 'fine', `The ready tool is for Macs with Apple silicon. On Linux it is built from the source.${REPO_IS_PUBLIC ? '' : ` ${NOT_PUBLIC}`}`),
     el(
       'p',
       'start-links',
       link('./docs/quickstart/', 'Quickstart'),
       link('./docs/', 'API reference'),
+      link('./compare/', 'Comparison'),
       link('./changelog/', 'Changelog'),
       link('./llms.txt', 'llms.txt for coding agents'),
       link(REPO_URL, 'Source on GitHub'),

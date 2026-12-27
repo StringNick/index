@@ -23,7 +23,7 @@ Landing page and documentation of `zrowui`. The engine itself is in the reposito
 - `public/media/`: the promo and the short clips, each as webm, mp4 and a poster. All of them are rendered by `zrowui-blood/app/promo_film` with `pkg/film`. A clip with a `-tall` twin shows that one on a phone.
 - `public/wasm/zrow3_workbench.wasm`: Pure-memory mock desktop workbench built from `zrow3` branch `wasm-demo` (`app/web_demo_wasm`).
 
-- `/changelog/` (`src/changelog/`): the notes of the next version in `next.md`, then the releases of `zrowdev/zrowui-blood` read from GitHub in the browser. While that repository is private the page says that no release is public yet. When a version comes out, put its notes into the GitHub release and start `next.md` again.
+- `/changelog/` (`src/changelog/`): the notes of the next version in `next.md`, then the releases of `zrowdev/zrowui` read from GitHub in the browser. While that repository is private the page says that no release is public yet. When a version comes out, put its notes into the GitHub release and start `next.md` again.
 - Files of `public/wasm` and `public/media` get a hash in their names in the build. Code asks for them with `asset('wasm/x.wasm')` from `src/shared/asset.ts`; a name that is not there fails the build.
 
 ## Text for search engines and link previews
@@ -33,7 +33,7 @@ Landing page and documentation of `zrowui`. The engine itself is in the reposito
 - A type without a word of documentation and without a method has a page for the links to it, but it is marked `noindex` and is not in the sitemap.
 - `src/site/head.ts` writes the tags and the structured data.
 - `scripts/check-site.ts` (`bun run check:site`, part of `ci`) reads `dist` without scripts. It fails when a page has no title, description, canonical address, preview picture or `h1`, when two pages share a title or a description, and when a link inside the site leads nowhere.
-- `public/share/*.jpg` are the pictures of link previews. To take one again, run `bun run dev`, open `/scripts/share-card.html?card=home` in a window of 1200 by 630 with reduced motion, and save a picture of it as JPEG. The cards are `home`, `docs`, `reference` and `changelog`.
+- `public/share/*.jpg` are the pictures of link previews. To take one again, run `bun run dev`, open `/scripts/share-card.html?card=home` in a window of 1200 by 630 with reduced motion, and save a picture of it as JPEG. The cards are `home`, `docs`, `reference`, `compare` and `changelog`.
 
 ## Deployment
 

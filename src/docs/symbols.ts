@@ -2,7 +2,7 @@ import { COMMAND_GROUPS, pageInfo } from './content';
 import { href } from './route';
 import type { Docs } from './types';
 
-/** Where a name in the text leads: `zrowui_ui.Style`, `Style`, `AppConfig.default_with(..)`, `pkg/lane`, `zrowui-cli shot`. */
+/** Where a name in the text leads: `zrowui_ui.Style`, `Style`, `AppConfig.default_with(..)`, `pkg/lane`, `zrowui shot`. */
 export class Symbols {
   private readonly to = new Map<string, string>();
   private readonly types = new Map<string, Set<string>>();
@@ -30,7 +30,7 @@ export class Symbols {
         this.to.set(`${name}.${m.name}`, href('type', ns, name, m.name));
       }
     }
-    for (const c of COMMAND_GROUPS.flatMap((g) => g.commands)) this.to.set(`zrowui-cli ${c}`, href('cli', c));
+    for (const c of COMMAND_GROUPS.flatMap((g) => g.commands)) this.to.set(`zrowui ${c}`, href('cli', c));
   }
 
   /** The type `name` as code inside the package `ns` means it. */

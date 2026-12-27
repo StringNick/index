@@ -1,0 +1,121 @@
+import { createBar } from '../docs/bar';
+import { el, link } from '../landing/dom';
+import { REPO_IS_PUBLIC, REPO_URL } from '../landing/data';
+import { bindFeelDelegation } from '../shared/dom';
+import { takeOver } from '../shared/take-over';
+import { ENGINES, FILE, FRAME_CPU, FRAME_WORK, PEAK, RATE, REST_CPU, REST_MEMORY, results, show, SLOWEST, START, type Metric } from './data';
+import { resultTable } from './table';
+
+/** One bar for each engine, from zero. */
+function bars(m: Metric, title = m.name, about = m.about): HTMLElement {
+  const most = Math.max(...ENGINES.map((e) => m.of(e.id).median));
+  const list = el('dl', 'bars');
+  for (const e of ENGINES) {
+    const s = m.of(e.id);
+    const bar = el('i', '');
+    bar.style.width = `${Math.max(0.4, (s.median / most) * 100)}%`;
+    const value = el('dd', '', el('span', 'bar', bar), el('b', '', `${show(m, s.median)} ${m.unit}`));
+    if (s.low !== s.high) value.append(el('span', 'bar-range', `${show(m, s.low)} to ${show(m, s.high)}`));
+    list.append(el('div', e.id === 'zrowui' ? 'is-ours' : '', el('dt', '', e.name), value));
+  }
+  return el('section', 'measure', el('h3', '', title), about ? el('p', 'note', about) : '', list);
+}
+
+const SCENES: [string, string][] = [
+  ['Counter', 'A number and three buttons in a small window, then nothing. It shows what a start and a rest cost.'],
+  ['List', '100,000 rows of three texts, moving 8 points in every frame, as a log does.'],
+  ['Grid', '600 cells. Each gets a new number and a new colour in every frame, as on a trading screen.'],
+  ['Document', '40 paragraphs in a column whose width changes in every frame, so every line breaks anew.'],
+];
+
+const FRAME_ABOUT = [
+  'zrowui keeps the rows that stay in sight and builds only the ones that come in.',
+  'The hardest one for zrowui: a view is built again when its state changes, and here all of it changes. An engine that binds one value to one text has less to do.',
+  'All the text is measured again in every frame.',
+];
+
+const HOW = [
+  'Rune, NSH and MyGo run the apps that the author of MyGo wrote for their own comparison. We changed only what the newest versions of the three needed to build. We wrote the zrowui app after the same description, with the same words, sizes and colours.',
+  'The runner comes from there as well. It starts one app at a time, takes turns between the engines, and reads the time, the memory and the instructions of the whole process from macOS. We added the count of instructions and the wait for a calmer Mac.',
+  'We planned five rounds. From the fourth on, the MyGo app stopped answering again and again, so these are the first three, complete for all four. We have not looked for the cause, it may be our Mac. An earlier run of five rounds put the engines in the same order in every row for processor time and instructions.',
+  'Every number is the median of the runs, with the lowest and the highest beside it.',
+  'The apps are built as their projects advise, for speed: Rust with full link time optimisation, Go as `mygo build` does it, Blood with `--release`.',
+];
+
+const UNEQUAL = [
+  'NSH shows views of macOS. A part of its drawing happens in the window server, another process, and is not in its numbers.',
+  'The work of the graphics card is in no number.',
+  'Each engine sets text with its own fallback and rounding, so the pictures differ a little.',
+];
+
+const CHOOSE: [string, string][] = [
+  ['Rune', 'You write Rust and want one language down to the shaders.'],
+  ['NSH', 'You want the real controls of each system, or you know React and want to stay with TSX.'],
+  ['MyGo', 'You write Go, want web pages and native views in one window, or change most of the window in every frame.'],
+  ['zrowui', 'You want one view tree for six platforms, a small program, and tools with which an agent checks its own work.'],
+];
+
+function list(items: string[]): HTMLElement {
+  return el('ul', '', ...items.map((t) => el('li', '', ...t.split('`').map((part, i) => (i % 2 ? el('code', '', part) : part)))));
+}
+
+function pairs(cls: string, items: [string | Node, string][]): HTMLElement {
+  return el('dl', cls, ...items.map(([a, b]) => el('div', '', el('dt', '', a), el('dd', '', b))));
+}
+
+function boot(): void {
+  const root = takeOver('compare-app');
+  if (!root) return;
+  const day = new Date(results.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const main = el(
+    'main',
+    'article compare',
+    el('h1', '', 'zrowui next to Rune, NSH and MyGo'),
+    el('p', 'lead', 'Four engines for native apps, the same four scenes, one Mac. We made one of the four, so we show every number, and in most rows another one is better.'),
+    resultTable('Medians of all four engines. The best number of a row is marked.', [START, REST_MEMORY, REST_CPU, ...FRAME_CPU, FILE]),
+    el('p', 'note', 'Less is better in every row. The bright number is the best of its row.'),
+    el('h2', '', 'The scenes'),
+    pairs('next-steps', SCENES),
+    el('h2', '', 'Start and rest'),
+    el('div', 'measures', bars(START), bars(REST_MEMORY), bars(REST_CPU), bars(FILE)),
+    el('h2', '', 'A frame that changes'),
+    el('p', '', 'Processor time of the whole process for one frame. A display of 120 Hz leaves 8.33 ms for it.'),
+    el('div', 'measures measures-three', ...FRAME_CPU.map((m, i) => bars(m, ['The list scrolls', 'The grid changes', 'The document is resized'][i], FRAME_ABOUT[i]))),
+    el('h2', '', 'All the rest'),
+    el('p', '', 'Instructions hardly depend on what else the Mac is doing, so they are the steadiest number here. More frames a second are better, less is better in the other rows.'),
+    resultTable('Further medians of all four engines.', [...FRAME_WORK, ...PEAK, ...RATE, ...SLOWEST]),
+    el('h2', '', 'How it was measured'),
+    el('p', '', `${results.machine.cpu}, ${results.machine.os}, ${day}. ${results.launches} starts of the counter, ${results.runs} runs of each moving scene with ${results.frames} frames in each. ${results.load}`),
+    list(HOW),
+    el('h2', '', 'What is not equal'),
+    list(UNEQUAL),
+    el('h2', '', 'The engines'),
+    engines(),
+    el('h2', '', 'Which one to take'),
+    pairs('next-steps', CHOOSE),
+    sources(),
+  );
+  const bar = createBar();
+  root.append(bar.root, main);
+  bindFeelDelegation(document.body);
+}
+
+function engines(): HTMLElement {
+  const head = el('tr', '', ...['Engine', 'Version', 'You write', 'It draws'].map((t) => el('th', '', t)));
+  const rows = ENGINES.map((e) => el('tr', '', el('td', '', e.url ? link(e.url, e.name) : e.name), el('td', '', e.version), el('td', '', e.language), el('td', '', e.draws)));
+  return el('div', 'table-wrap', el('table', '', el('thead', '', head), el('tbody', '', ...rows)));
+}
+
+function sources(): HTMLElement {
+  const p = el('p', 'note');
+  p.append(
+    'The other apps and the runner are in the ',
+    link('https://github.com/egoist/mygo/tree/v1.0.0-beta.17/benchmarks', 'benchmarks folder of MyGo'),
+    ...(REPO_IS_PUBLIC
+      ? ['. Ours is ', link(`${REPO_URL}/tree/main/app/compare_bench`, 'app/compare_bench'), ', with the steps to repeat the run. If a number looks wrong to you, ', link(`${REPO_URL}/issues`, 'tell us'), '.']
+      : ['. Ours, with the steps to repeat the run, comes out with the repository of zrowui.']),
+  );
+  return p;
+}
+
+boot();

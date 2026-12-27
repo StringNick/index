@@ -1,5 +1,7 @@
 ### New
 
+- **One command to start.** `zrowui new my-app` makes an app that runs, a test for it, and the skills for a coding agent. `install.sh` brings the tool and Blood.
+- **zrowui is a dependency like any other.** `blood pkg add` with a Git address works, with no copy of the repository beside your app.
 - **An app opens with one line of setup.** `zrowui_ui.Desktop` brings windows, sound, tray and panels. `zrowui_ui.Headless` is the same for tests and tools. It was a list of 10 to 16 names.
 - **The browser draws your shaders.** Views with a shader, a blur or a picture look the same in a page as in a window.
 - **Typed text reaches the app.** With `run_text`, `update` gets what was written in a field as a string.
@@ -10,7 +12,9 @@
 
 ### Faster
 
+- **A font is searched for once.** A view with hundreds of different numbers in every frame takes about a third less work.
 - **A window at rest sleeps.** The timer that ran 60 times a second is gone, and a waiting tooltip no longer draws frames.
+- **A list that your code scrolls is built once in each frame.** It was twice.
 - **A changed frame is laid out once.** It was twice.
 - **Sending events allocates nothing.** Each batch used to take 131 KiB.
 - **Long lists find a row in a few steps,** also when every row has its own height.
@@ -32,7 +36,8 @@
 
 ### Before you update
 
-- An unknown key in `zrowui.pack.json` is an error now. So is an unknown flag of `zrowui-cli`, which ends with code 2.
+- The tool is called `zrowui` now. It was `zrowui-cli`.
+- An unknown key in `zrowui.pack.json` is an error now. So is an unknown flag of `zrowui`, which ends with code 2.
 - Trying updates with an unsigned local build? Call `check_staged_dev` instead of `check_staged`.
 - A gradient in `Style` holds 4 stops. For more, use `with_background_gradient` on the view.
 - Tests that press the tray icon need `tray.set_automation(true)` first.

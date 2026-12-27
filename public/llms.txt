@@ -1,6 +1,6 @@
-# zrowui-blood
+# zrowui
 
-> GPU-accelerated retained UI engine written in pure Blood, drop-in C ABI (`libzrowui.dylib`, `120` `@export` symbols, `0x9dd9a725`, `servicesBuilt = 0x3ea9f`), pure-Blood native UI framework (`pkg/zrowui_ui`), modular plugin/extension SDK generator (`ext-init` / `ext-codegen`), and headless Metal/Vulkan AI DevTools (`zrowui-cli`).
+> GPU-accelerated retained UI engine written in pure Blood, drop-in C ABI (`libzrowui.dylib`, `120` `@export` symbols, `0x9dd9a725`, `servicesBuilt = 0x3ea9f`), pure-Blood native UI framework (`pkg/zrowui_ui`), modular plugin/extension SDK generator (`ext-init` / `ext-codegen`), and headless Metal/Vulkan AI DevTools (`zrowui`).
 
 ## Three Modes
 
@@ -18,39 +18,39 @@
 - [zrowui-lane Skill](skills/zrowui-lane/SKILL.md): Slow work (files, processes, network, sockets, long computation) beside the main thread: `Lane`, `serve`, `serve_each`, `ears`, `run_jobs`, and how to find what holds the interface.
 - [zrowui-ui-testing Skill](skills/zrowui-ui-testing/SKILL.md): Testing an interface headless: `AppSession` tests, PNG, contact sheets, GIF, `audit`, `diff`, `.zrepro` replay.
 - [zrowui-film Skill](skills/zrowui-film/SKILL.md): Making promo videos with `pkg/film`, start here; [app](skills/zrowui-film-app/SKILL.md) for the filmed app, pointer and camera, [graphics](skills/zrowui-film-graphics/SKILL.md) for titles, transitions and shaders, [sound](skills/zrowui-film-sound/SKILL.md) for interface sounds and music.
-- [zrowui-ai-devtools Skill](skills/zrowui-ai-devtools/SKILL.md): The rest of `zrowui-cli`: `codegen`, plugin SDK, all flags.
+- [zrowui-ai-devtools Skill](skills/zrowui-ai-devtools/SKILL.md): The rest of `zrowui`: `codegen`, plugin SDK, all flags.
 - [zrowui-ts Skill](skills/zrowui-ts/SKILL.md): Driving `libzrowui.dylib` from TypeScript / Bun / Solid (`bun:ffi`, Worker threads, 256 KiB `EventRing`, binary wire transactions, trap firewall).
 - [zrowui-abilities Skill](skills/zrowui-abilities/SKILL.md): Mobile device permissions, live camera, microphone, speech-to-text, location, `HostAsk`/`SystemEvent`, and `PretendHost` tests.
-- [zrowui-release Skill](skills/zrowui-release/SKILL.md): Packaging, signing, notarizing, and self-updating end-user macOS apps and DMGs (`zrowui-cli release`, deltas, `pkg/pack`).
-- [zrowui-lib-release Skill](skills/zrowui-lib-release/SKILL.md): Cutting a new tagged `zrowui-blood` library release (`vX.Y.Z`), bumping package versions, writing `UPGRADE.txt` / `upgrades/vX.Y.Z.txt`, regenerating docs/skills, and tagging.
+- [zrowui-release Skill](skills/zrowui-release/SKILL.md): Packaging, signing, notarizing, and self-updating end-user macOS apps and DMGs (`zrowui release`, deltas, `pkg/pack`).
+- [zrowui-lib-release Skill](skills/zrowui-lib-release/SKILL.md): Cutting a new tagged `zrowui` release (`vX.Y.Z`), bumping package versions, writing `UPGRADE.txt` / `upgrades/vX.Y.Z.txt`, regenerating docs/skills, and tagging.
 
 Add `zrowui-ui` as a remote Blood package (Blood `0.0.23+`), or install skills into a project (`.agents/skills`, linked from `.claude/skills`):
 ```sh
-blood pkg add github:zrowdev/zrowui-blood@v0.1.0 --name zrowui_ui --path pkg/zrowui_ui --allow-ffi
+blood pkg add github:zrowdev/zrowui@v0.1.0 --name zrowui_ui --path pkg/zrowui_ui --allow-ffi
 blood pkg lock
-zrowui-cli install-skills --dir . --llms
-zrowui-cli llms --full --out llms-full.txt
+zrowui install-skills --dir . --llms
+zrowui llms --full --out llms-full.txt
 ```
 
-## CLI (`zrowui-cli`)
+## CLI (`zrowui`)
 
-- `zrowui-cli shot --scene <name> --out <frame.png> [--json <dom.json>] [--width 400] [--height 300] [--fonts <dir>] [--gpu auto|metal|vulkan]`
-- `zrowui-cli record --scene <name> --frames <12> --fps <60> [--filmstrip <p>] [--y4m <p>] [--gif <p>] [--json <p>] [--width 400] [--height 300] [--fonts <dir>] [--gpu auto|metal|vulkan]`
-- `zrowui-cli audit --scene <name> [--json <audit.json>] [--width 400] [--height 300]`
-- `zrowui-cli diff --a <a.png> --b <b.png> --heatmap <diff.png> [--tolerance 0]`
-- `zrowui-cli replay --repro <file.zrepro> --frame <N> --out <frame.png> [--fonts <dir>] [--gpu auto|metal|vulkan]`
-- `zrowui-cli bench --suite <all|name> --rounds <5> [--warmups 1] [--width 400] [--height 300] [--json <p>] [--compare <base.json>] [--fonts <dir>] [--gpu auto|metal|vulkan]`
-- `zrowui-cli codegen --out-dir <DIR>`
-- `zrowui-cli ext-init --name <name> --out-dir <DIR> [--ext-id <id>]`
-- `zrowui-cli ext-codegen --manifest <path-or-dir> --out-dir <DIR> [--target ts|c|all]`
-- `zrowui-cli install-skills [--dir .] [--llms]`
-- `zrowui-cli llms [--full] [--out <path>]`
+- `zrowui shot --scene <name> --out <frame.png> [--json <dom.json>] [--width 400] [--height 300] [--fonts <dir>] [--gpu auto|metal|vulkan]`
+- `zrowui record --scene <name> --frames <12> --fps <60> [--filmstrip <p>] [--y4m <p>] [--gif <p>] [--json <p>] [--width 400] [--height 300] [--fonts <dir>] [--gpu auto|metal|vulkan]`
+- `zrowui audit --scene <name> [--json <audit.json>] [--width 400] [--height 300]`
+- `zrowui diff --a <a.png> --b <b.png> --heatmap <diff.png> [--tolerance 0]`
+- `zrowui replay --repro <file.zrepro> --frame <N> --out <frame.png> [--fonts <dir>] [--gpu auto|metal|vulkan]`
+- `zrowui bench --suite <all|name> --rounds <5> [--warmups 1] [--width 400] [--height 300] [--json <p>] [--compare <base.json>] [--fonts <dir>] [--gpu auto|metal|vulkan]`
+- `zrowui codegen --out-dir <DIR>`
+- `zrowui ext-init --name <name> --out-dir <DIR> [--ext-id <id>]`
+- `zrowui ext-codegen --manifest <path-or-dir> --out-dir <DIR> [--target ts|c|all]`
+- `zrowui install-skills [--dir .] [--llms]`
+- `zrowui llms [--full] [--out <path>]`
 
 Built-in scenes: `counter`, `button_grid`, `text_input`, `scroll_list`, `virtual_list`, `flex_grid`, `modal`, `terminal`, `audit_bad_demo`.
 
 ## Blood as Single Source of Truth (`codegen`)
 
-`zrowui-cli codegen --out-dir <DIR>` emits 8 artifacts directly from `pkg/abi` + `pkg/vulkan_gen`:
+`zrowui codegen --out-dir <DIR>` emits 8 artifacts directly from `pkg/abi` + `pkg/vulkan_gen`:
 `abi.gen.ts`, `key-codes.gen.ts`, `style-values.gen.ts`, `ext-abi.gen.ts`, `zrowui_ext.h`, `inst.gen.glsl`, `shader_layout.metal`, `shader_layout.wgsl`.
 Temporary reverse TS->Blood ABI generator scripts have been removed; Blood is the canonical source of truth.
 
@@ -78,8 +78,8 @@ blood run app/counter_demo -- --headless
 blood run app/counter_demo -- --gui-smoke
 blood run app/gallery_demo -- --headless
 blood test pkg/ai_harness/
-zrowui-cli ext-init --name zrow-editor --out-dir /tmp/zrow-editor
-zrowui-cli ext-codegen --manifest /tmp/zrow-editor --out-dir /tmp/zrow-editor/gen --target all
+zrowui ext-init --name zrow-editor --out-dir /tmp/zrow-editor
+zrowui ext-codegen --manifest /tmp/zrow-editor --out-dir /tmp/zrow-editor/gen --target all
 ZROWUI_DYLIB=target/libzrowui.dylib bun tools/verify_dropin_bun.ts
 ZROWUI_DYLIB=target/libzrowui.dylib bun tools/verify_solid_runtime.ts
 ```

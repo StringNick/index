@@ -1,6 +1,6 @@
-# zrowui-blood — Full Reference (`llms-full.txt`)
+# zrowui — Full Reference (`llms-full.txt`)
 
-> Self-contained, verbatim-verified API and architecture reference for `zrowui-blood` (Blood 0.0.23). Every symbol below matches the live Blood store (`blood map --sig ...`), `app/zrowui_cli/main.blood`, `pkg/root_abi/`, and `workspace.blood`.
+> Self-contained, verbatim-verified API and architecture reference for `zrowui` (Blood 0.0.23). Every symbol below matches the live Blood store (`blood map --sig ...`), `app/zrowui_cli/main.blood`, `pkg/root_abi/`, and `workspace.blood`.
 
 ---
 
@@ -18,7 +18,7 @@
 - **Zero-copy EventRing (`pkg/core_wire`, `pkg/ffi_shims`)**: `EVENT_RING_BYTES = 262144` (256 KiB); `ShmEventRing.ring_doorbell()` returns `1i32` (rung/queued), `0i32` (closed peer), `-1i32` (invalid handle).
 - **C ABI Shared Library (`pkg/root_abi`)**: `libzrowui.dylib` (~4.5 MB), `120` `@export` functions (incl. `zrowui_platform_request/cancel/poll/take`, `zrowui_window_*`, `zrowui_gpu_backend_set`), real macOS shims (`servicesBuilt = 0x3ea9f`), runtime prefix `zrowui_brt_*` (`--rt-prefix zrowui_brt`), `zr_abi_*` generational handle shims.
 - **Wave 6/7 Runtime Milestones**: Live macOS native window `--gui-smoke` (`NSWindow` + `CAMetalLayer` + Retina `2.0x` + `NSTextInputClient` IME), embedded prebuilt Metal `.metallib` (`ZRMTLLB\0` + 18 builtin effects), full Vulkan image batches + FX6a, multi-frame APNG + Animated WebP, and pure-Blood `>8 MiB` RFC 8878 Zstd `--patch-from` encoder (`window_log <= 27`).
-- **Single Source of Truth Codegen & Plugin SDK**: `zrowui-cli codegen --out-dir <DIR>` emits TypeScript, C11, GLSL, Metal, and WGSL directly from `zrowui_abi` + `zrowui_vulkan_gen`. `zrowui-cli ext-init` / `ext-codegen --target ts|c|all` scaffolds pure-Blood Extension ABI `1.5` plugins and emits modular Bun/Solid + C11 bindings (no Blisk AOT target yet).
+- **Single Source of Truth Codegen & Plugin SDK**: `zrowui codegen --out-dir <DIR>` emits TypeScript, C11, GLSL, Metal, and WGSL directly from `zrowui_abi` + `zrowui_vulkan_gen`. `zrowui ext-init` / `ext-codegen --target ts|c|all` scaffolds pure-Blood Extension ABI `1.5` plugins and emits modular Bun/Solid + C11 bindings (no Blisk AOT target yet).
 
 ### Three Execution Modes
 
@@ -28,7 +28,7 @@
 
 ---
 
-## 2. `zrowui-cli` Reference (11 Subcommands)
+## 2. `zrowui` Reference (11 Subcommands)
 
 All GPU-rendering subcommands accept `--gpu auto|metal|vulkan` (macOS Apple Silicon Metal default; Linux/headless Vulkan).
 

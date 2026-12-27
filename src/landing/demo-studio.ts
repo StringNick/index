@@ -16,12 +16,14 @@ interface Slide {
   /** The scene of the gallery module; zrow3 has none. */
   scene?: number;
   note?: string;
+  /** The app is not out yet: a mark beside its name, and these words below. */
+  soon?: string;
 }
 
 const GALLERY = { url: asset('wasm/zrowui_demo.wasm'), packed: measured.wasm.gallery.brotli };
 
 const SLIDES: Slide[] = [
-  { name: 'Workbench', app: 'zrow3', url: asset('wasm/zrow3_workbench.wasm'), packed: measured.wasm.zrow3.brotli },
+  { name: 'Workbench', app: 'zrow3', url: asset('wasm/zrow3_workbench.wasm'), packed: measured.wasm.zrow3.brotli, soon: 'zrow3 is our own app, still in the works and not released. This is its real interface, with made-up data.' },
   { name: 'Million rows', app: 'Long list', ...GALLERY, scene: 2, note: 'Press 1M, then End, and scroll. The header counts the rows that exist.' },
   {
     name: 'Any look',
@@ -122,6 +124,7 @@ export function mountWindow(slide: Slide): DemoWindow {
   const title = document.createElement('p');
   title.className = 'app-title';
   title.textContent = slide.app;
+  if (slide.soon) title.insertAdjacentHTML('beforeend', '<span class="app-soon">Not released yet</span>');
   const themeBtn = button('quiet-btn', '', (ev) => {
     dark = !dark;
     feel.play(dark ? 'switch-off' : 'switch-on', feel.panFromEvent(ev));
@@ -223,6 +226,12 @@ export function mountWindow(slide: Slide): DemoWindow {
     actions.append(p);
   }
   const root = div('slide', room, foot, ...(actions.childNodes.length ? [actions] : []));
+  if (slide.soon) {
+    const p = document.createElement('p');
+    p.className = 'app-about';
+    p.textContent = slide.soon;
+    root.append(p);
+  }
 
   function maxWidth(): number {
     return room.clientWidth;
