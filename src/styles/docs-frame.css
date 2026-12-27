@@ -88,6 +88,8 @@ html:has(.page-docs) {
 
 .bar-names {
   /* As wide as the menu below it, so that the tabs stand over the text. */
+  display: flex;
+  align-items: center;
   flex: 0 0 216px;
   margin-right: clamp(40px, 5vw, 80px);
 }
@@ -110,9 +112,18 @@ html:has(.page-docs) {
 }
 
 .bar-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-weight: 700;
   font-size: 18px;
   letter-spacing: -0.02em;
+}
+
+.bar-name .brand-mark {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
 }
 
 .bar-name:hover {

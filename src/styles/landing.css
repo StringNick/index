@@ -52,10 +52,19 @@
 }
 
 .top-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-weight: 700;
   font-size: 18px;
   letter-spacing: -0.02em;
   margin-right: auto;
+}
+
+.top-name .brand-mark {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
 }
 
 .top-name:hover {

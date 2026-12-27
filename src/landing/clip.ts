@@ -1,5 +1,6 @@
 import { feel } from '../audio/feel';
 import { asset } from '../shared/asset';
+import { posterWhenNear } from '../shared/poster';
 
 export interface Clip {
   /** `public/media/<name>.webm`, `.mp4` and `.jpg`. */
@@ -30,7 +31,6 @@ export function mountClip(c: Clip): HTMLElement {
   video.preload = 'none';
   video.width = tall?.[0] ?? c.width;
   video.height = tall?.[1] ?? c.height;
-  video.poster = asset(`${file}.jpg`);
   video.setAttribute('aria-label', c.says);
   for (const type of ['webm', 'mp4']) {
     const s = document.createElement('source');
@@ -38,6 +38,8 @@ export function mountClip(c: Clip): HTMLElement {
     s.type = `video/${type}`;
     video.append(s);
   }
+
+  posterWhenNear(video, asset(`${file}.jpg`));
 
   const btn = document.createElement('button');
   btn.type = 'button';

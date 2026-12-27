@@ -4,7 +4,7 @@ import { createBar, docsTabs, iconButton, type BarTab } from './bar';
 import { FIRST_TYPES, GUIDE_GROUPS, TOOL_PAGES } from './content';
 import { guideInfo } from './page-tools';
 import { orderGroups } from './page-reference';
-import { href, type Route } from './route';
+import { href, pageHref, type Route } from './route';
 import type { DocPackage, Docs } from './types';
 
 type Side = 'guides' | 'reference';
@@ -54,7 +54,7 @@ function menu(side: Side, route: Route, docs: Docs | null): HTMLElement[] {
   return groups(side, docs).map((g) => {
     const list = el('ul', '');
     for (const e of g.entries) {
-      const a = link(`#${e.page}`, '', '');
+      const a = link(pageHref(e.page), '', '');
       a.append(e.code ? el('code', '', e.name) : e.name);
       if (e.page === page) a.setAttribute('aria-current', route.parts[0] === 'type' ? 'true' : 'page');
       const li = el('li', '', a);
@@ -82,7 +82,6 @@ const CROSS = '<svg class="icon" viewBox="0 0 16 16" fill="none" stroke="current
 /** The bar at the top, the menu at the side, and the same menu as a sheet on a phone. */
 export class Nav {
   readonly bar: HTMLElement;
-  readonly side = el('nav', 'side');
   private readonly setTabs: (tabs: BarTab[]) => void;
   private readonly sheet = el('dialog', 'sheet');
   private readonly sheetTabs = el('div', 'sheet-tabs');
@@ -90,7 +89,11 @@ export class Nav {
   private route: Route | null = null;
   private docs: Docs | null = null;
 
-  constructor(onSearch: () => void) {
+  /** `side` is the menu that the build has written, if there is one. */
+  constructor(
+    onSearch: () => void,
+    readonly side = el('nav', 'side'),
+  ) {
     this.side.setAttribute('aria-label', 'Pages');
     this.sheetMenu.setAttribute('aria-label', 'Pages');
     this.sheet.setAttribute('aria-label', 'Menu');
@@ -107,7 +110,7 @@ export class Nav {
 
     const close = iconButton('icon-btn', 'Close the menu', CROSS);
     close.addEventListener('click', () => this.sheet.close());
-    this.sheet.append(el('div', 'sheet-head', this.sheetTabs, close), this.sheetMenu, el('p', 'sheet-foot', link('../', 'Front page'), link(REPO_URL, 'GitHub')));
+    this.sheet.append(el('div', 'sheet-head', this.sheetTabs, close), this.sheetMenu, el('p', 'sheet-foot', link('/', 'Front page'), link(REPO_URL, 'GitHub')));
     this.sheet.addEventListener('click', (e) => {
       if ((e.target as Element).closest('a')) this.sheet.close();
     });
@@ -132,15 +135,33 @@ export class Nav {
     this.sheetMenu.scrollTop = 0;
   }
 
+  /** The build has written the menu of this page. It stays as it is. */
+  adopt(route: Route): void {
+    this.route = route;
+    this.setTabs(docsTabs(undefined, sideOf(route)));
+    this.reveal();
+  }
+
+  /** The reference is there: from now on the menu of a phone is complete. */
+  use(docs: Docs): void {
+    this.docs = docs;
+    if (this.sheet.open && this.route) this.fillSheet(sideOf(this.route));
+  }
+
   show(route: Route, docs: Docs | null): void {
     const before = this.route && sideOf(this.route);
     const side = sideOf(route);
     this.route = route;
     this.docs = docs;
-    this.setTabs(docsTabs('', side));
+    this.setTabs(docsTabs(undefined, side));
     const at = side === before ? this.side.scrollTop : 0;
     this.side.replaceChildren(...menu(side, route, docs));
     this.side.scrollTop = at;
+    this.reveal();
+  }
+
+  /** Scrolls the menu to the page that is open. */
+  private reveal(): void {
     const here = this.side.querySelector<HTMLElement>('[aria-current="page"]') ?? this.side.querySelector<HTMLElement>('[aria-current]');
     if (!here) return;
     const top = here.getBoundingClientRect().top - this.side.getBoundingClientRect().top;

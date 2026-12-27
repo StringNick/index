@@ -12,6 +12,16 @@
 /fonts/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
+/share/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/skills/*
+  Content-Type: text/markdown; charset=utf-8
+
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+
+# The same site at the address that Cloudflare gives it. A search should find ui.zrow.dev only.
+https://:version.:subdomain.workers.dev/*
+  X-Robots-Tag: noindex

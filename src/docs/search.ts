@@ -1,7 +1,7 @@
 import { FIRST_FUNCTIONS, FIRST_TYPES, GUIDE_GROUPS, TOOL_PAGES } from './content';
 import { about } from './page-reference';
 import { guideInfo } from './page-tools';
-import { href, slug } from './route';
+import { href, pageHref, slug } from './route';
 import type { Docs } from './types';
 
 export type HitGroup = 'Guides' | 'Types' | 'Functions' | 'Commands' | 'Packages' | 'Constants';
@@ -33,7 +33,7 @@ export function buildIndex(docs: Docs): Entry[] {
     out.push({ name, group, from, note, to, weight, code: group !== 'Guides', low: name.toLowerCase(), words: inWords(name), fromLow: inWords(from), text: (text || note).toLowerCase() });
 
   const plain = [...GUIDE_GROUPS.flatMap((g) => g.pages), ...TOOL_PAGES].filter((p) => !p.page.startsWith('guide/'));
-  for (const p of plain) add('Guides', p.name, '', p.about, `#${p.page}`, 26);
+  for (const p of plain) add('Guides', p.name, '', p.about, pageHref(p.page), 26);
   for (const g of docs.guides) {
     const { name, about: line } = guideInfo(g);
     const to = href('guide', g.id);
@@ -45,11 +45,11 @@ export function buildIndex(docs: Docs): Entry[] {
       const at = slug(words);
       if (seen.has(at)) continue;
       seen.add(at);
-      add('Guides', words, name, '', `${to}/${encodeURIComponent(at)}`, 8);
+      add('Guides', words, name, '', href('guide', g.id, at), 8);
     }
   }
   for (const c of docs.cli) add('Commands', `zrowui-cli ${c.name}`, '', c.summary, href('cli', c.name), 20);
-  for (const c of docs.cues) add('Guides', c.name, 'Sound cues', '', '#feel', -60);
+  for (const c of docs.cues) add('Guides', c.name, 'Sound cues', '', href('feel'), -60);
   for (const p of docs.packages) {
     const ns = p.namespace;
     const main = ns === 'zrowui_ui';
@@ -121,7 +121,7 @@ export function alike(index: Entry[], name: string): Entry[] {
   };
   return index
     .filter((e) => e.group !== 'Constants')
-    .map((e) => ({ e, score: Math.max(like(e.low), like(e.to.split('/').pop()!.toLowerCase())) + e.weight / 400 }))
+    .map((e) => ({ e, score: Math.max(like(e.low), like(e.to.split(/[/#]/).filter(Boolean).pop()!.toLowerCase())) + e.weight / 400 }))
     .filter((h) => h.score > 0.5)
     .sort((a, b) => b.score - a.score)
     .slice(0, 5)

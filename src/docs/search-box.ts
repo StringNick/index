@@ -2,6 +2,7 @@ import { feel } from '../audio/feel';
 import { el } from '../landing/dom';
 import { icons } from '../shared/icons';
 import { pageInfo } from './content';
+import { pageHref } from './route';
 import { alike, buildIndex, search, type Entry } from './search';
 import type { Docs } from './types';
 
@@ -19,7 +20,8 @@ export class SearchBox {
   private options: HTMLAnchorElement[] = [];
   private at = 0;
 
-  constructor() {
+  /** `onOpen` is asked for the reference, which the search needs. */
+  constructor(private readonly onOpen: () => void) {
     this.box.setAttribute('aria-label', 'Search the documentation');
     const { field, results } = this;
     field.type = 'text';
@@ -66,6 +68,7 @@ export class SearchBox {
   open(): void {
     if (this.box.open) return;
     for (const d of document.querySelectorAll('dialog')) d.close();
+    this.onOpen();
     this.box.showModal();
     this.field.select();
     this.find();
@@ -79,7 +82,7 @@ export class SearchBox {
       return;
     }
     if (q && this.docs) this.index ??= buildIndex(this.docs);
-    const first = FIRST.map((page) => ({ ...pageInfo(page)!, to: `#${page}` }));
+    const first = FIRST.map((page) => ({ ...pageInfo(page)!, to: pageHref(page) }));
     const groups: [string, Pick<Entry, 'name' | 'from' | 'note' | 'to' | 'code'>[]][] = q
       ? search(this.index!, q)
       : [['Good places to start', first.map((p) => ({ name: p.name, from: '', note: p.about, to: p.to, code: false }))]];

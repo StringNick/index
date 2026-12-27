@@ -7,16 +7,18 @@
   "description": "Minimalist cosmic WebGPU landing page, live WASM demos, and Blood-sourced API docs for zrowui-blood",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "ci": "bun run build && bun test worker && bun run test:wasm",
+    "build": "tsc --noEmit && vite build && bun scripts/prerender.ts",
+    "ci": "bun run build && bun run check:site && bun test worker && bun run test:wasm",
     "preview": "vite preview --port 4173",
     "typecheck": "tsc --noEmit",
+    "check:site": "bun scripts/check-site.ts",
     "test:wasm": "bun scripts/test-wasm.ts",
     "measure:wasm": "bun scripts/measure-wasm.ts",
     "gen:docs": "ROOT=$([ -f ../workspace.blood ] && echo .. || echo ../zrowui-blood); python3 \"$ROOT/tools/gen_web_docs.py\" --root \"$ROOT\" --out ./public/docs/docs.json --sync-public ./public",
     "check:docs": "ROOT=$([ -f ../workspace.blood ] && echo .. || echo ../zrowui-blood); python3 \"$ROOT/tools/gen_web_docs.py\" --root \"$ROOT\" --out ./public/docs/docs.json --sync-public ./public --check"
   },
   "devDependencies": {
+    "happy-dom": "^21.0.4",
     "typescript": "^5.8.2",
     "vite": "^6.2.2"
   }

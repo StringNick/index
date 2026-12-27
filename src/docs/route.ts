@@ -1,5 +1,8 @@
-// Every page is a hash: #overview, #guide/<id>, #pkg/<package>, #type/<package>/<type>, #cli and so on.
-// One part more names a place on the page: a heading, a function, a method, a command.
+// Every page has an address of its own: /docs/ is the overview, then /docs/guide/<id>/, /docs/pkg/<package>/, /docs/type/<package>/<type>/,
+// /docs/cli/ and so on. After the `#` stands a place on the page: a heading, a function, a method, a command. It is the id of its element.
+// The addresses from before, such as /docs/#guide/<id>, are led here by a script in docs/index.html.
+
+export const DOCS = '/docs/';
 
 export interface Route {
   /** The page without the place, such as `guide/zrowui-motion`. */
@@ -19,19 +22,21 @@ function decode(s: string): string {
   }
 }
 
-export function parseRoute(hash: string): Route {
-  const all = hash.replace(/^#/, '').split('/').map(decode);
-  if (!all[0]) all[0] = 'overview';
-  const depth = DEPTH[all[0]] ?? 1;
-  const parts = all.slice(0, depth);
-  return { page: parts.join('/'), parts, at: all.slice(depth).join('/') };
+/** The page at an address of the docs. */
+export function parseRoute({ pathname, hash }: { pathname: string; hash: string }): Route {
+  const parts = pathname.slice(DOCS.length).replace(/index\.html$/, '').split('/').filter(Boolean).map(decode);
+  if (!parts.length) parts.push('overview');
+  return { page: parts.join('/'), parts, at: decode(hash.replace(/^#/, '')) };
 }
 
+export const pageHref = (page: string): string => (page === 'overview' ? DOCS : `${DOCS}${page}/`);
+
+/** The address of a page by its parts. One part more than the page has is a place on it. */
 export function href(...parts: string[]): string {
-  return `#${parts.map((p) => encodeURIComponent(p).replace(/%3A/g, ':')).join('/')}`;
+  const depth = DEPTH[parts[0]] ?? 1;
+  const at = parts.slice(depth).join('/');
+  return pageHref(parts.slice(0, depth).map(encodeURIComponent).join('/')) + (at && `#${encodeURIComponent(at)}`);
 }
-
-export const placeId = (at: string): string => `at-${at}`;
 
 export function slug(text: string): string {
   return text

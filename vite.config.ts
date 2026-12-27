@@ -1,49 +1,13 @@
-import { existsSync, readdirSync, readFileSync, renameSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { defineConfig, type Plugin } from 'vite';
-import { hashedName } from './scripts/hashed-name';
-
-const here = import.meta.dirname;
-/** Folders of `public` whose files are large and change. Their names carry a hash in the build, so a browser may keep them for good. */
-const HASHED = ['wasm', 'media'];
-
-/** Gives `virtual:hashed` the names of the built files, and the files those names. While developing the names stay as they are. */
-function hashedNames(): Plugin {
-  const names: Record<string, string> = {};
-  let out = '';
-  return {
-    name: 'hashed-names',
-    configResolved(config) {
-      out = resolve(here, config.build.outDir);
-      if (config.command !== 'build') return;
-      for (const dir of HASHED) {
-        for (const file of readdirSync(resolve(here, 'public', dir))) {
-          names[`${dir}/${file}`] = hashedName(`${dir}/${file}`, readFileSync(resolve(here, 'public', dir, file)));
-        }
-      }
-    },
-    resolveId: (id) => (id === 'virtual:hashed' ? '\0virtual:hashed' : undefined),
-    load: (id) => (id === '\0virtual:hashed' ? `export default ${JSON.stringify(names)}` : undefined),
-    closeBundle() {
-      for (const [plain, hashed] of Object.entries(names)) {
-        if (existsSync(resolve(out, plain))) renameSync(resolve(out, plain), resolve(out, hashed));
-      }
-    },
-  };
-}
+import { defineConfig } from 'vite';
+import { hashedNames, pageHeads } from './scripts/vite-plugins';
+import { fileOf, PAGES } from './src/site/pages';
 
 export default defineConfig({
-  base: './',
-  plugins: [hashedNames()],
+  plugins: [hashedNames(), pageHeads()],
   build: {
     target: 'es2022',
-    rollupOptions: {
-      input: {
-        main: resolve(here, 'index.html'),
-        docs: resolve(here, 'docs/index.html'),
-        changelog: resolve(here, 'changelog/index.html'),
-      },
-    },
+    rollupOptions: { input: PAGES.map((p) => resolve(import.meta.dirname, fileOf(p.path))) },
   },
   server: { port: 4173 },
   preview: { port: 4173 },

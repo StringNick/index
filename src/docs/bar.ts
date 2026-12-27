@@ -1,8 +1,10 @@
 // The bar at the top. It knows nothing of the pages, so a page beside the docs can have it as well, with src/styles/docs-frame.css.
 import { el, link } from '../landing/dom';
 import { REPO_URL } from '../landing/data';
+import { brandMark } from '../shared/brand';
 import { createSoundToggle } from '../shared/dom';
 import { icons } from '../shared/icons';
+import { DOCS } from './route';
 
 export interface BarTab {
   name: string;
@@ -11,7 +13,7 @@ export interface BarTab {
 }
 
 export interface BarOptions {
-  /** Where the docs are, seen from this page. Empty inside the docs themselves. */
+  /** Where the docs are, if not at `/docs/`. */
   docs?: string;
   /** The search button is there when it does something. */
   onSearch?: () => void;
@@ -19,10 +21,10 @@ export interface BarOptions {
   onMenu?: () => void;
 }
 
-export const docsTabs = (docs = '', current: 'guides' | 'reference' | 'changelog' | '' = ''): BarTab[] => [
-  { name: 'Guides', href: `${docs}#overview`, current: current === 'guides' },
-  { name: 'Reference', href: `${docs}#packages`, current: current === 'reference' },
-  { name: 'Changelog', href: `${docs}../changelog/`, current: current === 'changelog' },
+export const docsTabs = (docs = DOCS, current: 'guides' | 'reference' | 'changelog' | '' = ''): BarTab[] => [
+  { name: 'Guides', href: docs, current: current === 'guides' },
+  { name: 'Reference', href: `${docs}packages/`, current: current === 'reference' },
+  { name: 'Changelog', href: '/changelog/', current: current === 'changelog' },
 ];
 
 export function iconButton(cls: string, label: string, icon: string): HTMLButtonElement {
@@ -33,7 +35,7 @@ export function iconButton(cls: string, label: string, icon: string): HTMLButton
   return b;
 }
 
-export function createBar({ docs = '', onSearch, onMenu }: BarOptions): { root: HTMLElement; setTabs: (tabs: BarTab[]) => void } {
+export function createBar({ docs = DOCS, onSearch, onMenu }: BarOptions = {}): { root: HTMLElement; setTabs: (tabs: BarTab[]) => void } {
   const tabs = el('nav', 'tabs');
   tabs.setAttribute('aria-label', 'Parts of the documentation');
   const setTabs = (list: BarTab[]) =>
@@ -46,7 +48,9 @@ export function createBar({ docs = '', onSearch, onMenu }: BarOptions): { root: 
     );
   setTabs(docsTabs(docs));
 
-  const row = el('div', 'bar-in', el('div', 'bar-names', link('../', 'zrowui', 'bar-name'), link(`${docs}#overview`, 'Docs', 'bar-docs')), tabs);
+  const home = el('a', 'bar-name', brandMark(), 'zrowui');
+  home.setAttribute('href', '/');
+  const row = el('div', 'bar-in', el('div', 'bar-names', home, link(docs, 'Docs', 'bar-docs')), tabs);
   if (onSearch) {
     const find = iconButton('find', 'Search', icons.search());
     find.setAttribute('aria-keyshortcuts', '/ Meta+K Control+K');

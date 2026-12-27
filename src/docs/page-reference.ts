@@ -4,7 +4,7 @@ import { el, link } from '../landing/dom';
 import { codeBlock, layOut, linkedCode, markdown, prose, sourceLink, splitTop } from './code';
 import { FIRST_FUNCTIONS, FIRST_TYPES } from './content';
 import type { Page } from './page';
-import { href, placeId } from './route';
+import { href } from './route';
 import type { DocConst, DocFunc, DocPackage, DocType } from './types';
 
 /** An entry that can be found by the filter of the page and by a link. */
@@ -26,9 +26,9 @@ function members(t: DocType): string[] {
   return t.kind === 'enum' ? splitTop(t.members.join(', ')) : t.members;
 }
 
-function anchor(at: string, page: string, label: string): HTMLAnchorElement {
+function anchor(at: string, label: string): HTMLAnchorElement {
   const a = el('a', 'anchor', '#');
-  a.href = `#${page}/${encodeURIComponent(at)}`;
+  a.href = `#${encodeURIComponent(at)}`;
   a.setAttribute('aria-label', `Link to ${label}`);
   return a;
 }
@@ -49,11 +49,11 @@ function list(label: string, names: string[], page: Page): HTMLElement {
   return p;
 }
 
-function funcRow(f: DocFunc, ns: string, route: string, at: string, page: Page): Row {
+function funcRow(f: DocFunc, ns: string, at: string, page: Page): Row {
   const node = el('div', 'entry');
-  node.id = placeId(at);
+  node.id = at;
   const sig = el('pre', 'sig', linkedCode(layOut(f.signature), ns, page.symbols, f.name));
-  node.append(anchor(at, route, f.name), sig, sourceLink(page.docs, f));
+  node.append(anchor(at, f.name), sig, sourceLink(page.docs, f));
   if (f.doc) node.append(prose('entry-doc', f.doc, page.symbols));
   if (f.needs.length) node.append(list('Needs', f.needs, page));
   if (f.fails.length) node.append(list('Fails with', f.fails, page));
@@ -62,12 +62,12 @@ function funcRow(f: DocFunc, ns: string, route: string, at: string, page: Page):
 }
 
 /** Names on a page are its anchors. The second function of the same name gets a number. */
-function funcRows(funcs: DocFunc[], ns: string, route: string, page: Page): Row[] {
+function funcRows(funcs: DocFunc[], ns: string, page: Page): Row[] {
   const seen = new Map<string, number>();
   return funcs.map((f) => {
     const n = (seen.get(f.name) ?? 0) + 1;
     seen.set(f.name, n);
-    return funcRow(f, ns, route, n > 1 ? `${f.name}-${n}` : f.name, page);
+    return funcRow(f, ns, n > 1 ? `${f.name}-${n}` : f.name, page);
   });
 }
 
@@ -87,7 +87,7 @@ function typeRow(t: DocType, ns: string, page: Page, line = t.doc): Row {
 function constRow(c: DocConst, page: Page): Row {
   const [, type = '', value = ''] = c.signature.match(/^pub const \w+\s*:\s*([^=]+?)\s*=\s*(.+)$/) ?? [];
   const node = el('div', 'const', el('code', 'const-name', c.name), el('code', '', value || c.signature), el('code', 'quiet', type), sourceLink(page.docs, c));
-  node.id = placeId(c.name);
+  node.id = c.name;
   if (c.doc) node.append(prose('entry-doc', c.doc, page.symbols));
   return { node, words: `${c.name} ${c.doc}`.toLowerCase() };
 }
@@ -165,7 +165,6 @@ export function orderGroups(groups: Map<string, DocPackage[]>): [string, DocPack
 export function renderPackage(page: Page, p: DocPackage): void {
   const { article, docs, symbols } = page;
   const { text, constants } = about(p);
-  const route = `pkg/${p.namespace}`;
   page.title(p.namespace, text);
   const folder = el('a', 'source', p.path);
   folder.href = `${docs.repoUrl}/tree/${docs.repoCommit}/${p.path}`;
@@ -197,8 +196,8 @@ export function renderPackage(page: Page, p: DocPackage): void {
   sections(
     [
       { title: 'Types', rows: p.types.map((t) => typeRow(t, p.namespace, page)) },
-      { title: 'Functions', rows: funcRows(free, p.namespace, route, page) },
-      { title: 'Functions for C', rows: funcRows(p.functions.filter((f) => f.exportSym), p.namespace, route, page) },
+      { title: 'Functions', rows: funcRows(free, p.namespace, page) },
+      { title: 'Functions for C', rows: funcRows(p.functions.filter((f) => f.exportSym), p.namespace, page) },
       {
         title: 'Constants',
         cls: 'consts',
@@ -251,7 +250,7 @@ export function renderType(page: Page, p: DocPackage, t: DocType): void {
   article.append(el('p', 'facts', el('span', '', t.kind[0].toUpperCase() + t.kind.slice(1) + (t.methods.length ? `, ${count(t.methods.length, 'method')}` : '')), src));
   article.append(declaration(t, p.namespace, page));
 
-  sections([{ title: 'Methods', rows: funcRows(t.methods, p.namespace, `type/${p.namespace}/${t.name}`, page) }], `the methods of ${t.name}`, page);
+  sections([{ title: 'Methods', rows: funcRows(t.methods, p.namespace, page) }], `the methods of ${t.name}`, page);
 
   const near = p.types.filter((o) => o.file === t.file && o !== t);
   if (near.length) {

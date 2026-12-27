@@ -1,11 +1,11 @@
 import { createBar, docsTabs } from '../docs/bar';
 import { markdown } from '../docs/code';
+import { href } from '../docs/route';
 import { el, link } from '../landing/dom';
 import { bindFeelDelegation } from '../shared/dom';
+import { takeOver } from '../shared/take-over';
 import NEXT from './next.md?raw';
 import { loadReleases, type Release } from './releases';
-
-const DOCS = '../docs/';
 
 function entry(name: Node | string, under: Node | string, notes: string): HTMLElement {
   const title = el('h2', '', name);
@@ -23,15 +23,15 @@ function released(r: Release): HTMLElement {
 }
 
 function boot(): void {
-  const root = document.getElementById('changelog-app');
+  const root = takeOver('changelog-app');
   if (!root) return;
-  const bar = createBar({ docs: DOCS });
-  bar.setTabs(docsTabs(DOCS, 'changelog'));
+  const bar = createBar();
+  bar.setTabs(docsTabs(undefined, 'changelog'));
 
   const state = el('p', 'note', 'Looking for releases on GitHub…');
   state.setAttribute('role', 'status');
   const list = el('div', '', entry('Next version', 'Not released yet', NEXT));
-  const upgrade = el('p', 'note', 'Every step of an update is in the ', link(`${DOCS}#upgrade`, 'upgrade notes'), '.');
+  const upgrade = el('p', 'note', 'Every step of an update is in the ', link(href('upgrade'), 'upgrade notes'), '.');
   const main = el('main', 'article changelog', el('h1', '', 'Changelog'), el('p', 'lead', 'What is new, what got faster, and what to check before you update.'), list, state, upgrade);
   root.append(bar.root, main);
   bindFeelDelegation(document.body);

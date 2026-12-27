@@ -14,8 +14,9 @@ Landing page and documentation of `zrowui`. The engine itself is in the reposito
 - `src/landing/measured.json`: download sizes shown on the page, written by `bun run measure:wasm`. Native numbers come from `zrowui-blood/docs/BENCHMARKS_ZIG_VS_BLOOD.md`.
 - `/docs/` (`docs/index.html`, `src/docs/`): the documentation. Its text is `public/docs/docs.json`, generated from the Blood sources; it is shaped only when a page is drawn. No shaders, nothing moves.
   - `content.ts`: what is written by hand: the groups and the order of the pages, their short names, a line about each, and the types to start with. A guide that is new in `docs.json` appears under "More" until it has a place here.
-  - `page-start.ts` (overview, quickstart), `page-tools.ts` (guides, commands, platforms, cues, shaders, upgrades), `page-reference.ts` (packages and types). `main.ts` holds the routes.
-  - `route.ts`: every page is a hash, such as `#guide/zrowui-motion` or `#type/zrowui_ui/Style`. One part more is a place on the page: `#guide/zrowui-motion/timing`, `#pkg/zrowui_ui/run`, `#type/zrowui_ui/View/with_key`, `#cli/shot`.
+  - `page-start.ts` (overview, quickstart), `page-tools.ts` (guides, commands, platforms, cues, shaders, upgrades), `page-reference.ts` (packages and types). `write.ts` chooses among them. `about.ts` has the title and the description of every page.
+  - `route.ts`: every page has an address, such as `/docs/guide/zrowui-motion/` or `/docs/type/zrowui_ui/Style/`. A place on the page stands after the `#`: `/docs/guide/zrowui-motion/#timing`, `/docs/type/zrowui_ui/View/#with_key`, `/docs/cli/#shot`. Addresses from before, such as `/docs/#guide/zrowui-motion/timing`, are led there by a script in `docs/index.html`.
+  - `main.ts`: the build has written the text already. The script leaves it alone and makes the search, the menu and the links work. It asks for `docs.json` when the visitor moves the pointer, scrolls or types, and from then on it changes pages without loading them.
   - `search.ts` finds and ranks, `search-box.ts` shows it (`/` or Cmd+K). `symbols.ts` turns names in the text into links.
   - `bar.ts` with `src/styles/docs-frame.css` is the bar at the top and the colours, for a page beside the docs. The body needs the class `page-docs`.
 - `public/wasm/zrowui_demo.wasm`: eight scenes in pure Blood, built from `zrowui-blood/app/web_demo`, the scenes themselves are in `app/showcase`: controls, flex layout, a list of up to 1,000,000 rows, input and vectors, the shader lab (4), the UI kits (5), the style studio (6) and the wall of motions (7). The code beside a kit is the code that runs, copied by `tools/gen_kit_code.py` there.
@@ -25,9 +26,18 @@ Landing page and documentation of `zrowui`. The engine itself is in the reposito
 - `/changelog/` (`src/changelog/`): the notes of the next version in `next.md`, then the releases of `zrowdev/zrowui-blood` read from GitHub in the browser. While that repository is private the page says that no release is public yet. When a version comes out, put its notes into the GitHub release and start `next.md` again.
 - Files of `public/wasm` and `public/media` get a hash in their names in the build. Code asks for them with `asset('wasm/x.wasm')` from `src/shared/asset.ts`; a name that is not there fails the build.
 
+## Text for search engines and link previews
+
+- `src/site/pages.ts` lists the pages beside the generated ones. A new page is a folder with an `index.html` (a `<div id="…"></div>` and a module script, no title), a script that takes its root with `takeOver('…')` from `src/shared/take-over.ts`, and one entry in `PAGES`. It gets its title, description, canonical address, preview tags, its text in the HTML and a line in `sitemap.xml`.
+- `scripts/prerender.ts` is the last step of `bun run build`. It runs the scripts of the pages in happy-dom and writes what they made into `dist`: the landing, the changelog, and a file for every guide, package, type and tool of the docs. It also writes `sitemap.xml`, `robots.txt`, `docs/404.html`, and the guides as Markdown under `skills/`, where `llms.txt` points. The scripts of a page must therefore run without a layout: sizes are 0 there, and a canvas gives no context.
+- A type without a word of documentation and without a method has a page for the links to it, but it is marked `noindex` and is not in the sitemap.
+- `src/site/head.ts` writes the tags and the structured data.
+- `scripts/check-site.ts` (`bun run check:site`, part of `ci`) reads `dist` without scripts. It fails when a page has no title, description, canonical address, preview picture or `h1`, when two pages share a title or a description, and when a link inside the site leads nowhere.
+- `public/share/*.jpg` are the pictures of link previews. To take one again, run `bun run dev`, open `/scripts/share-card.html?card=home` in a window of 1200 by 630 with reduced motion, and save a picture of it as JPEG. The cards are `home`, `docs`, `reference` and `changelog`.
+
 ## Deployment
 
-The site is static files on Cloudflare Workers, `wrangler.jsonc` says how. Cloudflare builds every push: `bun run ci` (build, the tests of the worker and the wasm checks), then `npx wrangler deploy` on `main` or a preview on other branches. `public/_headers` keeps hashed files for a year, `public/404.html` answers unknown addresses. `worker/index.ts` runs for video only: Cloudflare sends static files whole, and Safari wants video in parts. No page needs COOP or COEP: the modules use one thread and no shared memory.
+The site is static files on Cloudflare Workers, `wrangler.jsonc` says how. Cloudflare builds every push: `bun run ci` (build, the check of the pages, the tests of the worker and the wasm checks), then `npx wrangler deploy` on `main` or a preview on other branches. `public/_headers` keeps hashed files for a year, `public/404.html` answers unknown addresses. `worker/index.ts` runs for video only: Cloudflare sends static files whole, and Safari wants video in parts. No page needs COOP or COEP: the modules use one thread and no shared memory.
 
 ## Commands
 

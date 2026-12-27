@@ -5,7 +5,7 @@ import { CLI_COMMANDS, TARGET_ROWS } from '../landing/data';
 import { markdown, prose, shell, sourceLink } from './code';
 import { COMMAND_GROUPS, pageInfo } from './content';
 import type { Page } from './page';
-import { href, placeId } from './route';
+import { href } from './route';
 import type { DocCommand, DocEntry, DocGuide } from './types';
 
 /** A guide that is new in docs.json has no line of ours yet. Of its description only what is for a reader. */
@@ -33,7 +33,7 @@ function usageLines(usage: string): string {
 
 function commandRow(c: DocCommand, page: Page): HTMLElement[] {
   const h = el('h3', '', c.name);
-  h.id = placeId(c.name);
+  h.id = c.name;
   const example = CLI_COMMANDS.find((x) => x.cmd === c.name)?.example;
   const out: HTMLElement[] = [h, prose('', c.summary, page.symbols)];
   if (example) out.push(shell(example));
@@ -161,5 +161,5 @@ function upgradeMarkdown(text: string): string {
 export function renderUpgrade(page: Page): void {
   const { article, docs } = page;
   for (const u of docs.upgrades) article.append(el('h2', '', u.version), markdown(upgradeMarkdown(u.content), page.symbols));
-  article.append(el('p', 'note', 'For scripts and agents the same text is in ', link('../UPGRADE.txt', 'UPGRADE.txt'), '. ', link(`${href('quickstart')}/add-zrowui-to-your-package`, 'How to add zrowui to a package')));
+  article.append(el('p', 'note', 'For scripts and agents the same text is in ', link('/UPGRADE.txt', 'UPGRADE.txt'), '. ', link(href('quickstart', 'add-zrowui-to-your-package'), 'How to add zrowui to a package')));
 }

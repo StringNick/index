@@ -151,6 +151,7 @@ export function mountWindow(slide: Slide): DemoWindow {
       g.tabIndex = 0;
       g.setAttribute('role', 'separator');
       g.setAttribute('aria-orientation', side === 'right' ? 'vertical' : 'horizontal');
+      g.setAttribute('aria-valuenow', '100');
       g.setAttribute('aria-label', side === 'right' ? 'Width of the window, arrow keys change it' : 'Height of the window, arrow keys change it');
       g.addEventListener('keydown', (e) => {
         const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 40 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -40 : 0;
@@ -234,9 +235,12 @@ export function mountWindow(slide: Slide): DemoWindow {
   function setHeight(h: number): void {
     const next = Math.max(MIN_H, h);
     win.style.height = next >= room.clientHeight - 1 ? '100%' : `${Math.round(next)}px`;
+    grips[2].setAttribute('aria-valuenow', String(Math.round((100 * next) / room.clientHeight)));
   }
   function syncSizes(): void {
     const w = win.offsetWidth;
+    // In percent of the room there is.
+    grips[1].setAttribute('aria-valuenow', String(Math.round((100 * w) / Math.max(1, maxWidth()))));
     SIZES.forEach((s, i) => sizeBtns[i].setAttribute('aria-pressed', String(Math.abs(Math.min(s.w, maxWidth()) - w) < 2)));
   }
 

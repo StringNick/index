@@ -1,0 +1,51 @@
+// The pages of the site beside the generated ones of the docs. A new page is a folder with an index.html, and one entry here:
+// it gets its head tags, its text in the HTML, a place in sitemap.xml and the checks of scripts/check-site.ts.
+
+export const SITE = 'https://ui.zrow.dev';
+
+/** What a search engine and a link preview are told about a page. */
+export interface PageMeta {
+  /** With a slash at both ends. The file is `<path>index.html`. */
+  path: string;
+  title: string;
+  description: string;
+  /** The picture of a link, `public/share/<share>.jpg`, 1200 by 630. */
+  share: string;
+  /** What the picture shows, for who does not see it. */
+  shareAlt: string;
+  /** The way to the page: names and paths, the page itself last. The front page has none. */
+  crumbs?: [string, string][];
+}
+
+export const SHARE = {
+  home: { share: 'home', shareAlt: 'zrowui: The UI engine for apps that feel instant. Two small pixel creatures walk along a hill at dusk.' },
+  docs: { share: 'docs', shareAlt: 'zrowui docs: Build an app with zrowui.' },
+  reference: { share: 'reference', shareAlt: 'zrowui reference: Every package, type and command.' },
+  changelog: { share: 'changelog', shareAlt: 'zrowui changelog: What is new in zrowui.' },
+};
+
+export const PAGES: PageMeta[] = [
+  {
+    path: '/',
+    title: 'zrowui, the UI engine for apps that feel instant',
+    description: 'A GPU UI engine in pure Blood. One view tree for macOS, Linux, Windows, iOS, Android and the web. Try a full desktop app live in the page.',
+    ...SHARE.home,
+  },
+  {
+    path: '/docs/',
+    title: 'zrowui docs',
+    description: 'How to build an app with zrowui: a quickstart, guides from the first view to a release, and a page for every public type, function and command.',
+    ...SHARE.docs,
+    crumbs: [['Docs', '/docs/']],
+  },
+  {
+    path: '/changelog/',
+    title: 'zrowui changelog',
+    description: 'What is new in zrowui, what got faster and what to check before you update.',
+    ...SHARE.changelog,
+    crumbs: [['Changelog', '/changelog/']],
+  },
+];
+
+/** The file of a page, seen from the root of the project and of `dist`. */
+export const fileOf = (path: string): string => `${path.slice(1)}index.html`;

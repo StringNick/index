@@ -5,7 +5,7 @@ import { REMOTE_DEP_MANIFEST, REMOTE_PKG_CLI, REPO_URL } from '../landing/data';
 import HELLO from '../landing/hello.blood?raw';
 import { codeBlock, markdown, prose, shell } from './code';
 import { FIRST_FUNCTIONS, pageInfo } from './content';
-import { href } from './route';
+import { href, pageHref } from './route';
 import type { Symbols } from './symbols';
 
 /** The version of Blood that zrowui is built with, as in `toolchain` of docs.json. */
@@ -39,8 +39,9 @@ const NEXT: [string, string][] = [
 
 function picture(): HTMLElement {
   const img = el('img', '');
-  img.src = `../${asset('media/code.jpg')}`;
+  img.src = asset('media/code.jpg');
   img.alt = 'A window with the number 3 and two buttons, Add and Reset. Two small pixel creatures walk below it at dusk.';
+  img.setAttribute('fetchpriority', 'high');
   img.width = 1980;
   img.height = 1230;
   return el('figure', 'picture', el('div', '', img), el('figcaption', '', 'The app below, after three presses and with a larger number.'));
@@ -77,12 +78,12 @@ export function renderOverview(article: HTMLElement): void {
   const list = el('dl', 'next-steps');
   for (const [want, page] of NEXT) {
     const info = pageInfo(page)!;
-    list.append(el('div', '', el('dt', '', link(`#${page}`, want)), el('dd', '', info.about)));
+    list.append(el('div', '', el('dt', '', link(pageHref(page), want)), el('dd', '', info.about)));
   }
   const look = el('p', '');
   look.append('If you know the name of a call, press ', el('kbd', '', '/'), ' and type it. The ', link(href('packages'), 'reference'), ' has a page for every public type, and ', link(href('cli'), 'zrowui-cli'), ' has its own.');
   const agents = el('p', '');
-  agents.append('Every guide here is also a skill that a coding agent can load. ', link(`${href('quickstart')}/teach-your-agent`, 'Install them into your project'), ', or give a model ', link('../llms.txt', 'llms.txt'), ' to read.');
+  agents.append('Every guide here is also a skill that a coding agent can load. ', link(href('quickstart', 'teach-your-agent'), 'Install them into your project'), ', or give a model ', link('/llms.txt', 'llms.txt'), ' to read.');
   article.append(list, el('h2', '', 'Look something up'), look, el('h2', '', 'Work with an agent'), agents);
 }
 
@@ -128,6 +129,6 @@ export function renderQuickstart(article: HTMLElement, symbols?: Symbols): void 
   text('Then, with it in your `PATH`, in the folder of your project:');
   article.append(codeBlock('zrowui-cli install-skills --dir . --llms', 'sh'));
   const files = el('p', '');
-  files.append('For a model without skills there are two plain files: ', link('../llms.txt', 'llms.txt'), ' is a short orientation, and ', link('../llms-full.txt', 'llms-full.txt'), ' has the signatures.');
+  files.append('For a model without skills there are two plain files: ', link('/llms.txt', 'llms.txt'), ' is a short orientation, and ', link('/llms-full.txt', 'llms-full.txt'), ' has the signatures.');
   article.append(files);
 }
