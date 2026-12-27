@@ -1,6 +1,7 @@
 // Faithful WebGL2 instanced renderer for zrowui-blood's 64-byte Instance and 36-byte Batch buffers.
-// Encodes Instance[] into an RGBA32F data texture (4 texels/instance, 256 instances/row)
+// Encodes Instance[] into an RGBA32UI data texture (4 texels/instance, 256 instances/row)
 // so vertex and fragment shaders can random-access KIND_EXT rows and clip chains without SSBOs.
+// Words, not floats: rows also hold flags, row numbers and coverage bytes, which a float texture may change.
 
 import { BATCH_STRIDE_BYTES, INSTANCE_STRIDE_BYTES } from './abi';
 import { readFrameEffects } from './frame-effects';
@@ -16,7 +17,7 @@ const VERT_SRC = `#version 300 es
 precision highp float;
 precision highp int;
 
-uniform sampler2D uInstTex;
+uniform highp usampler2D uInstTex;
 uniform vec2 uFrame;
 // The corner of the target in the frame, and -1 where its first row is the bottom one (the canvas of the page).
 uniform vec2 uOrigin;
@@ -30,10 +31,10 @@ flat out int vInst;
 void loadInst(int iid, out vec4 rect, out vec4 radii, out vec4 color, out vec4 meta) {
   int col = (iid & 255) * 4;
   int row = iid >> 8;
-  rect = texelFetch(uInstTex, ivec2(col, row), 0);
-  radii = texelFetch(uInstTex, ivec2(col + 1, row), 0);
-  color = texelFetch(uInstTex, ivec2(col + 2, row), 0);
-  meta = texelFetch(uInstTex, ivec2(col + 3, row), 0);
+  rect = uintBitsToFloat(texelFetch(uInstTex, ivec2(col, row), 0));
+  radii = uintBitsToFloat(texelFetch(uInstTex, ivec2(col + 1, row), 0));
+  color = uintBitsToFloat(texelFetch(uInstTex, ivec2(col + 2, row), 0));
+  meta = uintBitsToFloat(texelFetch(uInstTex, ivec2(col + 3, row), 0));
 }
 
 void main() {
@@ -63,27 +64,32 @@ void main() {
     e = 3.0 * extra + 1.0;
   }
 
+  // A transformed instance names two rows: its matrix, then what clips it.
+  bool projected = (clipBits & 0x40000000u) != 0u && (clipBits & 0x3FFFFFFFu) != 0u;
+  vec4 mr, mrad, mcol, mm;
+  if (projected) {
+    loadInst(int(clipBits & 0x3FFFFFFFu) - 1, mr, mrad, mcol, mm);
+    e = mcol.y;
+  }
+
   vec4 r = vec4(rect.xy - vec2(e), rect.zw + vec2(2.0 * e));
   vec2 p = r.xy + corner * r.zw;
   vP = p;
   vTex = vec2(0.0);
 
   if (kind > 5.5) {
-    vec4 extRect = texelFetch(uInstTex, ivec2(((iid + 1) & 255) * 4, (iid + 1) >> 8), 0);
+    vec4 extRect = uintBitsToFloat(texelFetch(uInstTex, ivec2(((iid + 1) & 255) * 4, (iid + 1) >> 8), 0));
     vTex = extRect.xy + ((p - rect.xy) / max(rect.zw, vec2(1e-4))) * (extRect.zw - extRect.xy);
   }
 
-  if ((clipBits & 0x40000000u) != 0u) {
-    int mid = int(clipBits & 0x3FFFFFFFu) - 1;
-    vec4 mr, mrad, mcol, mm;
-    loadInst(mid, mr, mrad, mcol, mm);
+  if (projected) {
     vec3 q = vec3(
       dot(mr.xyz, vec3(p, 1.0)),
       dot(vec3(mr.w, mrad.xy), vec3(p, 1.0)),
       dot(vec3(mrad.zw, mcol.x), vec3(p, 1.0))
     );
-    vec2 ndc = ((q.xy - uOrigin * q.z) / max(uFrame * q.z, vec2(1e-5))) * 2.0 - vec2(1.0);
-    gl_Position = vec4(ndc.x, uUp * ndc.y, 0.0, 1.0);
+    vec2 ndc = ((q.xy - uOrigin * q.z) / uFrame) * 2.0 - vec2(q.z);
+    gl_Position = vec4(ndc.x, uUp * ndc.y, 0.0, q.z);
     return;
   }
 
@@ -96,7 +102,7 @@ const FRAG_SRC = `#version 300 es
 precision highp float;
 precision highp int;
 
-uniform sampler2D uInstTex;
+uniform highp usampler2D uInstTex;
 uniform sampler2D uMaskAtlas;
 uniform sampler2D uColorAtlas;
 uniform sampler2D uImageTex;
@@ -106,6 +112,9 @@ uniform vec2 uColorSize;
 uniform int uUseImage;
 // Answer how much of the pixel the picture covers, to clear what it replaces.
 uniform bool uCover;
+uniform vec2 uFrame;
+uniform vec2 uOrigin;
+uniform float uUp;
 
 in vec2 vP;
 in vec2 vTex;
@@ -116,10 +125,10 @@ out vec4 outColor;
 void loadInst(int iid, out vec4 rect, out vec4 radii, out vec4 color, out vec4 meta) {
   int col = (iid & 255) * 4;
   int row = iid >> 8;
-  rect = texelFetch(uInstTex, ivec2(col, row), 0);
-  radii = texelFetch(uInstTex, ivec2(col + 1, row), 0);
-  color = texelFetch(uInstTex, ivec2(col + 2, row), 0);
-  meta = texelFetch(uInstTex, ivec2(col + 3, row), 0);
+  rect = uintBitsToFloat(texelFetch(uInstTex, ivec2(col, row), 0));
+  radii = uintBitsToFloat(texelFetch(uInstTex, ivec2(col + 1, row), 0));
+  color = uintBitsToFloat(texelFetch(uInstTex, ivec2(col + 2, row), 0));
+  meta = uintBitsToFloat(texelFetch(uInstTex, ivec2(col + 3, row), 0));
 }
 
 vec4 unpackRGBA(uint packed) {
@@ -202,6 +211,92 @@ float shadowBoxAlpha(vec2 p, vec4 rect, vec4 radiiIn, float sigma) {
   float d = sdRoundRect(p, rect, radiiIn);
   if (sigma <= 0.25) return clamp(0.5 - d, 0.0, 1.0);
   return clamp(0.5 - 0.5 * erfApprox(d / (sigma * 1.41421356)), 0.0, 1.0);
+}
+
+// ---- What clips a transformed instance: shapeFactors of the engine's own fragment shader ----
+
+vec2 toShape(vec2 p, vec3 i0, vec3 i1, vec3 i2) {
+  vec3 h = vec3(p, 1.0);
+  float z = dot(i2, h);
+  return vec2(dot(i0, h), dot(i1, h)) / (z > 0.0 ? z : 1.0);
+}
+
+float shapeCoverage(vec2 dp, int row) {
+  vec4 rect, radii, m0, m1, m2, front, edge, rest;
+  loadInst(row, rect, radii, m0, m1);
+  loadInst(row + 1, m2, front, edge, rest);
+  vec3 i0 = m0.xyz;
+  vec3 i1 = vec3(m0.w, m1.y, m2.x);
+  vec3 i2 = m2.yzw;
+  float hz = dot(i2, vec3(dp, 1.0));
+  if (hz <= 0.0) return 0.0;
+  vec2 q = toShape(dp, i0, i1, i2);
+  if (dot(front.xyz, vec3(q, 1.0)) <= 0.0) return 0.0;
+  // How far a pixel reaches in the shape.
+  vec4 j = vec4(i0.xy - q.x * i2.xy, i1.xy - q.y * i2.xy) / hz;
+  vec2 fp = max(vec2(abs(j.x) + abs(j.y), abs(j.z) + abs(j.w)), vec2(1e-6));
+  if (edge.w != 0.0) {
+    // Two shapes that share an edge: each takes its own side, so that the seam is not seen.
+    if ((dot(edge.xyz, vec3(dp, 1.0)) >= 0.0) != (edge.w > 0.0)) return 0.0;
+    vec2 pad = abs(edge.w) == 1.0 ? vec2(2.0 * fp.x, 0.0) : vec2(0.0, 2.0 * fp.y);
+    if (edge.w > 0.0) rect.xy -= pad;
+    rect.zw += pad;
+  }
+  vec2 mid = q - rect.xy - rect.zw * 0.5;
+  vec4 rad = abs(radii);
+  float r = mid.x < 0.0 ? (mid.y < 0.0 ? rad.x : rad.w) : (mid.y < 0.0 ? rad.y : rad.z);
+  if (r <= 0.0 && i0.y == 0.0 && i1.x == 0.0 && i2.x == 0.0 && i2.y == 0.0) {
+    // A straight box: the part of the pixel that lies in it.
+    vec2 lo = max(q - fp * 0.5, rect.xy);
+    vec2 hi = min(q + fp * 0.5, rect.xy + rect.zw);
+    vec2 part = clamp((hi - lo) / fp, 0.0, 1.0);
+    return part.x * part.y;
+  }
+  float d = sdRoundRect(q, rect, radii);
+  const float S = 0.0625;
+  float dx = sdRoundRect(toShape(dp + vec2(S, 0.0), i0, i1, i2), rect, radii) - d;
+  float dy = sdRoundRect(toShape(dp + vec2(0.0, S), i0, i1, i2), rect, radii) - d;
+  return clamp(0.5 - d * S / max(length(vec2(dx, dy)), 1e-7), 0.0, 1.0);
+}
+
+/** Every rounded clip above the instance, each in three rows: a quick answer (unused here), then the shape. */
+float analyticChain(vec2 dp, int first, int count) {
+  float c = 1.0;
+  for (int k = min(count, 8) - 1; k >= 0; k--) {
+    c *= shapeCoverage(dp, first + 3 * k + 1);
+    if (c <= 0.0) break;
+  }
+  return c;
+}
+
+/** Bytes lie in the first 48 of the 64 bytes of a row. */
+uint maskByte(int first, int i) {
+  int row = first + i / 48;
+  int word = (i % 48) >> 2;
+  uint bits = texelFetch(uInstTex, ivec2((row & 255) * 4 + (word >> 2), row >> 8), 0)[word & 3];
+  return (bits >> uint(8 * (i & 3))) & 255u;
+}
+
+float maskCoverage(ivec2 at, int first, ivec2 size, bool sparse) {
+  if (!sparse) return float(maskByte(first, at.y * size.x + at.x)) / 255.0;
+  int wide = (size.x + 31) / 32;
+  int blocks = wide * ((size.y + 31) / 32);
+  int b = 4 * ((at.y / 32) * wide + at.x / 32);
+  uint code = maskByte(first, b) | (maskByte(first, b + 1) << 8u) | (maskByte(first, b + 2) << 16u) | (maskByte(first, b + 3) << 24u);
+  if (code < 2u) return float(code);
+  return float(maskByte(first, 4 * blocks + (int(code) - 2) * 1024 + (at.y % 32) * 32 + at.x % 32)) / 255.0;
+}
+
+float projectedClip(int row) {
+  vec4 rect, held, color, meta;
+  loadInst(row, rect, held, color, meta);
+  uint first = texelFetch(uInstTex, ivec2((row & 255) * 4 + 3, row >> 8), 0).z;
+  if (first == 0u) return 1.0;
+  vec2 at = floor(vec2(gl_FragCoord.x, uUp < 0.0 ? uFrame.y - gl_FragCoord.y : gl_FragCoord.y) + uOrigin);
+  if (meta.y > 1.5) return analyticChain(at + 0.5, int(first) - 1, int(rect.x));
+  vec2 inMask = at - rect.xy;
+  if (any(lessThan(inMask, vec2(0.0))) || any(greaterThanEqual(inMask, rect.zw))) return 0.0;
+  return maskCoverage(ivec2(inMask), int(first) - 1, ivec2(rect.zw), meta.y > 0.5);
 }
 
 void main() {
@@ -361,9 +456,13 @@ void main() {
     discard;
   }
 
-  // Walk rounded clip chain if not projected (WORLD_FLAG = 0x40000000)
+  // A transformed instance (0x40000000) has its clips in a row of their own, any other a chain of rounded boxes.
   uint clipRow = clipBits & 0x3FFFFFFFu;
-  if ((clipBits & 0x40000000u) == 0u && clipRow != 0u) {
+  if ((clipBits & 0x40000000u) != 0u && clipRow != 0u) {
+    float cf = projectedClip(int(clipRow));
+    c *= cf;
+    covered *= cf;
+  } else if (clipRow != 0u) {
     int r = int(clipRow);
     for (int q = 0; q < 64; q++) {
       if (r <= 0) break;
@@ -442,7 +541,7 @@ export class ZrowuiWebGL2Renderer implements ZrowuiRenderer {
   private vao: WebGLVertexArrayObject;
   private instTex: WebGLTexture;
   private instTexH = 0;
-  private instUploadBuf = new Float32Array(0);
+  private instUploadBuf = new Uint32Array(0);
 
   private maskAtlas: AtlasState;
   private colorAtlas: AtlasState;
@@ -697,24 +796,24 @@ export class ZrowuiWebGL2Renderer implements ZrowuiRenderer {
     const batchBytes = batchCount * BATCH_STRIDE_BYTES;
     if (instPtr + instBytes > memoryBuffer.byteLength || batchPtr + batchBytes > memoryBuffer.byteLength) return null;
 
-    // RGBA32F data texture: 16 floats per instance = 4 texels.
+    // 16 words per instance = 4 texels.
     const rowsNeeded = Math.max(1, Math.ceil(instCount / INST_PER_ROW));
-    const totalFloats = TEX_WIDTH * rowsNeeded * 4;
-    if (this.instUploadBuf.length < totalFloats) {
-      this.instUploadBuf = new Float32Array(totalFloats);
+    const totalWords = TEX_WIDTH * rowsNeeded * 4;
+    if (this.instUploadBuf.length < totalWords) {
+      this.instUploadBuf = new Uint32Array(totalWords);
     }
     // Always construct a fresh view against memoryBuffer to stay safe across memory.grow().
-    this.instUploadBuf.set(new Float32Array(memoryBuffer, instPtr, instCount * 16), 0);
+    this.instUploadBuf.set(new Uint32Array(memoryBuffer, instPtr, instCount * 16), 0);
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.instTex);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-    const slice = this.instUploadBuf.subarray(0, totalFloats);
+    const slice = this.instUploadBuf.subarray(0, totalWords);
     if (rowsNeeded > this.instTexH) {
       this.instTexH = rowsNeeded;
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, TEX_WIDTH, rowsNeeded, 0, gl.RGBA, gl.FLOAT, slice);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32UI, TEX_WIDTH, rowsNeeded, 0, gl.RGBA_INTEGER, gl.UNSIGNED_INT, slice);
     } else {
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_WIDTH, rowsNeeded, gl.RGBA, gl.FLOAT, slice);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_WIDTH, rowsNeeded, gl.RGBA_INTEGER, gl.UNSIGNED_INT, slice);
     }
     return new DataView(memoryBuffer, batchPtr, batchBytes);
   }
