@@ -47,7 +47,7 @@ function weight(): HTMLElement {
     el(
       'dl',
       'weights',
-      row('5.4 MiB', 'A native Mac app, whole, built for size. No browser, no JavaScript, no runtime beside it.'),
+      row('6.1 MiB', 'A native Mac app, whole, built for size. No browser, no JavaScript, no runtime beside it.'),
       row(formatBytes(measured.wasm.zrow3.brotli), 'zrow3 in this page, with its transcript, editor and panes.'),
       row(formatBytes(measured.wasm.gallery.brotli), 'Every other live demo here, in one module.'),
     ),
@@ -58,12 +58,12 @@ export function buildSpeed(studio: DemoStudio): HTMLElement {
   return section(
     'speed',
     'Next to three other engines',
-    el('p', 'part-lead', 'The same scenes in zrowui, Rune, NSH and MyGo, as native Mac apps on one machine. In most rows another one is ahead of us, and you see all of them.'),
+    el('p', 'part-lead', 'The same scenes in zrowui, Rune, NSH and MyGo, as native Mac apps on one machine. You also see the rows where another one is ahead of us.'),
     el('div', 'cards cards-speed', versus(), rows(studio), weight()),
     el(
       'p',
       'fine',
-      `The table is from an ${results.machine.cpu} with ${results.machine.os}, medians of ${results.launches} starts and ${results.runs} runs. The million rows were measured in Chromium, three runs. The size of the native app is app/hello_demo built for size; built for speed it is 7.2 MiB. Web sizes are with Brotli.`,
+      `The table is from an ${results.machine.cpu} with ${results.machine.os}, medians of ${results.launches} starts and ${results.runs} runs. The million rows were measured in Chromium, three runs. The size of the native app is app/hello_demo built for size; built for speed it is 7.5 MiB. Web sizes are with Brotli.`,
     ),
   );
 }

@@ -40,7 +40,7 @@ function buildHero(given: HTMLElement | null): HTMLElement {
     el(
       'p',
       'hero-lead',
-      'Build any interface in one language and draw it on the GPU. A whole native app is 5.4 MiB, and it draws nothing while nothing changes.',
+      'Build any interface in one language and draw it on the GPU. A whole native app is 6.1 MiB, and it draws nothing while nothing changes.',
     ),
     el('div', 'hero-actions', tryIt, REPO_IS_PUBLIC ? command(INSTALL) : link('#start', 'Install it', 'hero-docs')),
   );
@@ -72,7 +72,7 @@ function buildStudio(): HTMLElement {
     'Make it look like yours',
     el('p', 'part-lead', 'Corners, room, colour and motion are values of a style, not a theme to fight. Pick a look, move the sliders, turn the pages. The Blood code goes along.'),
     wide(STUDIO),
-    el('p', 'fine', 'Material 3, ported to zrowui, has a gallery of 38 demos that runs in the page too: ', link('./material/', 'open the Material 3 gallery'), '.'),
+    el('p', 'fine', 'A whole design system fits as well. ', link('./material/', 'Open the Material 3 gallery'), ' with its 38 demos.'),
   );
 }
 

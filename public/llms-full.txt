@@ -38,7 +38,7 @@ All GPU-rendering subcommands accept `--gpu auto|metal|vulkan` (macOS Apple Sili
 | --- | --- | --- |
 | `shot` | `--scene <name>` (default `"counter"`) `--out <frame.png>` (required) `[--json <dom.json>]` `[--width 400]` `[--height 300]` `[--fonts <dir>]` `[--gpu auto\|metal\|vulkan]` | Writes PNG (+ optional DOM JSON); stdout JSON with `ok`, `scene`, `width`, `height`, `png_bytes`, `instances`, `batches`, `encode_ns`, `gpu_ns`, `sha256`. |
 | `record` | `--scene <name>` (default `"counter"`) `--frames <12>` `--fps <60>` `[--filmstrip <p>]` `[--y4m <p>]` `[--gif <p>]` `[--json <p>]` `[--width 400]` `[--height 300]` `[--fonts <dir>]` `[--gpu auto\|metal\|vulkan]` | Writes requested media outputs + manifest JSON (stdout if `--json` omitted). Virtual clock steps by `1_000_000_000 / fps` ns. |
-| `audit` | `--scene <name>` (default `"counter"`) `[--json <audit.json>]` `[--width 400]` `[--height 300]` | Prints `AuditReport` JSON (`ok`, `error_count`, `warn_count`, `issues[]`). Exits `0` if `ok`, `1` on errors. |
+| `audit` | `--scene <name>` (default `"counter"`) `[--json <audit.json>]` `[--ignore <kind,...>]` `[--width 400]` `[--height 300]` | Prints `AuditReport` JSON (`ok`, `error_count`, `warn_count`, `issues[]`). Exits `0` if `ok`, `1` on errors. |
 | `diff` | `--a <a.png>` `--b <b.png>` `--heatmap <diff.png>` `[--tolerance 0]` | Writes magenta/red heatmap PNG; prints `DiffStats` JSON (`changed_pixels`, `max_channel_diff`, `mean_abs_error`, `psnr_db`, `has_bbox`, `bbox_*`). |
 | `replay` | `--repro <file.zrepro>` `--frame <N>` (default `0`) `--out <frame.png>` `[--fonts <dir>]` `[--gpu auto\|metal\|vulkan]` | Deterministically replays `0..=N` from seeded virtual clock; prints JSON with `sha256` RGBA digest. |
 | `bench` | `--suite <all\|name>` (default `"all"`) `--rounds <5>` `[--warmups 1]` `[--width 400]` `[--height 300]` `[--json <p>]` `[--compare <base.json>]` `[--fonts <dir>]` `[--gpu auto\|metal\|vulkan]` | Prints `BenchSuiteReport` JSON (`p50`/`p95`/`p99` for layout/paint/gpu/total, `instances`, `batches`, `pixels_changed`), or delta JSON with `--compare`. |
@@ -130,7 +130,7 @@ Virtual clock freezes at `seed`, steps by `1e9 / fps` ns, and verifies bit-ident
 - `pkg/zrowui_ui` (`zrowui_ui`): Pure Blood Mode 2 UI framework (`Style`, `View<Msg>`, `Reconciler<Msg>`, `Theme`, components, `AppSession`, `HotReloader`)
 - `pkg/ai_harness` (`zrowui_ai_harness`): headless capture, diff, recorder, codecs, audit, repro, bench, codegen, `ext_codegen`, skills/llms
 - `pkg/verify_suite` (`zrowui_verify_suite`): property-based & fuzz verification suite
-- `pkg/measure` (`zrowui_measure`): benchmarks, memory reporting, diagnosis, and DOM-guided stateful UI fuzzing (`Subject`, `Scenario`, `Bench`, `Memory`, `Fuzz`, `fuzz`, `fuzz_with`, `fuzz_app`)
+- `pkg/measure` (`zrowui_measure`): benchmarks, memory reporting, non-mutating kept/stale/identity/anchor/focus diagnostics, interaction lifecycle invariants, opt-in return contracts, and round-trip DOM-guided stateful UI fuzzing (`Subject`, `Scenario`, `Bench`, `Memory`, `Diag`, `Fuzz`, `fuzz`, `fuzz_with`, `fuzz_app`)
 - `pkg/bench_suite` (`zrowui_bench_suite`): reproducible engine & GPU benchmark runner (`zrowui-bench`)
 - `app/counter_demo` (`zrowui_counter_demo`): Mode 2 Counter demo (`--headless`, `--gui-smoke`, or native macOS window)
 - `app/gallery_demo` (`zrowui_gallery_demo`): Mode 2 Component Gallery demo (`--headless` or native macOS window)
@@ -316,6 +316,7 @@ pub fn View.on_hover<Msg>(move v: View<Msg>, move msg: Msg) -> View<Msg>
 pub fn View.on_hover_end<Msg>(move v: View<Msg>, move msg: Msg) -> View<Msg>
 pub fn View.on_focus<Msg>(move v: View<Msg>, move msg: Msg) -> View<Msg>
 pub fn View.on_blur<Msg>(move v: View<Msg>, move msg: Msg) -> View<Msg>
+pub fn View.handler_tag<Msg>(move v: View<Msg>, tag: u64) -> View<Msg>
 pub fn View.on_text_change<Msg>(move v: View<Msg>, input_id: u32, move msg: Msg) -> View<Msg>
 pub fn View.child_count<Msg>(v: View<Msg>) -> u64
 pub fn View.root_key<Msg>(v: View<Msg>) -> str
@@ -360,6 +361,7 @@ pub fn view_json_encode<Msg>(title: str, tree: View<Msg>) -> str
 - `.anchored_to(anchor_id: str, placement: AnchoredPlacement)`: Anchors `v`'s root overlay node to the mounted node matching `anchor_id` (by `test_id` or `key`).
 - `.autofocus()`: The node takes the focus when it appears, not on later mounts, and can hold it.
 - `.select_on_focus()`: A field with `autofocus` starts with all of its text selected, so typing replaces it: for renaming in place.
+- `.key_scope()`: Stop keys at this node after its own handlers, without suppressing typed text.
 - `.pull_to_close()`: On a sheet with `on_dismiss`: a finger can pull it down and off.
 - `.on_back(msg: Msg)`: The way back of the system, a swipe from the edge or a button, means this view: of those that have it the last one in the tree.
 - `.on_refresh(busy: bool, msg: Msg)`: For a list: pulled past its start and let go, `msg` comes.
@@ -477,6 +479,7 @@ pub fn view_json_encode<Msg>(title: str, tree: View<Msg>) -> str
 - `.on_press_up(msg: Msg)`
 - `.on_focus(msg: Msg)`
 - `.on_blur(msg: Msg)`
+- `.handler_tag(tag: u64)`: Opt-in identity tag for this node's event handlers so kept-view diagnostics can detect stale handler payloads without requiring `Eq` on `Msg`.
 - `.on_text_change(input_id: u32, msg: Msg)`
 - `.child()`
 - `.with_children(cs: Vec<View<Msg>>)`

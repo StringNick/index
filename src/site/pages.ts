@@ -58,7 +58,6 @@ export const PAGES: PageMeta[] = [
     title: 'Material 3 gallery, built with zrowui',
     description: 'The Material 3 components of Material Components for Android, ported to zrowui and run in the page as WebAssembly. A live gallery of 38 demos.',
     ...SHARE.home,
-    shareAlt: 'The Material 3 gallery of zrowui in a window, running as WebAssembly in the page.',
     crumbs: [['Material 3 gallery', '/material/']],
   },
   {
@@ -66,7 +65,6 @@ export const PAGES: PageMeta[] = [
     title: 'Material 3 gallery, full screen',
     description: 'The Material 3 gallery of zrowui across the whole window, run as WebAssembly. It follows the size of the window and works on a phone.',
     ...SHARE.home,
-    shareAlt: 'The Material 3 gallery of zrowui across the whole window, running as WebAssembly.',
     crumbs: [['Material 3 gallery', '/material/'], ['Full screen', '/material/full/']],
   },
 ];

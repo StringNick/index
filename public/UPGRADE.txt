@@ -4,16 +4,19 @@ zrowui Upgrade Index
 This file tracks release-to-release upgrade guides for downstream Blood consumers
 of `zrowui`. Per-version guides live under `upgrades/vX.Y.Z.txt` (newest first).
 
-Latest Release: v0.1.0 (baseline)
----------------------------------
-Version: v0.1.0
-From: none (initial tagged baseline)
+Latest Release: v0.2.0
+----------------------
+Version: v0.2.0
+From: v0.1.0
 Blood Toolchain: 0.0.23
-ABI Hashes: ABI_HASH = 0x9dd9a725, EXT_ABI_HASH = 0x0f18d535
-Full Guide: upgrades/v0.1.0.txt
+ABI Hashes: ABI_HASH = 0x9dd9a725 (unchanged), EXT_ABI_HASH = 0x0f18d535 (unchanged)
+Full Guide: upgrades/v0.2.0.txt
+
+Less work and less memory for every frame. Breaking: `Style` is not `Copy` any more and its fields are read with `get_` methods, rarely
+used fields of `Props` and `SemBlock` moved, the skill `zrowui-blood` is called `zrowui`.
 
 Quick Remote Install (Blood 0.0.23):
-  blood pkg add github:zrowdev/zrowui@v0.1.0 --name zrowui_ui --path pkg/zrowui_ui --allow-ffi
+  blood pkg add github:zrowdev/zrowui@v0.2.0 --name zrowui_ui --path pkg/zrowui_ui --allow-ffi
   blood pkg lock
 
 Agent Skills & Docs:
@@ -26,3 +29,7 @@ Notes:
   there is no workspace). Fetched packages' own `grants` do not count, and a
   direct `Dep` cannot also have a `Grant`.
 - For cutting a new `zrowui` library release, follow `skills/zrowui-lib-release/SKILL.md`.
+
+Earlier Releases
+----------------
+- v0.1.0 (first tagged release): upgrades/v0.1.0.txt

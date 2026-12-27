@@ -30,14 +30,14 @@ const SCENES: [string, string][] = [
 
 const FRAME_ABOUT = [
   'zrowui keeps the rows that stay in sight and builds only the ones that come in.',
-  'The hardest one for zrowui: a view is built again when its state changes, and here all of it changes. An engine that binds one value to one text has less to do.',
+  'Every cell changes, so no part of the last frame can be used again.',
   'All the text is measured again in every frame.',
 ];
 
 const HOW = [
   'Rune, NSH and MyGo run the apps that the author of MyGo wrote for their own comparison. We changed only what the newest versions of the three needed to build. We wrote the zrowui app after the same description, with the same words, sizes and colours.',
   'The runner comes from there as well. It starts one app at a time, takes turns between the engines, and reads the time, the memory and the instructions of the whole process from macOS. We added the count of instructions and the wait for a calmer Mac.',
-  'We planned five rounds. From the fourth on, the MyGo app stopped answering again and again, so these are the first three, complete for all four. We have not looked for the cause, it may be our Mac. An earlier run of five rounds put the engines in the same order in every row for processor time and instructions.',
+  'The starts were measured twice, because other programs were very busy during the first round. The table has the second. In the first, Rune was ahead as well, and NSH came before zrowui.',
   'Every number is the median of the runs, with the lowest and the highest beside it.',
   'The apps are built as their projects advise, for speed: Rust with full link time optimisation, Go as `mygo build` does it, Blood with `--release`.',
 ];
@@ -49,9 +49,9 @@ const UNEQUAL = [
 ];
 
 const CHOOSE: [string, string][] = [
-  ['Rune', 'You write Rust and want one language down to the shaders.'],
+  ['Rune', 'You write Rust and want one language down to the shaders, or every millisecond of the start counts.'],
   ['NSH', 'You want the real controls of each system, or you know React and want to stay with TSX.'],
-  ['MyGo', 'You write Go, want web pages and native views in one window, or change most of the window in every frame.'],
+  ['MyGo', 'You write Go, or want web pages and native views in one window.'],
   ['zrowui', 'You want one view tree for six platforms, a small program, and tools with which an agent checks its own work.'],
 ];
 
@@ -71,7 +71,7 @@ function boot(): void {
     'main',
     'article compare',
     el('h1', '', 'zrowui next to Rune, NSH and MyGo'),
-    el('p', 'lead', 'Four engines for native apps, the same four scenes, one Mac. We made one of the four, so we show every number, and in most rows another one is better.'),
+    el('p', 'lead', 'Four engines for native apps, the same four scenes, one Mac. We made one of the four, so we show every number, also the ones where another engine is better.'),
     resultTable('Medians of all four engines. The best number of a row is marked.', [START, REST_MEMORY, REST_CPU, ...FRAME_CPU, FILE]),
     el('p', 'note', 'Less is better in every row. The bright number is the best of its row.'),
     el('h2', '', 'The scenes'),

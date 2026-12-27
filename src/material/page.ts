@@ -1,41 +1,39 @@
+import { createBar } from '../docs/bar';
 import { bindFeelDelegation } from '../shared/dom';
 import { takeOver } from '../shared/take-over';
 import { el, link } from '../landing/dom';
 import { mountGallery } from './window';
 
 function boot(): void {
-  const app = takeOver('material-app');
-  if (!app) return;
-  const windowBox = el('div', 'material-window');
+  const root = takeOver('material-app');
+  if (!root) return;
+  const stage = el('div', 'material-window');
   const main = el(
     'main',
-    'material-page',
-    el('p', 'material-back', link('../', 'zrowui')),
+    'article material-page',
     el('h1', '', 'Material 3 gallery'),
     el(
-      'p',
-      'lead',
-      'The Material 3 components of Material Components for Android, ported to zrowui. This is the gallery of the native app, built as WebAssembly and run in this page.',
+      'div',
+      'material-top',
+      el('p', 'lead', 'What a whole design system looks like in zrowui. The components of Material 3 are written in Blood, and the gallery of the native app runs here as WebAssembly.'),
+      link('./full/', 'Open full screen', 'material-open'),
     ),
-    el('p', 'material-open', link('./full/', 'Open full screen')),
-    windowBox,
+    stage,
     el(
       'section',
       'material-facts',
-      el('h2', '', 'About this gallery'),
-      el('p', '', 'It has 38 demos in six groups, and an overview with a search over them. The demos were run headless and checked, not by eye on every device.'),
+      el('p', '', 'There are 38 demos in six groups. Ctrl+K finds one. The buttons at the top change the theme, the contrast, the direction of the text and its size.'),
       el(
         'p',
         '',
-        'Material Components for Android is licensed under the Apache License 2.0. Roboto is licensed under the SIL Open Font License 1.1. Both notices are in ',
-        link('./LICENSES.txt', 'LICENSES.txt'),
-        '.',
+        'The components follow Material Components for Android, which has the Apache License 2.0. The ',
+        link('./LICENSES.txt', 'notices of the licences'),
+        ' are here. Google did not make or approve this port.',
       ),
-      el('p', '', 'This is not made or endorsed by Google.'),
     ),
   );
-  app.append(main);
-  mountGallery(windowBox, false);
+  root.append(createBar().root, main);
+  mountGallery(stage, false);
   bindFeelDelegation(document.body);
 }
 
