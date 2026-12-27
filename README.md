@@ -63,6 +63,8 @@ Run the headless WASM smoke suite verifying both `public/wasm/zrowui_demo.wasm` 
 bun run test:wasm
 ```
 
+The answer of `zrowui_wasm_wheel` is 1 when something in the module scrolled and 0 when nothing could: then the wheel is for the page (`onWheel` in `src/wasm/host.ts`).
+
 The answer of `zrowui_wasm_tick` is a set of bits: 1 a frame was drawn, 2 another one is wanted at once, 4 ask again after the milliseconds in bits 8 and up. Command 5 tells a module that the canvas has the keyboard (1) or lost it (0).
 
 After a change of either module, measure the sizes on the page again:

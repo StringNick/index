@@ -129,6 +129,25 @@ const FONT_STACKS: Record<number, string> = {
 const decoder = new TextDecoder('utf-8');
 const encoder = new TextEncoder();
 
+/** A pause as long as this between two turns of the wheel starts a new movement. */
+const WHEEL_PAUSE_MS = 150;
+
+/** The movement of the wheel that goes on now: whose it is, and when it last turned. */
+const wheel: { owner: unknown; at: number; now: Event | null } = { owner: null, at: -Infinity, now: null };
+
+/** Who has the movement that this event is a part of. Null when it starts here and nobody has taken it yet. */
+function wheelOwner(e: WheelEvent): unknown {
+  if (wheel.now !== e) {
+    if (e.timeStamp - wheel.at > WHEEL_PAUSE_MS) wheel.owner = null;
+    else wheel.owner ??= window;
+    wheel.at = e.timeStamp;
+    wheel.now = e;
+  }
+  return wheel.owner;
+}
+
+window.addEventListener('wheel', wheelOwner, { capture: true, passive: true });
+
 export class ZrowuiWasmHost {
   private canvas: HTMLCanvasElement;
   private imeInput: HTMLInputElement;
@@ -621,12 +640,15 @@ export class ZrowuiWasmHost {
 
   private onWheel = (e: WheelEvent): void => {
     const wasm = this.live();
-    // Until the visitor has pressed something in the demo, the wheel over it scrolls the page.
-    if (!wasm || this.pageScrolls || document.activeElement !== this.canvas) return;
-    e.preventDefault();
+    // One movement of the hand belongs to one scroller, as everywhere in a browser: a page on its way does not stop at the demo, and a list
+    // at its end does not pull the page along. The next movement goes to whoever can move then.
+    const owner = wheelOwner(e);
+    if (!wasm || this.pageScrolls || (owner !== null && owner !== this)) return;
     const unit = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 20 : 1;
     const [x, y] = this.pointerCoords(e);
-    wasm.zrowui_wasm_wheel(x, y, e.deltaX * unit, e.deltaY * unit, modifierBits(e));
+    const taken = wasm.zrowui_wasm_wheel(x, y, e.deltaX * unit, e.deltaY * unit, modifierBits(e)) !== 0;
+    if (taken) wheel.owner = this;
+    if (wheel.owner === this) e.preventDefault();
     this.wake();
   };
 

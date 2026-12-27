@@ -40,7 +40,7 @@ interface WasmExports {
   zrowui_wasm_resize: (w: number, h: number, dpr: number) => void;
   zrowui_wasm_tick: (nowMs: number) => number;
   zrowui_wasm_pointer: (kind: number, x: number, y: number, button: number, mods: number) => void;
-  zrowui_wasm_wheel: (x: number, y: number, dx: number, dy: number, mods: number) => void;
+  zrowui_wasm_wheel: (x: number, y: number, dx: number, dy: number, mods: number) => number;
   zrowui_wasm_key: (down: number, keyCode: number, mods: number) => void;
   zrowui_wasm_text: (ptr: number, len: number) => void;
   zrowui_wasm_command: (cmdId: number, arg0: number) => void;
@@ -332,7 +332,9 @@ async function testDemoWasm(): Promise<void> {
   h.exports.zrowui_wasm_command(1, 2);
   h.tick();
   const s2Before = h.frame().instCount;
-  h.exports.zrowui_wasm_wheel(480, 300, 0, 480, 0);
+  const upAtTop = h.exports.zrowui_wasm_wheel(480, 300, 0, -480, 0);
+  const down = h.exports.zrowui_wasm_wheel(480, 300, 0, 480, 0);
+  record(name, 'The list takes the wheel while it can move, else the page', upAtTop === 0 && down === 1, `up at the top=${upAtTop}, down=${down}`);
   h.tick();
   const s2After = h.frame().instCount;
   record(
@@ -510,6 +512,11 @@ async function testWorkbenchWasm(): Promise<void> {
     h.tick();
     most = Math.max(most, h.frame().instCount);
   }
+  h.exports.zrowui_wasm_wheel(1100, 400, 0, 1e9, 0);
+  h.tick();
+  const past = h.exports.zrowui_wasm_wheel(1100, 400, 0, 120, 0);
+  const back = h.exports.zrowui_wasm_wheel(1100, 400, 0, -120, 0);
+  record(name, 'At its end the file gives the wheel to the page', past === 0 && back === 1, `further=${past}, back=${back}`);
   record(name, '200,000 lines: the frame stays the same size to the end', most > 0 && most < top * 1.6, `top=${top}, most=${most}`);
 }
 

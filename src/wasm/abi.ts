@@ -46,7 +46,8 @@ export interface ZrowuiWasmExports {
   zrowui_wasm_resize: (widthPt: number, heightPt: number, dpr: number) => void;
   zrowui_wasm_tick: (nowMs: number) => number;
   zrowui_wasm_pointer: (kind: number, x: number, y: number, button: number, mods: number) => void;
-  zrowui_wasm_wheel: (x: number, y: number, dx: number, dy: number, mods: number) => void;
+  /** 1 when something in the module scrolled, 0 when the wheel is for the page. */
+  zrowui_wasm_wheel: (x: number, y: number, dx: number, dy: number, mods: number) => number;
   zrowui_wasm_key: (down: number, keyCode: number, mods: number) => void;
   zrowui_wasm_text: (ptr: number, len: number) => void;
   zrowui_wasm_command?: (cmdId: number, arg0: number) => void;
