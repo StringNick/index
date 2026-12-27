@@ -22,7 +22,7 @@ function boot(): void {
     el(
       'section',
       'material-facts',
-      el('p', '', 'There are 38 demos in six groups. Ctrl+K finds one. The buttons at the top change the theme, the contrast, the direction of the text and its size.'),
+      el('p', '', 'There are 38 components in six groups. Ctrl+K finds one. The two buttons at the top right change the theme, the contrast, the text size, its direction and the motion.'),
       el(
         'p',
         '',

@@ -1,4 +1,14 @@
 /* The Material 3 gallery page and its full screen address. */
+
+/* Only the gallery is drawn with it, the page around it keeps its own font. Licence: public/material/LICENSES.txt. */
+@font-face {
+  font-family: 'Roboto Gallery';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: block;
+  src: url('/fonts/roboto-gallery.woff2') format('woff2');
+}
+
 .material-page {
   max-width: 1280px;
   margin: 0 auto;
@@ -136,22 +146,22 @@
 }
 
 .mat-back {
-  color: var(--ice);
+  color: #fff;
   position: absolute;
   right: 8px;
   bottom: 8px;
   z-index: 2;
-  padding: 4px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-glass);
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  /* It lies on the gallery, which is light or dark by its own switch, so it brings its own ground. */
+  background: rgb(29 27 32 / 0.82);
   font-size: 13px;
-  opacity: 0.55;
   text-decoration: none;
 }
 
 .mat-back:hover,
 .mat-back:focus-visible {
-  opacity: 1;
+  background: rgb(29 27 32);
 }
 
 @media (max-width: 600px) {

@@ -3,6 +3,33 @@ import { asset } from '../shared/asset';
 import { el } from '../landing/dom';
 import measured from '../landing/measured.json';
 
+/** What the host draws text with: `font` of a 2D canvas for a font number of the engine. */
+interface TextFonts {
+  fontCss(fontId: number, sizePx: number, weight: number): string;
+}
+
+const UI_FONT = 0;
+const ROBOTO = "'Roboto Gallery'";
+
+/** Material 3 is set in Roboto: the gallery draws with it, the other demos of this site keep the font of the page. */
+function useRoboto(host: ZrowuiWasmHost): void {
+  const fonts = host as unknown as TextFonts;
+  const before = fonts.fontCss.bind(host);
+  fonts.fontCss = (fontId, sizePx, weight) => {
+    const css = before(fontId, sizePx, weight);
+    return fontId === UI_FONT ? css.replace('px ', `px ${ROBOTO}, `) : css;
+  };
+}
+
+/** The engine measures text once and keeps the result, so the font has to be there before the first frame. Without it the gallery still starts. */
+async function robotoReady(): Promise<void> {
+  try {
+    await Promise.all([document.fonts.load(`400 16px ${ROBOTO}`), document.fonts.load(`500 16px ${ROBOTO}`)]);
+  } catch {
+    // The font of the page is next in the list.
+  }
+}
+
 function megabytes(bytes: number): string {
   return `${(bytes / 1_000_000).toFixed(1)} MB`;
 }
@@ -42,6 +69,8 @@ export function mountGallery(root: HTMLElement, full: boolean): void {
   const onStatus = (s: HostStatus): void => {
     poster.hidden = s.state === 'ready';
     start.hidden = s.state === 'loading' || s.state === 'ready';
+    // The full screen page is nothing but the gallery, so the keys are for it from the start.
+    if (full && s.state === 'ready') canvas.focus({ preventScroll: true });
     if (s.state === 'loading') {
       note.textContent = `Loading the gallery, ${size}.`;
     } else if (s.state === 'missing') {
@@ -60,6 +89,7 @@ export function mountGallery(root: HTMLElement, full: boolean): void {
     if (host || failed) return host;
     try {
       host = new ZrowuiWasmHost(canvas, ime, { onStatus });
+      useRoboto(host);
       host.hold('away');
     } catch {
       failed = true;
@@ -73,7 +103,7 @@ export function mountGallery(root: HTMLElement, full: boolean): void {
     if (!h || started) return;
     started = true;
     h.release('away');
-    void h.load(asset('wasm/zrowui_material.wasm'), true);
+    void robotoReady().then(() => h.load(asset('wasm/zrowui_material.wasm'), true));
   };
   start.addEventListener('click', load);
 
