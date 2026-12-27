@@ -1,7 +1,7 @@
-import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, renameSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
+import { hashedName } from './scripts/hashed-name';
 
 const here = import.meta.dirname;
 /** Folders of `public` whose files are large and change. Their names carry a hash in the build, so a browser may keep them for good. */
@@ -18,8 +18,7 @@ function hashedNames(): Plugin {
       if (config.command !== 'build') return;
       for (const dir of HASHED) {
         for (const file of readdirSync(resolve(here, 'public', dir))) {
-          const hash = createHash('sha256').update(readFileSync(resolve(here, 'public', dir, file))).digest('hex').slice(0, 10);
-          names[`${dir}/${file}`] = `${dir}/${file.replace(/(\.\w+)$/, `.${hash}$1`)}`;
+          names[`${dir}/${file}`] = hashedName(`${dir}/${file}`, readFileSync(resolve(here, 'public', dir, file)));
         }
       }
     },

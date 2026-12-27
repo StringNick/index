@@ -27,7 +27,7 @@ Landing page and documentation of `zrowui`. The engine itself is in the reposito
 
 ## Deployment
 
-The site is static files on Cloudflare Workers, `wrangler.jsonc` says how. Cloudflare builds every push: `bun run ci` (build and the wasm checks), then `npx wrangler deploy` on `main` or a preview on other branches. `public/_headers` keeps hashed files for a year, `public/404.html` answers unknown addresses. No page needs COOP or COEP: the modules use one thread and no shared memory.
+The site is static files on Cloudflare Workers, `wrangler.jsonc` says how. Cloudflare builds every push: `bun run ci` (build, the tests of the worker and the wasm checks), then `npx wrangler deploy` on `main` or a preview on other branches. `public/_headers` keeps hashed files for a year, `public/404.html` answers unknown addresses. `worker/index.ts` runs for video only: Cloudflare sends static files whole, and Safari wants video in parts. No page needs COOP or COEP: the modules use one thread and no shared memory.
 
 ## Commands
 

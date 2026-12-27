@@ -241,7 +241,8 @@
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  flex: 0 0 42px;
+  flex: none;
+  height: 42px;
   padding: 0 8px 0 4px;
 }
 

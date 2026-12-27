@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "ci": "bun run build && bun run test:wasm",
+    "ci": "bun run build && bun test worker && bun run test:wasm",
     "preview": "vite preview --port 4173",
     "typecheck": "tsc --noEmit",
     "test:wasm": "bun scripts/test-wasm.ts",

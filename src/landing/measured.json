@@ -3,12 +3,12 @@
     "zrow3": {
       "raw": 8538517,
       "gzip": 3276660,
-      "brotli": 2578009
+      "brotli": 3085416
     },
     "gallery": {
       "raw": 2745752,
       "gzip": 992401,
-      "brotli": 817514
+      "brotli": 945233
     }
   }
 }
