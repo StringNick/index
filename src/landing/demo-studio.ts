@@ -1,6 +1,7 @@
 import { WasmCommand } from '../wasm/abi';
 import { ZrowuiWasmHost, type HostActivity, type HostStatus, type WasmTelemetry } from '../wasm/host';
 import { feel } from '../audio/feel';
+import { asset } from '../shared/asset';
 import { icons } from '../shared/icons';
 import measured from './measured.json';
 
@@ -17,10 +18,10 @@ interface Slide {
   note?: string;
 }
 
-const GALLERY = { url: './wasm/zrowui_demo.wasm', packed: measured.wasm.gallery.brotli };
+const GALLERY = { url: asset('wasm/zrowui_demo.wasm'), packed: measured.wasm.gallery.brotli };
 
 const SLIDES: Slide[] = [
-  { name: 'Workbench', app: 'zrow3', url: './wasm/zrow3_workbench.wasm', packed: measured.wasm.zrow3.brotli },
+  { name: 'Workbench', app: 'zrow3', url: asset('wasm/zrow3_workbench.wasm'), packed: measured.wasm.zrow3.brotli },
   { name: 'Million rows', app: 'Long list', ...GALLERY, scene: 2, note: 'Press 1M, then End, and scroll. The header counts the rows that exist.' },
   {
     name: 'Any look',

@@ -1,4 +1,5 @@
 // The first two pages. They need nothing from docs.json, so they are there at once.
+import { asset } from '../shared/asset';
 import { el, link } from '../landing/dom';
 import { REMOTE_DEP_MANIFEST, REMOTE_PKG_CLI, REPO_URL } from '../landing/data';
 import HELLO from '../landing/hello.blood?raw';
@@ -38,7 +39,7 @@ const NEXT: [string, string][] = [
 
 function picture(): HTMLElement {
   const img = el('img', '');
-  img.src = '../media/code.jpg';
+  img.src = `../${asset('media/code.jpg')}`;
   img.alt = 'A window with the number 3 and two buttons, Add and Reset. Two small pixel creatures walk below it at dusk.';
   img.width = 1980;
   img.height = 1230;

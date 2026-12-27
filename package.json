@@ -3,10 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "packageManager": "bun@1.5.0",
   "description": "Minimalist cosmic WebGPU landing page, live WASM demos, and Blood-sourced API docs for zrowui-blood",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "ci": "bun run build && bun run test:wasm",
     "preview": "vite preview --port 4173",
     "typecheck": "tsc --noEmit",
     "test:wasm": "bun scripts/test-wasm.ts",

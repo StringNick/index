@@ -1,6 +1,9 @@
 import { resolve } from 'node:path';
 
-const EXPECTED_IMPORTS = [
+const IMPORTS = [
+  'env.gl_compile_shader',
+  'env.gl_forget_shader',
+  'env.gl_render_effects',
   'env.gl_render_frame',
   'env.gl_upload_atlas',
   'env.gl_upload_image',
@@ -11,9 +14,6 @@ const EXPECTED_IMPORTS = [
   'env.text_measure',
   'env.text_raster_glyph',
 ];
-
-/** Modules built from a zrowui with shaders and pictures on the web ask for these too. */
-const EFFECT_IMPORTS = ['env.gl_compile_shader', 'env.gl_forget_shader', 'env.gl_render_effects'];
 
 const EXPECTED_EXPORTS = [
   '__blood_last_trap_ptr',
@@ -82,7 +82,7 @@ function sameList(actual: string[], expected: string[]): boolean {
   return true;
 }
 
-async function createHarness(fileName: string, expectedImports = EXPECTED_IMPORTS) {
+async function createHarness(fileName: string) {
   const fullPath = resolve(import.meta.dir, '..', 'public', 'wasm', fileName);
   const bytes = await Bun.file(fullPath).arrayBuffer();
   const mod = new WebAssembly.Module(bytes);
@@ -96,9 +96,9 @@ async function createHarness(fileName: string, expectedImports = EXPECTED_IMPORT
 
   record(
     fileName,
-    `ABI imports (${expectedImports.length} env.*)`,
-    sameList(imports, expectedImports),
-    `${imports.length} imports${sameList(imports, expectedImports) ? '' : ` (got: ${imports.join(', ')})`}`,
+    `ABI imports (${IMPORTS.length} env.*)`,
+    sameList(imports, IMPORTS),
+    `${imports.length} imports${sameList(imports, IMPORTS) ? '' : ` (got: ${imports.join(', ')})`}`,
   );
   record(
     fileName,
@@ -117,6 +117,8 @@ async function createHarness(fileName: string, expectedImports = EXPECTED_IMPORT
   const shaders: string[] = [];
   let shaderAnswer = '';
   let effectWords: number[] = [];
+  // An effect frame stands this many pixels further right and down, and says so in its second word.
+  let pad = 0;
 
   const env: WebAssembly.ModuleImports = {
     gl_upload_atlas: () => {},
@@ -137,7 +139,9 @@ async function createHarness(fileName: string, expectedImports = EXPECTED_IMPORT
       ...rest: number[]
     ) => {
       effectWords = [...new Uint32Array(exports.memory.buffer, wordPtr, wordCount)];
+      pad = effectWords[1];
       (env.gl_render_frame as (...args: number[]) => void)(instPtr, instCount, batchPtr, batchCount, ...rest);
+      pad = 0;
     },
     gl_render_frame: (
       instPtr: number,
@@ -158,8 +162,8 @@ async function createHarness(fileName: string, expectedImports = EXPECTED_IMPORT
         for (let i = 0; i < instCount; i++) {
           const base = i * 16;
           const kind = f32[base + 12];
-          const x = f32[base];
-          const y = f32[base + 1];
+          const x = f32[base] - pad;
+          const y = f32[base + 1] - pad;
           const w = f32[base + 2];
           const h = f32[base + 3];
           if (kind < 3.5 && w > 0 && h > 0) {
@@ -271,7 +275,7 @@ async function createHarness(fileName: string, expectedImports = EXPECTED_IMPORT
 
 async function testDemoWasm(): Promise<void> {
   const name = 'zrowui_demo.wasm';
-  const h = await createHarness(name, [...EFFECT_IMPORTS, ...EXPECTED_IMPORTS].sort());
+  const h = await createHarness(name);
   const rc = h.exports.zrowui_wasm_init(960, 560, 1, 1);
   h.tick();
   const f0 = h.frame();
@@ -397,7 +401,7 @@ async function testWorkbenchWasm(): Promise<void> {
     f0.rootRect !== null && f0.minX < 40 && f0.minY < 40 && f0.rootRect.x < 40 && f0.rootRect.y < 40;
   record(
     name,
-    'root background origin (no +208 shift)',
+    'root background starts at the corner of the window',
     originOk,
     `minX=${f0.minX}, minY=${f0.minY}, root=(${f0.rootRect?.x ?? '?'},${f0.rootRect?.y ?? '?'})`,
   );

@@ -1,0 +1,10 @@
+{
+  // The site is static: Cloudflare runs `bun run ci` on every push and serves `dist`. Headers are in public/_headers.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "index",
+  "compatibility_date": "2026-12-17",
+  "assets": { "directory": "./dist", "not_found_handling": "404-page" },
+  "routes": [{ "pattern": "ui.zrow.dev", "custom_domain": true }],
+  "workers_dev": true,
+  "preview_urls": true
+}

@@ -148,6 +148,13 @@ const CUES: [string, string][] = [
   ['failure', 'Failed'],
 ];
 
+/** What the framework refuses by itself. */
+const CAREFUL: [string, string][] = [
+  ['Passwords', 'A password field shows its text to no screen reader and to no other app.'],
+  ['Updates', 'A build with a false signature is refused, and so is one older than yours.'],
+  ['Web pages inside', 'A page opens only at the addresses you allowed, whatever tricks its link has.'],
+];
+
 function job(cls: string, title: string, text: string, media: HTMLElement): HTMLElement {
   return el('article', `card ${cls}`, el('h3', '', title), el('p', '', text), media);
 }
@@ -171,7 +178,7 @@ function buildJobs(): HTMLElement {
       job(
         'card-update',
         'An update is a difference',
-        'The packager signs the app and cuts a patch against the last release. Two distances changed here, and 24 KB travel instead of 3.8 MB. A new button took 1.5 MB.',
+        'The packager signs the app and cuts a patch against the last release. Two distances changed here, and 24 KB travel instead of 3.8 MB. The app takes it only when the signature is real and the build is newer.',
         clip({ name: 'update', width: 1120, height: 560, says: 'A counter app is drawn as 155 squares. One of them changed. It flies into the window, which opens again as version 1.5.1.' }),
       ),
       job(
@@ -199,6 +206,7 @@ function buildJobs(): HTMLElement {
         pads,
       ),
     ),
+    el('dl', 'tools careful', ...CAREFUL.map(([what, why]) => el('div', '', el('dt', '', what), el('dd', '', why)))),
     el('p', 'fine', 'The clips are made with zrowui too. The sizes, the bench and the fuzzer output are of real runs on an Apple M1 Pro, shortened to fit.'),
   );
 }
@@ -257,6 +265,7 @@ function buildStart(): HTMLElement {
       'start-links',
       link('./docs/#quickstart', 'Quickstart'),
       link('./docs/', 'API reference'),
+      link('./changelog/', 'Changelog'),
       link('./llms.txt', 'llms.txt for coding agents'),
       link(REPO_URL, 'Source on GitHub'),
     ),

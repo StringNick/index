@@ -19,9 +19,10 @@ export interface BarOptions {
   onMenu?: () => void;
 }
 
-export const docsTabs = (docs = '', current: 'guides' | 'reference' | '' = ''): BarTab[] => [
+export const docsTabs = (docs = '', current: 'guides' | 'reference' | 'changelog' | '' = ''): BarTab[] => [
   { name: 'Guides', href: `${docs}#overview`, current: current === 'guides' },
   { name: 'Reference', href: `${docs}#packages`, current: current === 'reference' },
+  { name: 'Changelog', href: `${docs}../changelog/`, current: current === 'changelog' },
 ];
 
 export function iconButton(cls: string, label: string, icon: string): HTMLButtonElement {

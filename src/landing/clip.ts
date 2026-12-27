@@ -1,4 +1,5 @@
 import { feel } from '../audio/feel';
+import { asset } from '../shared/asset';
 
 export interface Clip {
   /** `public/media/<name>.webm`, `.mp4` and `.jpg`. */
@@ -20,7 +21,7 @@ const REPLAY =
  */
 export function mountClip(c: Clip): HTMLElement {
   const tall = window.matchMedia('(max-width: 760px)').matches ? c.tall : undefined;
-  const file = `./media/${c.name}${tall ? '-tall' : ''}`;
+  const file = `media/${c.name}${tall ? '-tall' : ''}`;
   const box = document.createElement('div');
   box.className = `clip clip-${c.name}`;
   const video = document.createElement('video');
@@ -29,11 +30,11 @@ export function mountClip(c: Clip): HTMLElement {
   video.preload = 'none';
   video.width = tall?.[0] ?? c.width;
   video.height = tall?.[1] ?? c.height;
-  video.poster = `${file}.jpg`;
+  video.poster = asset(`${file}.jpg`);
   video.setAttribute('aria-label', c.says);
   for (const type of ['webm', 'mp4']) {
     const s = document.createElement('source');
-    s.src = `${file}.${type}`;
+    s.src = asset(`${file}.${type}`);
     s.type = `video/${type}`;
     video.append(s);
   }

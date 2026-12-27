@@ -22,6 +22,13 @@ Landing page and documentation of `zrowui`. The engine itself is in the reposito
 - `public/media/`: the promo and the short clips, each as webm, mp4 and a poster. All of them are rendered by `zrowui-blood/app/promo_film` with `pkg/film`. A clip with a `-tall` twin shows that one on a phone.
 - `public/wasm/zrow3_workbench.wasm`: Pure-memory mock desktop workbench built from `zrow3` branch `wasm-demo` (`app/web_demo_wasm`).
 
+- `/changelog/` (`src/changelog/`): the notes of the next version in `next.md`, then the releases of `zrowdev/zrowui-blood` read from GitHub in the browser. While that repository is private the page says that no release is public yet. When a version comes out, put its notes into the GitHub release and start `next.md` again.
+- Files of `public/wasm` and `public/media` get a hash in their names in the build. Code asks for them with `asset('wasm/x.wasm')` from `src/shared/asset.ts`; a name that is not there fails the build.
+
+## Deployment
+
+The site is static files on Cloudflare Workers, `wrangler.jsonc` says how. Cloudflare builds every push: `bun run ci` (build and the wasm checks), then `npx wrangler deploy` on `main` or a preview on other branches. `public/_headers` keeps hashed files for a year, `public/404.html` answers unknown addresses. No page needs COOP or COEP: the modules use one thread and no shared memory.
+
 ## Commands
 
 Run locally and build static output:

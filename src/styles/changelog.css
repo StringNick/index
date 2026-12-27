@@ -1,0 +1,68 @@
+/* The changelog: the version on the left, its notes on the right. Text and colours come from docs.css and docs-frame.css. */
+.changelog {
+  max-width: 1520px;
+  margin: 0 auto;
+  padding: clamp(40px, 7vh, 84px) var(--edge) 120px;
+}
+
+.changelog h1 {
+  font-size: clamp(2.6rem, 5.2vw, 4.4rem);
+  line-height: 1;
+}
+
+.release {
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+  gap: clamp(40px, 5vw, 80px);
+  margin-top: 72px;
+  padding-top: 32px;
+  border-top: 1px solid var(--hair);
+}
+
+.release-name {
+  position: sticky;
+  top: calc(var(--bar) + 24px);
+  align-self: start;
+}
+
+.article .release-name h2,
+.article .release-notes > :first-child {
+  margin-top: 0;
+}
+
+.article .release-name h2 {
+  font-size: 1.5rem;
+}
+
+.article .release-name .note {
+  margin-top: 6px;
+}
+
+.release-notes {
+  max-width: 760px;
+}
+
+/* Below the notes, under their column. */
+.changelog > .note {
+  margin: 56px 0 0 calc(216px + clamp(40px, 5vw, 80px));
+}
+
+.changelog > .note + .note {
+  margin-top: 12px;
+}
+
+@media (max-width: 860px) {
+  .release {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    margin-top: 48px;
+  }
+
+  .release-name {
+    position: static;
+  }
+
+  .changelog > .note {
+    margin-left: 0;
+  }
+}

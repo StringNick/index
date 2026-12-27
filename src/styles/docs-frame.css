@@ -243,6 +243,10 @@ html:has(.page-docs) {
     display: flex;
     gap: 18px;
   }
+
+  .bar-in:not(:has(.open-menu)) .bar-docs {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

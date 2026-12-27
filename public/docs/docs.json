@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "toolchain": "0.0.23",
-  "repoCommit": "f0c66e7",
+  "repoCommit": "b84f0c9",
   "repoUrl": "https://github.com/zrowdev/zrowui-blood",
   "llmsTxtUrl": "./llms.txt",
   "llmsFullTxtUrl": "./llms-full.txt",
@@ -99347,7 +99347,7 @@
           "signature": "pub struct CqScratch { pub mask: u32, pub props: [u64; 16], pub hi: [u64; 16], pub style: zrowui_core_tree.PaintStyle, pub grid_cq_table: u32, pub grid_cq_cols: u64, ... }",
           "doc": "Active container-query scratch overlay for one node.",
           "file": "pkg/layout/types.blood",
-          "line": 421,
+          "line": 429,
           "members": [
             "pub mask: u32",
             "pub props: [u64; 16]",
@@ -99369,7 +99369,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/layout/types.blood",
-              "line": 433
+              "line": 441
             }
           ]
         },
@@ -99379,7 +99379,7 @@
           "signature": "pub struct DisplayedLayout { pub active: bool, pub rects: Vec<[f32; 4]>, pub lays: Vec<LayState>, pub pins: Vec<[f32; 2]>, pub rooms: Vec<f32>, pub closing: Vec<bool>, ... }",
           "doc": "Non-destructive displayed rectangles published by `reflow.run` while `size` transitions animate.",
           "file": "pkg/layout/types.blood",
-          "line": 618,
+          "line": 626,
           "members": [
             "pub active: bool",
             "pub rects: Vec<[f32; 4]>",
@@ -99404,7 +99404,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/layout/types.blood",
-              "line": 657
+              "line": 665
             },
             {
               "name": "new",
@@ -99415,7 +99415,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/layout/types.blood",
-              "line": 639
+              "line": 647
             }
           ]
         },
@@ -99486,7 +99486,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/layout/types.blood",
-              "line": 455
+              "line": 463
             }
           ]
         },
@@ -99496,7 +99496,7 @@
           "signature": "pub struct FlexItem { pub node: u32, pub base: f32, pub hyp: f32, pub min_main: f32, pub max_main: f32, pub main: f32, ... }",
           "doc": "One flex item during container layout.",
           "file": "pkg/layout/types.blood",
-          "line": 351,
+          "line": 357,
           "members": [
             "pub node: u32",
             "pub base: f32",
@@ -99505,6 +99505,7 @@
             "pub max_main: f32",
             "pub main: f32",
             "pub cross: f32",
+            "pub grown: f32",
             "pub violation: f32",
             "pub margin_main: f32",
             "pub margin_cross: f32",
@@ -99552,7 +99553,7 @@
           "signature": "pub struct GridContainerState { pub state: zrowui_core_tree.GridState, pub cand: zrowui_core_tree.GridTracksReport, pub keep_cols: Vec<bool>, pub keep_rows: Vec<bool>, pub cspans: Vec<zrowui_core_tree.GridSpan>, pub rspans: Vec<zrowui_core_tree.GridSpan>, ... }",
           "doc": "Per-grid-container reusable scratch and track report (`GridState` + `keep` flags + `rev`).",
           "file": "pkg/layout/types.blood",
-          "line": 504,
+          "line": 512,
           "members": [
             "pub state: zrowui_core_tree.GridState",
             "pub cand: zrowui_core_tree.GridTracksReport",
@@ -99596,7 +99597,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/layout/types.blood",
-              "line": 538
+              "line": 546
             }
           ]
         },
@@ -99634,7 +99635,7 @@
           "signature": "pub struct GridItemBox { pub x: f32, pub y: f32, pub w: f32, pub h: f32 }",
           "doc": "",
           "file": "pkg/layout/types.blood",
-          "line": 496,
+          "line": 504,
           "members": [
             "pub x: f32",
             "pub y: f32",
@@ -99726,7 +99727,7 @@
           "signature": "pub struct GridTracksEvent { pub node: u32, pub generation: u32, pub rev: u32 }",
           "doc": "Event emitted when a grid container with `LAYER_GRID_TRACKS` commits changed resolved tracks.",
           "file": "pkg/layout/types.blood",
-          "line": 449,
+          "line": 457,
           "members": [
             "pub node: u32",
             "pub generation: u32",
@@ -99753,7 +99754,7 @@
           "signature": "pub struct IncrOptions { pub mode: IncrMode, pub roots: Roots, pub anchors: bool, pub consume: bool, pub scale: f32, pub font_epoch: u32 }",
           "doc": "Options for `LayoutEngine.run_incremental`.",
           "file": "pkg/layout/types.blood",
-          "line": 668,
+          "line": 676,
           "members": [
             "pub mode: IncrMode",
             "pub roots: Roots",
@@ -99772,7 +99773,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/layout/types.blood",
-              "line": 688
+              "line": 696
             },
             {
               "name": "reset",
@@ -99783,7 +99784,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/layout/types.blood",
-              "line": 677
+              "line": 685
             }
           ]
         },
@@ -99806,7 +99807,9 @@
             "pub intr: [f32; 2]",
             "pub intr_ok: u8",
             "pub nmeasure: u8",
-            "pub measures: [Measure; 4]"
+            "pub measures: [Measure; 4]",
+            "pub asked: f32",
+            "pub grown: f32"
           ],
           "methods": [
             {
@@ -99818,7 +99821,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/layout/types.blood",
-              "line": 332
+              "line": 336
             }
           ]
         },
@@ -99828,7 +99831,7 @@
           "signature": "pub struct LayoutEngine { pub lays: Vec<LayState>, pub exts: Vec<Ext>, pub ext_free: Vec<u32>, pub grid_cold: Vec<GridCold>, pub grid_slot_of: Vec<u32>, pub grid_states: Vec<GridContainerState>, ... }",
           "doc": "Persistent flat SoA layout engine owning reusable tables/scratch so steady-state incremental reflow executes with zero heap allocations.",
           "file": "pkg/layout/types.blood",
-          "line": 701,
+          "line": 709,
           "members": [
             "pub lays: Vec<LayState>",
             "pub exts: Vec<Ext>",
@@ -99915,7 +99918,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/layout/types.blood",
-              "line": 901
+              "line": 909
             },
             {
               "name": "clear_viewport",
@@ -99926,7 +99929,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/layout/types.blood",
-              "line": 915
+              "line": 923
             },
             {
               "name": "ensure_node_capacity",
@@ -99937,7 +99940,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/layout/types.blood",
-              "line": 878
+              "line": 886
             },
             {
               "name": "fail_with",
@@ -99948,7 +99951,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/layout/types.blood",
-              "line": 920
+              "line": 928
             },
             {
               "name": "new",
@@ -99959,7 +99962,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/layout/types.blood",
-              "line": 780
+              "line": 788
             },
             {
               "name": "pinned_size",
@@ -99970,7 +99973,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/layout/types.blood",
-              "line": 927
+              "line": 935
             },
             {
               "name": "set_viewport",
@@ -99981,7 +99984,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/layout/types.blood",
-              "line": 910
+              "line": 918
             },
             {
               "name": "sync_outputs_fused_reset",
@@ -99992,7 +99995,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/layout/types.blood",
-              "line": 1999
+              "line": 2007
             },
             {
               "name": "sync_outputs_to_tree",
@@ -100003,7 +100006,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/layout/types.blood",
-              "line": 1928
+              "line": 1936
             },
             {
               "name": "xo",
@@ -100014,7 +100017,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/layout/types.blood",
-              "line": 944
+              "line": 952
             }
           ]
         },
@@ -100039,7 +100042,7 @@
           "signature": "pub struct LayoutStats { pub reset_runs: u64, pub dirty_runs: u64, pub decoded: u64, pub laid: u64, pub skipped: u64, pub deferred: u64, ... }",
           "doc": "Cumulative deterministic layout statistics (`layout/types.zig` `Stats`).",
           "file": "pkg/layout/types.blood",
-          "line": 379,
+          "line": 387,
           "members": [
             "pub reset_runs: u64",
             "pub dirty_runs: u64",
@@ -100297,7 +100300,7 @@
           "signature": "pub struct Roots { pub items: [u32; 16], pub len: u64, pub whole: bool }",
           "doc": "Relayout roots for a dirty incremental run.",
           "file": "pkg/layout/types.blood",
-          "line": 395,
+          "line": 403,
           "members": [
             "pub items: [u32; 16]",
             "pub len: u64",
@@ -100313,7 +100316,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/layout/types.blood",
-              "line": 405
+              "line": 413
             },
             {
               "name": "empty",
@@ -100324,7 +100327,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/layout/types.blood",
-              "line": 401
+              "line": 409
             }
           ]
         },
@@ -100334,7 +100337,7 @@
           "signature": "pub struct SavedAnchor { pub node: u32, pub off: [f32; 2], pub nat: f32, pub run: u64, pub last: [f32; 2], pub for_anchor: u64, ... }",
           "doc": "",
           "file": "pkg/layout/types.blood",
-          "line": 591,
+          "line": 599,
           "members": [
             "pub node: u32",
             "pub off: [f32; 2]",
@@ -100353,7 +100356,7 @@
           "signature": "pub struct SavedScroll { pub slot: u64, pub view_w: f32, pub view_h: f32, pub laid: bool, pub content_w: f64, pub content_h: f64, ... }",
           "doc": "",
           "file": "pkg/layout/types.blood",
-          "line": 603,
+          "line": 611,
           "members": [
             "pub slot: u64",
             "pub view_w: f32",
@@ -100375,7 +100378,7 @@
           "signature": "pub struct SizePin { pub node: u32, pub w: f32, pub h: f32, pub moves_position: bool, pub shown_x: f32, pub shown_y: f32, ... }",
           "doc": "Active `size` transition pin supplied to `reflow.run`.",
           "file": "pkg/layout/types.blood",
-          "line": 576,
+          "line": 584,
           "members": [
             "pub node: u32",
             "pub w: f32",
@@ -100456,7 +100459,7 @@
           "signature": "pub struct Used { pub w: f32, pub h: f32 }",
           "doc": "",
           "file": "pkg/layout/types.blood",
-          "line": 372,
+          "line": 380,
           "members": [
             "pub w: f32",
             "pub h: f32"
@@ -100474,7 +100477,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1695
+          "line": 1703
         },
         {
           "name": "add_clip",
@@ -100485,7 +100488,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1714
+          "line": 1722
         },
         {
           "name": "add_container",
@@ -100496,7 +100499,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1721
+          "line": 1729
         },
         {
           "name": "add_grid",
@@ -100507,7 +100510,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1778
+          "line": 1786
         },
         {
           "name": "add_logical",
@@ -100518,7 +100521,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1812
+          "line": 1820
         },
         {
           "name": "add_mirror",
@@ -100529,7 +100532,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1857
+          "line": 1865
         },
         {
           "name": "add_ratio",
@@ -100540,7 +100543,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1735
+          "line": 1743
         },
         {
           "name": "add_reverse",
@@ -100551,7 +100554,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1742
+          "line": 1750
         },
         {
           "name": "add_reverse_tree",
@@ -100562,7 +100565,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1751
+          "line": 1759
         },
         {
           "name": "add_rtl",
@@ -100573,7 +100576,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1851
+          "line": 1859
         },
         {
           "name": "add_stack",
@@ -100584,7 +100587,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1728
+          "line": 1736
         },
         {
           "name": "add_wrap",
@@ -100595,7 +100598,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1706
+          "line": 1714
         },
         {
           "name": "aligns_baseline",
@@ -100606,7 +100609,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1760
+          "line": 1768
         },
         {
           "name": "along_target",
@@ -100883,7 +100886,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_intrinsic.blood",
-          "line": 712
+          "line": 718
         },
         {
           "name": "content_min_width",
@@ -101048,7 +101051,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_intrinsic.blood",
-          "line": 773
+          "line": 779
         },
         {
           "name": "decode_plain_style",
@@ -101059,7 +101062,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1425
+          "line": 1433
         },
         {
           "name": "decode_style",
@@ -101070,7 +101073,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1655
+          "line": 1663
         },
         {
           "name": "decode_style_from_tree",
@@ -101081,7 +101084,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1591
+          "line": 1599
         },
         {
           "name": "decode_style_into_lay",
@@ -101092,7 +101095,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1505
+          "line": 1513
         },
         {
           "name": "derive_roots",
@@ -101103,7 +101106,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_align.blood",
-          "line": 1001
+          "line": 1003
         },
         {
           "name": "effective_ratio",
@@ -101136,7 +101139,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 964
+          "line": 972
         },
         {
           "name": "field_probe_bytes",
@@ -101158,7 +101161,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_intrinsic.blood",
-          "line": 618
+          "line": 624
         },
         {
           "name": "flatten_names_into",
@@ -101182,7 +101185,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_resolve.blood",
-          "line": 922
+          "line": 925
         },
         {
           "name": "flex_first_baseline",
@@ -101215,7 +101218,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_resolve.blood",
-          "line": 963
+          "line": 966
         },
         {
           "name": "flex_stack_pass",
@@ -101226,7 +101229,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_lines.blood",
-          "line": 966
+          "line": 1000
         },
         {
           "name": "flex_wrap_pass",
@@ -101237,7 +101240,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_lines.blood",
-          "line": 366
+          "line": 388
         },
         {
           "name": "forget_ink",
@@ -101259,7 +101262,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1032
+          "line": 1040
         },
         {
           "name": "gap_px",
@@ -101270,7 +101273,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1045
+          "line": 1053
         },
         {
           "name": "grid_content_width",
@@ -101380,7 +101383,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1768
+          "line": 1776
         },
         {
           "name": "height_at",
@@ -101391,7 +101394,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_intrinsic.blood",
-          "line": 646
+          "line": 652
         },
         {
           "name": "image_size_of",
@@ -101424,7 +101427,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_align.blood",
-          "line": 979
+          "line": 981
         },
         {
           "name": "is_finite_f32",
@@ -101435,7 +101438,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 949
+          "line": 957
         },
         {
           "name": "items_shrink",
@@ -101468,7 +101471,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 952
+          "line": 960
         },
         {
           "name": "layout_absolute",
@@ -101479,7 +101482,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_resolve.blood",
-          "line": 1665
+          "line": 1668
         },
         {
           "name": "layout_box",
@@ -101490,7 +101493,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_resolve.blood",
-          "line": 1206
+          "line": 1209
         },
         {
           "name": "layout_run",
@@ -101503,7 +101506,7 @@
           ],
           "exportSym": null,
           "file": "pkg/layout/flex_align.blood",
-          "line": 1315
+          "line": 1317
         },
         {
           "name": "layout_run_incremental",
@@ -101516,7 +101519,7 @@
           ],
           "exportSym": null,
           "file": "pkg/layout/flex_align.blood",
-          "line": 1140
+          "line": 1142
         },
         {
           "name": "layout_run_with",
@@ -101529,7 +101532,7 @@
           ],
           "exportSym": null,
           "file": "pkg/layout/flex_align.blood",
-          "line": 1327
+          "line": 1329
         },
         {
           "name": "layout_virtual",
@@ -101540,7 +101543,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_lines.blood",
-          "line": 1132
+          "line": 1166
         },
         {
           "name": "leaf_memo_bump",
@@ -101562,7 +101565,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1079
+          "line": 1087
         },
         {
           "name": "leaves_box_node",
@@ -101573,7 +101576,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1117
+          "line": 1125
         },
         {
           "name": "len_of_word",
@@ -101584,7 +101587,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1021
+          "line": 1029
         },
         {
           "name": "line_cross_of",
@@ -101694,7 +101697,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_resolve.blood",
-          "line": 1789
+          "line": 1792
         },
         {
           "name": "mside",
@@ -101716,7 +101719,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_intrinsic.blood",
-          "line": 662
+          "line": 668
         },
         {
           "name": "node_has_scroll_y",
@@ -101727,7 +101730,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 2093
+          "line": 2101
         },
         {
           "name": "node_is_field",
@@ -101738,7 +101741,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 2078
+          "line": 2086
         },
         {
           "name": "node_is_rich",
@@ -101749,7 +101752,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 2086
+          "line": 2094
         },
         {
           "name": "node_prop_opt",
@@ -101760,7 +101763,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 2051
+          "line": 2059
         },
         {
           "name": "node_scrolls_y",
@@ -101771,7 +101774,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_align.blood",
-          "line": 1485
+          "line": 1487
         },
         {
           "name": "node_text_bytes",
@@ -101782,7 +101785,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 2068
+          "line": 2076
         },
         {
           "name": "node_text_or_empty",
@@ -101815,7 +101818,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1871
+          "line": 1879
         },
         {
           "name": "place_anchors",
@@ -101828,7 +101831,7 @@
           ],
           "exportSym": null,
           "file": "pkg/layout/flex_align.blood",
-          "line": 1340
+          "line": 1342
         },
         {
           "name": "place_blank_text",
@@ -101839,7 +101842,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_resolve.blood",
-          "line": 1192
+          "line": 1195
         },
         {
           "name": "place_grid_items",
@@ -101894,7 +101897,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1164
+          "line": 1172
         },
         {
           "name": "ratio_base",
@@ -101951,7 +101954,7 @@
           ],
           "exportSym": null,
           "file": "pkg/layout/flex_align.blood",
-          "line": 1452
+          "line": 1454
         },
         {
           "name": "read_rects",
@@ -101964,7 +101967,7 @@
           ],
           "exportSym": null,
           "file": "pkg/layout/flex_align.blood",
-          "line": 1448
+          "line": 1450
         },
         {
           "name": "read_rects_mode",
@@ -101977,7 +101980,7 @@
           ],
           "exportSym": null,
           "file": "pkg/layout/flex_align.blood",
-          "line": 1385
+          "line": 1387
         },
         {
           "name": "recompute_kids_plain",
@@ -102012,7 +102015,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_lines.blood",
-          "line": 1516
+          "line": 1550
         },
         {
           "name": "relative_offset",
@@ -102034,7 +102037,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_resolve.blood",
-          "line": 1591
+          "line": 1594
         },
         {
           "name": "relayout_width",
@@ -102045,7 +102048,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_resolve.blood",
-          "line": 1607
+          "line": 1610
         },
         {
           "name": "remember_measure",
@@ -102111,7 +102114,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 955
+          "line": 963
         },
         {
           "name": "resolve_raw",
@@ -102188,7 +102191,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_align.blood",
-          "line": 1467
+          "line": 1469
         },
         {
           "name": "scroll_viewport",
@@ -102243,7 +102246,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_align.blood",
-          "line": 1457
+          "line": 1459
         },
         {
           "name": "size_tracks",
@@ -102309,7 +102312,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 1068
+          "line": 1076
         },
         {
           "name": "stretches_in",
@@ -102397,7 +102400,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/types.blood",
-          "line": 2104
+          "line": 2112
         },
         {
           "name": "track_starts",
@@ -102430,7 +102433,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/layout/flex_align.blood",
-          "line": 987
+          "line": 989
         },
         {
           "name": "wrap_baseline",
@@ -102573,7 +102576,7 @@
           "signature": "pub const DENSE_EXTRA_MASK: u32 = (1u32 << zrowui_core_tree.PROP_GROW)",
           "doc": "Dense mask for padding, margin, grow, and shrink (`props 1,2,5,6,7,8,9`).",
           "file": "pkg/layout/types.blood",
-          "line": 1414
+          "line": 1422
         }
       ]
     },
