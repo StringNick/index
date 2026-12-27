@@ -22,7 +22,12 @@ const LANG_KW: Record<string, Set<string>> = {
     'case', 'default', 'void', 'static', 'inline', 'extern', 'sizeof', 'true', 'false',
     'include', 'define', 'uint32_t', 'int32_t', 'uint8_t', 'float', 'double',
   ]),
+  json: new Set(['true', 'false', 'null']),
+  toml: new Set(['true', 'false']),
 };
+
+/** Languages with `#` for a comment. */
+const HASH = new Set(['sh', 'toml']);
 
 const LANG_ALIAS: Record<string, string> = {
   blood: 'blood',
@@ -40,6 +45,8 @@ const LANG_ALIAS: Record<string, string> = {
   wgsl: 'c',
   glsl: 'c',
   metal: 'c',
+  json: 'json',
+  toml: 'toml',
 };
 
 function appendTok(parent: HTMLElement, cls: string | null, text: string): void {
@@ -78,7 +85,7 @@ export function highlightCode(target: HTMLElement, code: string, rawLang = 'bloo
     const next = code[i + 1] ?? '';
 
     // Line comments
-    if ((lang !== 'sh' && ch === '/' && next === '/') || (lang === 'sh' && ch === '#')) {
+    if ((!HASH.has(lang) && ch === '/' && next === '/') || (HASH.has(lang) && ch === '#')) {
       flush();
       const end = code.indexOf('\n', i);
       const stop = end === -1 ? n : end;

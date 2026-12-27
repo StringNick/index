@@ -1,6 +1,6 @@
 # zrowui-web
 
-Landing page, interactive WebAssembly studio, and auto-generated API documentation for `zrowui-blood`.
+Landing page and documentation of `zrowui`. The engine itself is in the repository `zrowui-blood`.
 
 ## Structure
 
@@ -12,7 +12,12 @@ Landing page, interactive WebAssembly studio, and auto-generated API documentati
 - `src/wasm/webgl2-effects.ts`, `frame-effects.ts`: effects, pictures and shaders of the application on the web. The frame comes as words packed by `zrowui-blood/pkg/wasm_runtime/frame_effects.blood`; change both and their version together.
 - `src/wasm/host.ts`: the host of a module. It asks for a frame only when the module wants one, sleeps otherwise, and holds everything while the window is out of sight, the tab is hidden or the visitor paused it. `unload()` frees the instance.
 - `src/landing/measured.json`: download sizes shown on the page, written by `bun run measure:wasm`. Native numbers come from `zrowui-blood/docs/BENCHMARKS_ZIG_VS_BLOOD.md`.
-- `/docs/` (`docs/index.html`, `src/docs/`): Clean, shader-free documentation reader backed by `public/docs/docs.json` generated directly from `zrowui-blood` Blood sources.
+- `/docs/` (`docs/index.html`, `src/docs/`): the documentation. Its text is `public/docs/docs.json`, generated from the Blood sources; it is shaped only when a page is drawn. No shaders, nothing moves.
+  - `content.ts`: what is written by hand: the groups and the order of the pages, their short names, a line about each, and the types to start with. A guide that is new in `docs.json` appears under "More" until it has a place here.
+  - `page-start.ts` (overview, quickstart), `page-tools.ts` (guides, commands, platforms, cues, shaders, upgrades), `page-reference.ts` (packages and types). `main.ts` holds the routes.
+  - `route.ts`: every page is a hash, such as `#guide/zrowui-motion` or `#type/zrowui_ui/Style`. One part more is a place on the page: `#guide/zrowui-motion/timing`, `#pkg/zrowui_ui/run`, `#type/zrowui_ui/View/with_key`, `#cli/shot`.
+  - `search.ts` finds and ranks, `search-box.ts` shows it (`/` or Cmd+K). `symbols.ts` turns names in the text into links.
+  - `bar.ts` with `src/styles/docs-frame.css` is the bar at the top and the colours, for a page beside the docs. The body needs the class `page-docs`.
 - `public/wasm/zrowui_demo.wasm`: eight scenes in pure Blood, built from `zrowui-blood/app/web_demo`, the scenes themselves are in `app/showcase`: controls, flex layout, a list of up to 1,000,000 rows, input and vectors, the shader lab (4), the UI kits (5), the style studio (6) and the wall of motions (7). The code beside a kit is the code that runs, copied by `tools/gen_kit_code.py` there.
 - `public/media/`: the promo and the short clips, each as webm, mp4 and a poster. All of them are rendered by `zrowui-blood/app/promo_film` with `pkg/film`. A clip with a `-tall` twin shows that one on a phone.
 - `public/wasm/zrow3_workbench.wasm`: Pure-memory mock desktop workbench built from `zrow3` branch `wasm-demo` (`app/web_demo_wasm`).

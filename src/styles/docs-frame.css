@@ -1,0 +1,255 @@
+/* Colours, focus and the bar of the documentation, for every page with `page-docs` on its body.
+   It has the night, the letters and the colours of the landing, and stands still. */
+.page-docs {
+  --edge: clamp(20px, 3vw, 48px);
+  --hair: rgba(238, 241, 250, 0.12);
+  --tint: rgba(238, 241, 250, 0.055);
+  --quiet: #a9b3cf;
+  --text: #d3d9ea;
+  --coral: #ff9166;
+  --mint: #7fd1af;
+  --bar: 64px;
+
+  /* Code in the five colours of the evening. */
+  --tok-kw: #b9a6ff;
+  --tok-ty: #ffcb82;
+  --tok-fn: #ffab88;
+  --tok-str: #7fd1af;
+  --tok-num: #f08fb6;
+  --tok-com: #949fc0;
+  --tok-attr: #f08fb6;
+
+  overflow-x: clip;
+}
+
+html:has(.page-docs) {
+  scroll-behavior: auto;
+  scroll-padding-top: calc(var(--bar, 64px) + 28px);
+}
+
+.page-docs ::selection {
+  background: rgba(255, 145, 102, 0.32);
+}
+
+.page-docs :is(a, button, input, summary, pre):focus-visible {
+  outline: 2px solid var(--coral);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.page-docs h1:focus,
+.page-docs main:focus {
+  outline: none;
+}
+
+.skip {
+  position: fixed;
+  z-index: 5;
+  top: 12px;
+  left: 12px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bg-ground);
+}
+
+.skip:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+.plain {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(238, 241, 250, 0.4);
+  text-underline-offset: 0.2em;
+}
+
+.page-docs kbd {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(238, 241, 250, 0.1);
+  font-family: var(--font-sans);
+  font-size: 0.86em;
+}
+
+/* ---- The bar ---- */
+
+.bar {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  background: var(--bg-ground);
+}
+
+.bar-names {
+  /* As wide as the menu below it, so that the tabs stand over the text. */
+  flex: 0 0 216px;
+  margin-right: clamp(40px, 5vw, 80px);
+}
+
+.bar-in {
+  max-width: 1520px;
+  margin: 0 auto;
+  padding: 0 var(--edge);
+}
+
+.bar-in {
+  display: flex;
+  align-items: center;
+  height: var(--bar);
+  font-size: 15px;
+}
+
+.bar a {
+  color: var(--ink);
+}
+
+.bar-name {
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+
+.bar-name:hover {
+  text-decoration: none;
+}
+
+.bar .bar-docs {
+  margin-left: 10px;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  color: var(--quiet);
+}
+
+.tabs {
+  display: flex;
+  gap: 26px;
+}
+
+.bar .tabs a {
+  color: var(--quiet);
+}
+
+.bar .tabs a:hover,
+.bar .tabs a[aria-current] {
+  color: var(--ink);
+}
+
+.find {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 232px;
+  margin-left: auto;
+  padding: 9px 12px 9px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(238, 241, 250, 0.08);
+  color: var(--quiet);
+  line-height: 1.2;
+  text-align: left;
+  transition: background 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.find:hover {
+  background: rgba(238, 241, 250, 0.13);
+  color: var(--ink);
+}
+
+.find span {
+  flex: 1;
+}
+
+.bar-out {
+  margin-left: 26px;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+
+.icon-btn .icon {
+  width: 17px;
+  height: 17px;
+}
+
+.sound {
+  margin: 0 -12px 0 10px;
+}
+
+.sound span,
+.open-menu {
+  display: none;
+}
+
+@media (max-width: 1240px) {
+  .bar-names {
+    flex-basis: 208px;
+  }
+}
+
+@media (max-width: 860px) {
+  .bar-names {
+    flex: 1;
+    margin: 0;
+  }
+
+  .tabs,
+  .bar-out,
+  .find span,
+  .find kbd {
+    display: none;
+  }
+
+  .find {
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin: 0;
+    padding: 0;
+    background: none;
+    color: var(--ink);
+  }
+
+  .find .icon {
+    width: 17px;
+    height: 17px;
+  }
+
+  .sound {
+    margin: 0;
+  }
+
+  .open-menu {
+    display: inline-flex;
+    margin-right: -11px;
+  }
+
+  /* A page without a menu of its own keeps the links. */
+  .bar-in:not(:has(.open-menu)) .tabs {
+    display: flex;
+    gap: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-docs *,
+  .page-docs *::before,
+  .page-docs *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

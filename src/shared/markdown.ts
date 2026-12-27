@@ -1,9 +1,13 @@
 // XSS-safe markdown renderer built strictly with DOM APIs (zero raw innerHTML).
-// Handles headings, paragraphs, fenced code blocks (with copy button), GFM tables,
-// lists, blockquotes, horizontal rules, inline code, strong/em, and safe links.
+// Handles headings, paragraphs, fenced code blocks, GFM tables, nested lists,
+// blockquotes, horizontal rules, inline code, strong/em, and safe links.
 
-import { highlightCode } from './highlight';
-import { createCopyButton } from './dom';
+export interface MarkdownHooks {
+  /** A fenced block of code. */
+  block: (code: string, lang: string) => HTMLElement;
+  /** A span of code that should be more than code, such as a link. Null leaves it as it is. */
+  span?: (code: string) => Node | null;
+}
 
 function isSafeHref(url: string): boolean {
   const trimmed = url.trim();
@@ -20,7 +24,7 @@ function isSafeHref(url: string): boolean {
   }
 }
 
-function appendInline(parent: HTMLElement, text: string): void {
+export function appendInline(parent: Node, text: string, span?: MarkdownHooks['span']): void {
   let i = 0;
   const n = text.length;
   let plain = '';
@@ -37,9 +41,13 @@ function appendInline(parent: HTMLElement, text: string): void {
       const end = text.indexOf('`', i + 1);
       if (end !== -1) {
         flush();
-        const code = document.createElement('code');
-        code.textContent = text.slice(i + 1, end);
-        parent.appendChild(code);
+        const words = text.slice(i + 1, end);
+        let node = span?.(words);
+        if (!node) {
+          node = document.createElement('code');
+          node.textContent = words;
+        }
+        parent.appendChild(node);
         i = end + 1;
         continue;
       }
@@ -78,7 +86,7 @@ function appendInline(parent: HTMLElement, text: string): void {
       if (end !== -1) {
         flush();
         const strong = document.createElement('strong');
-        appendInline(strong, text.slice(i + 2, end));
+        appendInline(strong, text.slice(i + 2, end), span);
         parent.appendChild(strong);
         i = end + 2;
         continue;
@@ -91,7 +99,7 @@ function appendInline(parent: HTMLElement, text: string): void {
       if (end !== -1 && text[end - 1] !== ' ') {
         flush();
         const em = document.createElement('em');
-        appendInline(em, text.slice(i + 1, end));
+        appendInline(em, text.slice(i + 1, end), span);
         parent.appendChild(em);
         i = end + 1;
         continue;
@@ -104,180 +112,148 @@ function appendInline(parent: HTMLElement, text: string): void {
   flush();
 }
 
+/** Cells of a row. A pipe written as `\\|` belongs to the text, also inside code. */
 function splitTableRow(line: string): string[] {
-  const trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '');
-  return trimmed.split('|').map((c) => c.trim());
+  const trimmed = line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '');
+  return trimmed.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
 }
 
-function isTableSeparator(line: string): boolean {
+function isTableSeparator(line: string | undefined): boolean {
+  if (!line) return false;
   const trimmed = line.trim();
   return /^\|?[\s:-]+\|[\s|:-]+\|?$/.test(trimmed) && trimmed.includes('-');
 }
 
-export function renderMarkdown(md: string): DocumentFragment {
+const ITEM = /^(\s*)([-*]|\d+\.)\s+(.*)$/;
+const FENCE = /^\s*```([\w-]*)\s*$/;
+
+/** The list that starts at `at` with the indent of its first item, and the line after it. */
+function renderList(lines: string[], at: number, hooks: MarkdownHooks): [HTMLElement, number] {
+  const first = lines[at].match(ITEM)!;
+  const indent = first[1].length;
+  const list = document.createElement(/\d/.test(first[2]) ? 'ol' : 'ul');
+  let item: HTMLElement | null = null;
+  let words = '';
+  const flush = () => {
+    if (item && words) appendInline(item, words, hooks.span);
+    words = '';
+  };
+  let i = at;
+  while (i < lines.length) {
+    const m = lines[i].match(ITEM);
+    if (m && m[1].length > indent && item) {
+      flush();
+      const [nested, next] = renderList(lines, i, hooks);
+      item.appendChild(nested);
+      i = next;
+    } else if (m && m[1].length === indent) {
+      flush();
+      item = document.createElement('li');
+      list.appendChild(item);
+      words = m[3];
+      i++;
+    } else if (!m && /^\s+\S/.test(lines[i]) && !FENCE.test(lines[i])) {
+      words += ` ${lines[i].trim()}`;
+      i++;
+    } else {
+      break;
+    }
+  }
+  flush();
+  return [list, i];
+}
+
+function renderTable(headers: string[], rows: string[][], hooks: MarkdownHooks): HTMLElement {
+  const wrap = document.createElement('div');
+  wrap.className = 'table-wrap';
+  const table = wrap.appendChild(document.createElement('table'));
+  if (headers.some(Boolean)) {
+    const tr = table.createTHead().insertRow();
+    for (const cell of headers) {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      appendInline(th, cell, hooks.span);
+      tr.appendChild(th);
+    }
+  }
+  const body = table.createTBody();
+  for (const r of rows) {
+    const tr = body.insertRow();
+    for (let c = 0; c < headers.length; c++) appendInline(tr.insertCell(), r[c] ?? '', hooks.span);
+  }
+  return wrap;
+}
+
+export function renderMarkdown(md: string, hooks: MarkdownHooks): DocumentFragment {
   const frag = document.createDocumentFragment();
   const lines = md.replace(/\r\n/g, '\n').split('\n');
   let i = 0;
 
   while (i < lines.length) {
     const line = lines[i];
-
-    // Skip blank lines
     if (!line.trim()) {
       i++;
       continue;
     }
 
-    // Fenced code blocks
-    const fence = line.match(/^```([\w-]*)\s*$/);
+    const fence = line.match(FENCE);
     if (fence) {
-      const lang = fence[1] || 'text';
       const buf: string[] = [];
       i++;
-      while (i < lines.length && !lines[i].startsWith('```')) {
-        buf.push(lines[i]);
-        i++;
-      }
-      if (i < lines.length) i++;
-      const codeText = buf.join('\n');
-      const wrap = document.createElement('div');
-      wrap.className = 'code-block';
-      const head = document.createElement('div');
-      head.className = 'code-block-head';
-      const label = document.createElement('span');
-      label.textContent = lang;
-      head.appendChild(label);
-      head.appendChild(createCopyButton(codeText));
-      const pre = document.createElement('pre');
-      const code = document.createElement('code');
-      highlightCode(code, codeText, lang);
-      pre.appendChild(code);
-      wrap.appendChild(head);
-      wrap.appendChild(pre);
-      frag.appendChild(wrap);
+      while (i < lines.length && !lines[i].trim().startsWith('```')) buf.push(lines[i++]);
+      i++;
+      frag.appendChild(hooks.block(buf.join('\n'), fence[1] || 'text'));
       continue;
     }
 
-    // Headings
-    const hMatch = line.match(/^(#{1,4})\s+(.*)$/);
-    if (hMatch) {
-      const level = Math.min(4, hMatch[1].length);
-      const tag = level === 1 ? 'h1' : level === 2 ? 'h2' : level === 3 ? 'h3' : 'h4';
-      const h = document.createElement(tag);
-      appendInline(h, hMatch[2].trim());
+    const heading = line.match(/^(#{1,4})\s+(.*)$/);
+    if (heading) {
+      const h = document.createElement(`h${heading[1].length}`);
+      appendInline(h, heading[2].trim());
       frag.appendChild(h);
       i++;
       continue;
     }
 
-    // Horizontal rule
     if (/^(-{3,}|\*{3,})$/.test(line.trim())) {
-      const hr = document.createElement('hr');
-      hr.style.border = '0';
-      hr.style.borderTop = '1px solid var(--rule)';
-      hr.style.margin = '24px 0';
-      frag.appendChild(hr);
+      frag.appendChild(document.createElement('hr'));
       i++;
       continue;
     }
 
-    // Blockquote
     if (line.startsWith('>')) {
-      const bqLines: string[] = [];
-      while (i < lines.length && lines[i].startsWith('>')) {
-        bqLines.push(lines[i].replace(/^>\s?/, ''));
-        i++;
-      }
-      const bq = document.createElement('blockquote');
+      const quote: string[] = [];
+      while (i < lines.length && lines[i].startsWith('>')) quote.push(lines[i++].replace(/^>\s?/, ''));
       const p = document.createElement('p');
-      appendInline(p, bqLines.join(' ').trim());
-      bq.appendChild(p);
-      frag.appendChild(bq);
+      appendInline(p, quote.join(' ').trim(), hooks.span);
+      frag.appendChild(document.createElement('blockquote')).appendChild(p);
       continue;
     }
 
-    // GFM Table
-    if (line.includes('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+    if (line.includes('|') && isTableSeparator(lines[i + 1])) {
       const headers = splitTableRow(line);
-      i += 2;
       const rows: string[][] = [];
-      while (i < lines.length && lines[i].includes('|') && lines[i].trim()) {
-        rows.push(splitTableRow(lines[i]));
-        i++;
-      }
-      const wrap = document.createElement('div');
-      wrap.className = 'docs-table-wrap';
-      const table = document.createElement('table');
-      table.className = 'docs-table';
-      const thead = document.createElement('thead');
-      const htr = document.createElement('tr');
-      for (const cell of headers) {
-        const th = document.createElement('th');
-        appendInline(th, cell);
-        htr.appendChild(th);
-      }
-      thead.appendChild(htr);
-      table.appendChild(thead);
-      const tbody = document.createElement('tbody');
-      for (const r of rows) {
-        const tr = document.createElement('tr');
-        for (let c = 0; c < headers.length; c++) {
-          const td = document.createElement('td');
-          appendInline(td, r[c] ?? '');
-          tr.appendChild(td);
-        }
-        tbody.appendChild(tr);
-      }
-      table.appendChild(tbody);
-      wrap.appendChild(table);
-      frag.appendChild(wrap);
+      i += 2;
+      while (i < lines.length && lines[i].includes('|') && lines[i].trim()) rows.push(splitTableRow(lines[i++]));
+      frag.appendChild(renderTable(headers, rows, hooks));
       continue;
     }
 
-    // Unordered list
-    if (/^\s*[-*]\s+/.test(line)) {
-      const ul = document.createElement('ul');
-      while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
-        const li = document.createElement('li');
-        appendInline(li, lines[i].replace(/^\s*[-*]\s+/, ''));
-        ul.appendChild(li);
-        i++;
-      }
-      frag.appendChild(ul);
+    if (ITEM.test(line)) {
+      const [list, next] = renderList(lines, i, hooks);
+      frag.appendChild(list);
+      i = next;
       continue;
     }
 
-    // Ordered list
-    if (/^\s*\d+\.\s+/.test(line)) {
-      const ol = document.createElement('ol');
-      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
-        const li = document.createElement('li');
-        appendInline(li, lines[i].replace(/^\s*\d+\.\s+/, ''));
-        ol.appendChild(li);
-        i++;
-      }
-      frag.appendChild(ol);
-      continue;
-    }
-
-    // Paragraph
-    const pLines: string[] = [];
-    while (
-      i < lines.length &&
-      lines[i].trim() &&
-      !lines[i].startsWith('#') &&
-      !lines[i].startsWith('```') &&
-      !lines[i].startsWith('>') &&
-      !/^\s*[-*]\s+/.test(lines[i]) &&
-      !/^\s*\d+\.\s+/.test(lines[i])
-    ) {
-      if (lines[i].includes('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1])) break;
-      pLines.push(lines[i].trim());
-      i++;
+    const words: string[] = [line.trim()];
+    i++;
+    while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|>)/.test(lines[i]) && !FENCE.test(lines[i]) && !ITEM.test(lines[i])) {
+      if (lines[i].includes('|') && isTableSeparator(lines[i + 1])) break;
+      words.push(lines[i++].trim());
     }
     const p = document.createElement('p');
-    p.className = 'docs-prose';
-    appendInline(p, pLines.join(' '));
+    appendInline(p, words.join(' '), hooks.span);
     frag.appendChild(p);
   }
 

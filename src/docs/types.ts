@@ -1,138 +1,83 @@
-export interface DocField {
-  name: string;
-  type: string;
-  doc?: string;
+// The shape of public/docs/docs.json, as tools/gen_web_docs.py of zrowui-blood writes it.
+
+export interface Source {
+  file: string;
+  line: number;
 }
 
-export interface DocVariant {
-  name: string;
-  payload?: string;
-  doc?: string;
-}
-
-export interface DocFunc {
+export interface DocFunc extends Source {
   name: string;
   signature: string;
-  doc?: string;
-  needs?: string[];
-  fails?: string[];
-  exported?: string | boolean;
-  file?: string;
-  line?: number;
+  doc: string;
+  needs: string[];
+  fails: string[];
+  exportSym: string | null;
 }
 
-export interface DocType {
+export interface DocType extends Source {
   name: string;
-  kind: 'struct' | 'enum' | 'trait' | 'type' | string;
-  doc?: string;
-  signature?: string;
-  fields?: DocField[];
-  variants?: DocVariant[];
-  methods?: DocFunc[];
-  file?: string;
-  line?: number;
+  kind: 'struct' | 'enum' | 'trait';
+  signature: string;
+  doc: string;
+  members: string[];
+  methods: DocFunc[];
 }
 
-export interface DocConst {
+export interface DocConst extends Source {
   name: string;
-  type?: string;
-  value?: string;
-  doc?: string;
-  file?: string;
-  line?: number;
+  signature: string;
+  doc: string;
+}
+
+export interface DocPackage {
+  id: string;
+  path: string;
+  namespace: string;
+  category: string;
+  summary: string;
+  readmeMarkdown: string;
+  types: DocType[];
+  functions: DocFunc[];
+  constants: DocConst[];
 }
 
 export interface DocGuide {
   id: string;
   title: string;
-  description?: string;
-  body: string;
-  file?: string;
+  description: string;
+  sourceFile: string;
+  markdown: string;
 }
 
-export interface DocCliCommand {
+export interface DocCommand extends Source {
   name: string;
-  usage?: string;
-  description?: string;
-  flags?: string[];
-  file?: string;
-  line?: number;
-}
-
-export interface DocTarget {
-  name: string;
-  gpu?: string;
-  windowing?: string;
-  packages?: string[];
-  status?: string;
-  notes?: string;
+  usage: string;
+  summary: string;
 }
 
 export interface DocCue {
   name: string;
-  sound?: string;
-  kind?: string;
-  rate?: number;
-  db?: number;
-  paced?: boolean;
-  tap?: string;
-  description?: string;
+  kind: string;
+  sound: string;
+  rate: number;
+  db: number;
+  tap: string;
 }
 
-export interface DocSimpleEntry {
+export interface DocEntry extends Source {
   name: string;
-  kind?: string;
-  summary?: string;
-  file?: string;
-  line?: number;
+  summary: string;
 }
 
-export interface DocStats {
-  packageCount?: number;
-  appCount?: number;
-  skillCount?: number;
-  cliCommandCount?: number;
-  publicFnCount?: number;
-  documentedFnCount?: number;
-  structCount?: number;
-  enumCount?: number;
-}
-
-export interface DocPackage {
-  name: string;
-  path?: string;
-  category?: string;
-  description?: string;
-  readme?: string;
-  fileCount?: number;
-  types: DocType[];
-  functions: DocFunc[];
-  consts: DocConst[];
-  exports: DocFunc[];
-}
-
-export interface DocUpgradeEntry {
-  version: string;
-  file: string;
-  content: string;
-}
-
-export interface DocsBundle {
-  version: string;
+export interface Docs {
   toolchain: string;
+  repoCommit: string;
   repoUrl: string;
-  generatedAt?: string;
-  commit?: string;
-  stats?: DocStats;
-  overviewMarkdown?: string;
-  upgradeGuide?: string;
-  upgrades?: DocUpgradeEntry[];
   guides: DocGuide[];
   packages: DocPackage[];
-  cli: DocCliCommand[];
-  targets: DocTarget[];
-  feelCues: DocCue[];
-  shaders: DocSimpleEntry[];
-  auditChecks: DocSimpleEntry[];
-  filmMarkdown?: string;
+  cli: DocCommand[];
+  cues: DocCue[];
+  shaders: DocEntry[];
+  auditChecks: DocEntry[];
+  upgrades: { version: string; file: string; content: string }[];
 }
