@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- The pictures of link previews, `public/share/*.jpg`. README.md says how to take them again. A new kind of page is one more line in CARDS. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Share picture</title>
+    <link rel="stylesheet" href="/src/styles/fonts.css" />
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <style>
+      body { margin: 0; }
+      #card { position: relative; width: 1200px; height: 630px; overflow: hidden; }
+      #card canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+      #words { position: relative; padding: 60px 72px; }
+      #name { display: flex; align-items: center; gap: 14px; margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -0.02em; }
+      #name span { font-weight: 400; color: #a9b3cf; }
+      h1 { max-width: 13ch; margin: 44px 0 0; font-size: 92px; font-weight: 600; line-height: 1; letter-spacing: -0.036em; text-wrap: balance; }
+    </style>
+  </head>
+  <body>
+    <div id="card">
+      <div id="words"><p id="name"><img src="/logo.svg" alt="" width="36" height="36" />zrowui<span></span></p><h1></h1></div>
+    </div>
+    <script type="module">
+      import { Landscape } from '/src/shaders/landscape.ts';
+      // The words, and the time of day: 2 is dusk, 3 is night.
+      const CARDS = {
+        home: ['', 'The UI engine for apps that feel instant', 2],
+        docs: ['Docs', 'Build an app with zrowui', 2.35],
+        reference: ['Reference', 'Every package, type and command', 2.65],
+        changelog: ['Changelog', 'What is new in zrowui', 3],
+      };
+      const [part, title, phase] = CARDS[new URLSearchParams(location.search).get('card') ?? 'home'];
+      document.querySelector('#name span').textContent = part;
+      document.querySelector('h1').textContent = title;
+      new Landscape(document.getElementById('card')).phase = phase;
+    </script>
+  </body>
+</html>

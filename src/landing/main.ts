@@ -1,6 +1,7 @@
 import { Landscape } from '../shaders/landscape';
 import { feel } from '../audio/feel';
 import { bindFeelDelegation, createCodeBlock, createCopyButton, createSoundToggle } from '../shared/dom';
+import { takeOver } from '../shared/take-over';
 import { mountClip, type Clip } from './clip';
 import { QUICKSTART_SNIPPETS, REPO_URL, SKILLS_LIST, TARGET_ROWS } from './data';
 import { mountDemoStudio, mountWindow, SHADER_LAB, STUDIO } from './demo-studio';
@@ -26,9 +27,10 @@ function buildNav(): HTMLElement {
   return el('header', 'top', home, nav, createSoundToggle('top-sound'));
 }
 
-function buildHero(): HTMLElement {
+/** `given` is the first screen as the build has written it. */
+function buildHero(given: HTMLElement | null): HTMLElement {
   const tryIt = link('#demo', 'Try it here', 'btn-primary');
-  const docs = link('./docs/#quickstart', 'Read the quickstart', 'hero-docs');
+  const docs = link('./docs/quickstart/', 'Read the quickstart', 'hero-docs');
   const words = el(
     'div',
     'hero-words',
@@ -40,7 +42,7 @@ function buildHero(): HTMLElement {
     ),
     el('div', 'hero-actions', tryIt, docs),
   );
-  const hero = el('div', 'hero', words);
+  const hero = given ?? el('div', 'hero', words);
   // The evening goes by while the page is scrolled, as it does from step to step in the first run of zrow3.
   const scene = new Landscape(hero);
   const evening = () => {
@@ -263,7 +265,7 @@ function buildStart(): HTMLElement {
     el(
       'p',
       'start-links',
-      link('./docs/#quickstart', 'Quickstart'),
+      link('./docs/quickstart/', 'Quickstart'),
       link('./docs/', 'API reference'),
       link('./changelog/', 'Changelog'),
       link('./llms.txt', 'llms.txt for coding agents'),
@@ -273,14 +275,18 @@ function buildStart(): HTMLElement {
 }
 
 function boot(): void {
-  const app = document.getElementById('app');
+  const app = takeOver('app', '.hero');
   if (!app) return;
 
   const demo = el('section', 'demo');
   demo.id = 'demo';
   demo.setAttribute('aria-label', 'Live demos');
-  const main = el('main', '', buildHero(), demo);
-  app.append(buildNav(), main);
+  const given = app.querySelector<HTMLElement>('.hero');
+  const hero = buildHero(given);
+  const main = given?.parentElement ?? el('main', '', hero);
+  main.append(demo);
+  app.prepend(buildNav());
+  if (!given) app.append(main);
   const studio = mountDemoStudio(demo);
   main.append(
     buildStudio(),

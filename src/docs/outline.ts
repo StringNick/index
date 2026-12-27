@@ -1,5 +1,5 @@
 import { el } from '../landing/dom';
-import { placeId, slug, type Route } from './route';
+import { slug, type Route } from './route';
 
 interface Place {
   node: HTMLElement;
@@ -9,14 +9,20 @@ interface Place {
 /** Below the bar and the filter, a place counts as reached. */
 const LINE = 170;
 
+function closeOnLink(folded: HTMLDetailsElement): void {
+  folded.addEventListener('click', (e) => {
+    if ((e.target as Element).closest('a')) folded.open = false;
+  });
+}
+
 /** "On this page": the headings of the article, with the one that is being read marked. */
 export class Outline {
-  readonly aside = el('aside', 'outline');
   private places: Place[] = [];
   private current: Place | null = null;
   private asked = false;
 
-  constructor() {
+  /** `aside` is the list that the build has written, if there is one. */
+  constructor(readonly aside = el('aside', 'outline')) {
     this.aside.setAttribute('aria-label', 'On this page');
     window.addEventListener('scroll', () => this.ask(), { passive: true });
     window.addEventListener('resize', () => this.ask(), { passive: true });
@@ -31,10 +37,10 @@ export class Outline {
         let at = base;
         for (let n = 2; used.has(at); n++) at = `${base}-${n}`;
         used.add(at);
-        h.id = placeId(at);
+        h.id = at;
       }
       const a = el('a', 'anchor', '#');
-      a.href = `#${route.page}/${encodeURIComponent(h.id.slice(placeId('').length))}`;
+      a.href = `#${encodeURIComponent(h.id)}`;
       a.setAttribute('aria-label', `Link to ${h.textContent}`);
       h.dataset.name = h.textContent!;
       h.prepend(a);
@@ -45,10 +51,9 @@ export class Outline {
     const list = el('ul', '');
     this.places = found.map((node) => {
       const a = el('a', '');
-      const at = node.id.slice(placeId('').length);
-      a.href = `#${route.page}/${encodeURIComponent(at)}`;
+      a.href = `#${encodeURIComponent(node.id)}`;
       if (node.dataset.name) a.textContent = node.dataset.name;
-      else a.append(el('code', '', at));
+      else a.append(el('code', '', node.id));
       list.append(el('li', node.tagName === 'H2' ? '' : 'deep', a));
       return { node, link: a };
     });
@@ -60,12 +65,21 @@ export class Outline {
     // Where there is no room at the side, the same list waits below the title.
     if (enough) {
       const folded = el('details', 'outline-folded', el('summary', '', 'On this page'), list.cloneNode(true));
-      folded.addEventListener('click', (e) => {
-        if ((e.target as Element).closest('a')) folded.open = false;
-      });
+      closeOnLink(folded);
       const first = article.querySelector('.facts') ?? article.querySelector('.lead') ?? article.querySelector('h1');
       if (route.page !== 'overview') first?.after(folded);
     }
+    this.ask();
+  }
+
+  /** Follows the reading in a page that the build has written. */
+  adopt(article: HTMLElement): void {
+    this.places = [...this.aside.querySelectorAll('a')].flatMap((a) => {
+      const node = document.getElementById(decodeURIComponent(a.hash.slice(1)));
+      return node ? [{ node, link: a }] : [];
+    });
+    const folded = article.querySelector<HTMLDetailsElement>('.outline-folded');
+    if (folded) closeOnLink(folded);
     this.ask();
   }
 

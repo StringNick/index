@@ -1,6 +1,7 @@
 import { icons } from '../shared/icons';
 import { feel } from '../audio/feel';
 import { asset } from '../shared/asset';
+import { posterWhenNear } from '../shared/poster';
 
 /** The film loads when it is pressed, and rests when it is out of sight. */
 export function mountFilm(container: HTMLElement): void {
@@ -8,7 +9,7 @@ export function mountFilm(container: HTMLElement): void {
   video.playsInline = true;
   video.loop = true;
   video.preload = 'none';
-  video.poster = asset('media/poster.jpg');
+  posterWhenNear(video, asset('media/poster.jpg'));
   video.width = 1920;
   video.height = 1080;
   video.setAttribute('aria-label', 'Film of zrowui, made with zrowui');
