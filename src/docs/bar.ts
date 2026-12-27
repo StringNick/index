@@ -1,6 +1,7 @@
 // The bar at the top. It knows nothing of the pages, so a page beside the docs can have it as well, with src/styles/docs-frame.css.
 import { el, link } from '../landing/dom';
 import { REPO_URL } from '../landing/data';
+import { brandMark } from '../shared/brand';
 import { createSoundToggle } from '../shared/dom';
 import { icons } from '../shared/icons';
 import { DOCS } from './route';
@@ -47,7 +48,9 @@ export function createBar({ docs = DOCS, onSearch, onMenu }: BarOptions = {}): {
     );
   setTabs(docsTabs(docs));
 
-  const row = el('div', 'bar-in', el('div', 'bar-names', link('/', 'zrowui', 'bar-name'), link(docs, 'Docs', 'bar-docs')), tabs);
+  const home = el('a', 'bar-name', brandMark(), 'zrowui');
+  home.setAttribute('href', '/');
+  const row = el('div', 'bar-in', el('div', 'bar-names', home, link(docs, 'Docs', 'bar-docs')), tabs);
   if (onSearch) {
     const find = iconButton('find', 'Search', icons.search());
     find.setAttribute('aria-keyshortcuts', '/ Meta+K Control+K');

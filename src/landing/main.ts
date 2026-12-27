@@ -1,5 +1,6 @@
 import { Landscape } from '../shaders/landscape';
 import { feel } from '../audio/feel';
+import { brandMark } from '../shared/brand';
 import { bindFeelDelegation, createCodeBlock, createCopyButton, createSoundToggle } from '../shared/dom';
 import { takeOver } from '../shared/take-over';
 import { mountClip, type Clip } from './clip';
@@ -23,7 +24,8 @@ function buildNav(): HTMLElement {
     link(REPO_URL, 'GitHub'),
   );
   nav.setAttribute('aria-label', 'Main');
-  const home = link('#top', 'zrowui', 'top-name');
+  const home = el('a', 'top-name', brandMark(), 'zrowui');
+  home.setAttribute('href', '#top');
   return el('header', 'top', home, nav, createSoundToggle('top-sound'));
 }
 
