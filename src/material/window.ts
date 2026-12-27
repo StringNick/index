@@ -1,0 +1,100 @@
+import { ZrowuiWasmHost, type HostStatus } from '../wasm/host';
+import { asset } from '../shared/asset';
+import { el } from '../landing/dom';
+import measured from '../landing/measured.json';
+
+function megabytes(bytes: number): string {
+  return `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+
+/**
+ * The gallery in a window of the page, or in all of the page when `full` is set. The module is downloaded when the window comes near
+ * the screen, unless the visitor asked for less motion: then a poster waits for the button. Out of sight, or in a hidden tab, nothing runs.
+ * Nothing is made before the window is near, so a page that is written without a screen has only the poster in it.
+ */
+export function mountGallery(root: HTMLElement, full: boolean): void {
+  const size = megabytes(measured.wasm.material.brotli);
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+  const canvas = el('canvas', 'mat-canvas');
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', 'Material 3 gallery, a live window of zrowui. Click or touch it, then use the keys.');
+  const ime = el('input', 'mat-ime');
+  ime.setAttribute('aria-hidden', 'true');
+  ime.tabIndex = -1;
+  const note = el('p', 'mat-note', reduced ? `The gallery moves a lot. It starts when you press the button. ${size} to load, once.` : `${size} to load, once.`);
+  const start = el('button', 'mat-start', 'Start the gallery');
+  start.type = 'button';
+  const poster = el('div', 'mat-poster', el('p', 'mat-poster-title', 'Material 3 gallery'), note, start);
+  const stage = el('div', full ? 'mat-stage full' : 'mat-stage', canvas, ime, poster);
+  if (full) {
+    const back = el('a', 'mat-back', 'zrowui');
+    back.href = '../../';
+    back.setAttribute('aria-label', 'Back to the zrowui page');
+    stage.append(back);
+  }
+  root.replaceChildren(stage);
+
+  let host: ZrowuiWasmHost | null = null;
+  let started = false;
+  let failed = false;
+
+  const onStatus = (s: HostStatus): void => {
+    poster.hidden = s.state === 'ready';
+    start.hidden = s.state === 'loading' || s.state === 'ready';
+    if (s.state === 'loading') {
+      note.textContent = `Loading the gallery, ${size}.`;
+    } else if (s.state === 'missing') {
+      note.textContent = 'The gallery is not on this server.';
+      start.textContent = 'Try again';
+      started = false;
+    } else if (s.state === 'error') {
+      note.textContent = `The gallery stopped: ${s.message}`;
+      start.textContent = 'Start again';
+      started = false;
+    }
+  };
+
+  // The host and the module are made on the first need: in sight, or by the button.
+  const make = (): ZrowuiWasmHost | null => {
+    if (host || failed) return host;
+    try {
+      host = new ZrowuiWasmHost(canvas, ime, { onStatus });
+      host.hold('away');
+    } catch {
+      failed = true;
+      note.textContent = 'This browser gives no WebGL2 and no 2D canvas, so the gallery cannot run here.';
+      start.hidden = true;
+    }
+    return host;
+  };
+  const load = (): void => {
+    const h = make();
+    if (!h || started) return;
+    started = true;
+    h.release('away');
+    void h.load(asset('wasm/zrowui_material.wasm'), true);
+  };
+  start.addEventListener('click', load);
+
+  // Nothing runs before the window is in sight.
+  if (typeof IntersectionObserver === 'undefined') return;
+  const io = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry.isIntersecting) {
+        host?.hold('away');
+        return;
+      }
+      if (!make()) return;
+      host!.release('away');
+      if (!reduced) load();
+    },
+    { rootMargin: '300px' },
+  );
+  io.observe(stage);
+  document.addEventListener('visibilitychange', () => {
+    if (!host) return;
+    if (document.hidden) host.hold('hidden');
+    else host.release('hidden');
+  });
+}

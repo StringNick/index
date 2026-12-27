@@ -7,7 +7,7 @@ import { hashedName } from './hashed-name';
 
 const root = resolve(import.meta.dir, '..');
 const out = resolve(root, 'src/landing/measured.json');
-const MODULES = { zrow3: 'zrow3_workbench.wasm', gallery: 'zrowui_demo.wasm' } as const;
+const MODULES = { zrow3: 'zrow3_workbench.wasm', gallery: 'zrowui_demo.wasm', material: 'zrowui_material.wasm' } as const;
 
 const site = process.argv[2];
 

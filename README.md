@@ -22,6 +22,7 @@ Landing page and documentation of `zrowui`. The engine itself is in the reposito
 - `public/wasm/zrowui_demo.wasm`: eight scenes in pure Blood, built from `zrowui/app/web_demo`, the scenes themselves are in `app/showcase`: controls, flex layout, a list of up to 1,000,000 rows, input and vectors, the shader lab (4), the UI kits (5), the style studio (6) and the wall of motions (7). The code beside a kit is the code that runs, copied by `tools/gen_kit_code.py` there.
 - `public/media/`: the promo and the short clips, each as webm, mp4 and a poster. All of them are rendered by `zrowui/app/promo_film` with `pkg/film`. A clip with a `-tall` twin shows that one on a phone.
 - `public/wasm/zrow3_workbench.wasm`: Pure-memory mock desktop workbench built from `zrow3` branch `wasm-demo` (`app/web_demo_wasm`).
+- `public/wasm/zrowui_material.wasm`: the Material 3 gallery of `zrowui-material` (`app/material_web`, the views are in `pkg/material_gallery_views`, the same ones as the native app). It runs on `/material/` in a window and on `/material/full/` in all of the window. Its notices are in `public/material/LICENSES.txt`. The browser draws its text with the page's own font, not Roboto.
 
 - `/changelog/` (`src/changelog/`): the releases of `zrowdev/zrowui` on GitHub. `bun run gen:releases` writes them into `src/releases.json`, and the version in every example comes from there too: run it after a release. Once the repository is public (`REPO_IS_PUBLIC`), the page also asks GitHub itself, so a release shows without a new build. `next.md` holds notes of a version that is not out yet, and nothing is shown while it is empty.
 - Files of `public/wasm` and `public/media` get a hash in their names in the build. Code asks for them with `asset('wasm/x.wasm')` from `src/shared/asset.ts`; a name that is not there fails the build.
@@ -57,7 +58,7 @@ bun run gen:docs
 bun run check:docs
 ```
 
-Run the headless WASM smoke suite verifying both `public/wasm/zrowui_demo.wasm` and `public/wasm/zrow3_workbench.wasm` (ABI imports/exports, scenes, theme flip, cues, scrolling, text input, origin bounds, and multi-frame streaming):
+Run the headless WASM smoke suite verifying `public/wasm/zrowui_demo.wasm`, `public/wasm/zrow3_workbench.wasm` and `public/wasm/zrowui_material.wasm` (ABI imports/exports, scenes, theme flip, cues, scrolling, text input, origin bounds, and multi-frame streaming):
 
 ```sh
 bun run test:wasm
@@ -79,6 +80,12 @@ Rebuild `zrowui_demo.wasm` from `zrowui`:
 export PATH="$HOME/.blood/bin:$PATH"
 export BLOOD_WASM_LD="$(pwd)/scripts/wasm-ld.sh"
 (cd ../zrowui && blood build app/web_demo --target wasm32-unknown-unknown --emit cdylib --opt z -o ../zrowui-web/public/wasm/zrowui_demo.wasm)
+```
+
+Rebuild `zrowui_material.wasm` from `zrowui-material` (the engine ref is `ZUI_REF`, default HEAD of `zrowui-blood`; pin it to a commit that links for the web):
+
+```sh
+(cd ../zrowui-material && ZUI_REF=28bedf2 WASM_OUT="$PWD/../zrowui-web/public/wasm/zrowui_material.wasm" BLOOD_WASM_LD="$PWD/../zrowui-web/scripts/wasm-ld.sh" tools/sync_check.sh build-web)
 ```
 
 Rebuild `zrow3_workbench.wasm` from a checkout of the `zrow3` repository, here in `$ZROW3`:

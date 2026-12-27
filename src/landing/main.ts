@@ -72,6 +72,7 @@ function buildStudio(): HTMLElement {
     'Make it look like yours',
     el('p', 'part-lead', 'Corners, room, colour and motion are values of a style, not a theme to fight. Pick a look, move the sliders, turn the pages. The Blood code goes along.'),
     wide(STUDIO),
+    el('p', 'fine', 'Material 3, ported to zrowui, has a gallery of 38 demos that runs in the page too: ', link('./material/', 'open the Material 3 gallery'), '.'),
   );
 }
 
@@ -325,7 +326,7 @@ function boot(): void {
     buildPlatforms(),
     buildStart(),
   );
-  app.append(el('footer', 'foot', 'zrowui is written in Blood 0.0.23.'));
+  app.append(el('footer', 'foot', 'zrowui is written in Blood 0.0.23. ', link('./material/', 'Material 3 gallery'), '.'));
 
   bindFeelDelegation(document.body);
 }

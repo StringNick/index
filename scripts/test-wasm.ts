@@ -520,9 +520,54 @@ async function testWorkbenchWasm(): Promise<void> {
   record(name, '200,000 lines: the frame stays the same size to the end', most > 0 && most < top * 1.6, `top=${top}, most=${most}`);
 }
 
+async function testMaterialWasm(): Promise<void> {
+  const name = 'zrowui_material.wasm';
+  const h = await createHarness(name);
+  const rc = h.exports.zrowui_wasm_init(960, 640, 1, 1);
+  h.tick();
+  const f0 = h.frame();
+  record(
+    name,
+    'init OK & non-zero frame',
+    rc === 0 && f0.instCount > 0 && f0.batchCount > 0,
+    `rc=${rc}, inst=${f0.instCount}, batch=${f0.batchCount}`,
+  );
+
+  // Theme flip: command 2, 0 is dark.
+  h.exports.zrowui_wasm_command(2, 0);
+  h.tick();
+  const darkLum = luminance(h.frame().clear);
+  h.exports.zrowui_wasm_command(2, 1);
+  h.tick();
+  const lightLum = luminance(h.frame().clear);
+  record(
+    name,
+    'SetTheme flips dark/light clear color',
+    lightLum > 0.7 && darkLum < 0.2,
+    `lightLum=${lightLum.toFixed(3)}, darkLum=${darkLum.toFixed(3)}`,
+  );
+
+  // Pointer over the window draws and emits cues.
+  h.cues.length = 0;
+  for (let y = 120; y <= 560; y += 40) {
+    for (let x = 120; x <= 860; x += 80) {
+      h.click(x, y);
+      h.tick();
+    }
+  }
+  record(name, 'pointer clicks draw and emit feel cues', h.cues.length > 0 && h.frame().instCount > 0, `cues=${h.cues.length}`);
+
+  // Wheel: the module scrolls its lists, and gives the wheel to the page at the end.
+  h.exports.zrowui_wasm_wheel(480, 320, 0, 1e9, 0);
+  h.tick();
+  const past = h.exports.zrowui_wasm_wheel(480, 320, 0, 120, 0);
+  record(name, 'at its end the file gives the wheel to the page', past === 0, `further=${past}`);
+}
+
 async function main(): Promise<void> {
   await testDemoWasm();
   await testWorkbenchWasm();
+  await testMaterialWasm();
 
   const targetW = Math.max('Binary'.length, ...results.map((r) => r.target.length));
   const checkW = Math.max('Check'.length, ...results.map((r) => r.check.length));

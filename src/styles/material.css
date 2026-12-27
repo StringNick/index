@@ -1,0 +1,186 @@
+/* The Material 3 gallery page and its full screen address. */
+body {
+  margin: 0;
+  background: var(--bg-ground);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+.material-page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+}
+
+.material-back {
+  margin: 0 0 16px;
+  font-size: 14px;
+}
+
+.material-back a,
+.material-open a,
+.material-facts a,
+.mat-back {
+  color: var(--ice);
+}
+
+.material-page h1 {
+  margin: 0 0 12px;
+  font-size: clamp(28px, 5vw, 40px);
+  line-height: 1.15;
+}
+
+.material-page .lead {
+  margin: 0 0 16px;
+  color: var(--ink-secondary);
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.material-open {
+  margin: 0 0 16px;
+}
+
+.material-window {
+  height: min(720px, 80vh);
+  min-height: 460px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--bg-elevated);
+}
+
+.material-facts {
+  margin-top: 32px;
+  color: var(--ink-secondary);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.material-facts h2 {
+  margin: 0 0 8px;
+  color: var(--ink);
+  font-size: 18px;
+}
+
+.mat-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.mat-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: none;
+}
+
+.mat-ime {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.mat-poster {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  background: var(--bg-elevated);
+  color: var(--ink-secondary);
+}
+
+.mat-poster-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 20px;
+}
+
+.mat-note {
+  margin: 0;
+  max-width: 40ch;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.mat-start {
+  padding: 10px 18px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mat-start:focus-visible,
+.mat-back:focus-visible,
+.material-page a:focus-visible {
+  outline: 2px solid var(--ice);
+  outline-offset: 2px;
+}
+
+/* Full screen: the gallery is the whole window, and one quiet link leads back. */
+.material-full-body {
+  overflow: hidden;
+}
+
+.material-full {
+  position: fixed;
+  inset: 0;
+  background: var(--bg-ground);
+}
+
+.material-full .mat-stage,
+.material-full-box .mat-stage {
+  height: 100%;
+}
+
+.mat-back {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-glass);
+  font-size: 13px;
+  opacity: 0.55;
+  text-decoration: none;
+}
+
+.mat-back:hover,
+.mat-back:focus-visible {
+  opacity: 1;
+}
+
+@media (max-width: 600px) {
+  .material-window {
+    height: 72vh;
+    min-height: 420px;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.material-full-box {
+  width: 100%;
+  height: 100%;
+}
