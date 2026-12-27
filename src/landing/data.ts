@@ -1,4 +1,5 @@
 // Facts about zrowui that the landing and the docs share. The tables of the comparison are in src/compare/results.json.
+import releases from '../releases.json';
 
 export const REPO_URL = 'https://github.com/zrowdev/zrowui';
 
@@ -190,14 +191,17 @@ export const SKILL_GROUPS: SkillGroup[] = [
   },
 ];
 
-export const REMOTE_PKG_CLI = `blood pkg add github:zrowdev/zrowui@v0.1.0 --name zrowui_ui --path pkg/zrowui_ui --allow-ffi
+/** The newest release, as a tag. */
+export const VERSION = releases[0].version;
+
+export const REMOTE_PKG_CLI = `blood pkg add github:zrowdev/zrowui@${VERSION} --name zrowui_ui --path pkg/zrowui_ui --allow-ffi
 blood pkg lock`;
 
 export const REMOTE_DEP_MANIFEST = `Dep {
     name: "zrowui_ui"
     source: .Git {
         url: "https://github.com/zrowdev/zrowui.git"
-        tag: "v0.1.0"
+        tag: "${VERSION}"
         path: "pkg/zrowui_ui"
     }
     caps: [.Env]

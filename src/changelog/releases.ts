@@ -1,4 +1,5 @@
-import { REPO_URL } from '../landing/data';
+import { REPO_IS_PUBLIC, REPO_URL } from '../landing/data';
+import written from '../releases.json';
 
 export interface Release {
   version: string;
@@ -8,6 +9,25 @@ export interface Release {
   early: boolean;
   notes: string;
 }
+
+interface FromGitHub {
+  tag_name: string;
+  html_url: string;
+  published_at: string | null;
+  prerelease: boolean;
+  body: string | null;
+}
+
+/** What GitHub answers, the newest first. A draft has no time and stays out. */
+export function releasesOf(raw: FromGitHub[]): Release[] {
+  return raw
+    .filter((r) => r.published_at)
+    .map((r) => ({ version: r.tag_name, url: r.html_url, at: r.published_at!, early: r.prerelease, notes: (r.body ?? '').replace(/\r\n/g, '\n').trim() }))
+    .sort((a, b) => b.at.localeCompare(a.at));
+}
+
+/** The releases as they were when this site was built (`bun run gen:releases`). */
+export const RELEASES: Release[] = written;
 
 const KEPT = 'zrowui-releases';
 const MINUTES = 10;
@@ -22,32 +42,26 @@ function kept(): Release[] | undefined {
   }
 }
 
-/** The releases of the engine on GitHub, the newest first. Empty while the repository is private or has none. */
+/** The releases on GitHub now, or those of the build when GitHub does not tell: it is silent about a private repository. */
 export async function loadReleases(): Promise<Release[]> {
+  if (!REPO_IS_PUBLIC) return RELEASES;
   const before = kept();
   if (before) return before;
-  const repo = new URL(REPO_URL).pathname;
-  let list: Release[] = [];
   try {
-    const answer = await fetch(`https://api.github.com/repos${repo}/releases?per_page=50`, {
+    const answer = await fetch(`https://api.github.com/repos${new URL(REPO_URL).pathname}/releases?per_page=50`, {
       headers: { Accept: 'application/vnd.github+json' },
       signal: AbortSignal.timeout(8000),
     });
-    if (answer.ok) {
-      const raw = (await answer.json()) as { tag_name: string; html_url: string; published_at: string | null; prerelease: boolean; body: string | null }[];
-      list = raw
-        .filter((r) => r.published_at)
-        .map((r) => ({ version: r.tag_name, url: r.html_url, at: r.published_at!, early: r.prerelease, notes: (r.body ?? '').replace(/\r\n/g, '\n') }))
-        .sort((a, b) => b.at.localeCompare(a.at));
-    } else if (answer.status !== 404) return [];
+    const list = answer.ok ? releasesOf((await answer.json()) as FromGitHub[]) : [];
+    if (!list.length) return RELEASES;
+    try {
+      sessionStorage.setItem(KEPT, JSON.stringify({ at: Date.now(), list }));
+    } catch {
+      // Private windows may refuse to keep anything.
+    }
+    return list;
   } catch {
     // No network, or GitHub is slow. The next visit asks again.
-    return [];
+    return RELEASES;
   }
-  try {
-    sessionStorage.setItem(KEPT, JSON.stringify({ at: Date.now(), list }));
-  } catch {
-    // Private windows may refuse to keep anything.
-  }
-  return list;
 }

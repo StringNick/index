@@ -23,7 +23,7 @@ Landing page and documentation of `zrowui`. The engine itself is in the reposito
 - `public/media/`: the promo and the short clips, each as webm, mp4 and a poster. All of them are rendered by `zrowui/app/promo_film` with `pkg/film`. A clip with a `-tall` twin shows that one on a phone.
 - `public/wasm/zrow3_workbench.wasm`: Pure-memory mock desktop workbench built from `zrow3` branch `wasm-demo` (`app/web_demo_wasm`).
 
-- `/changelog/` (`src/changelog/`): the notes of the next version in `next.md`, then the releases of `zrowdev/zrowui` read from GitHub in the browser. While that repository is private the page says that no release is public yet. When a version comes out, put its notes into the GitHub release and start `next.md` again.
+- `/changelog/` (`src/changelog/`): the releases of `zrowdev/zrowui` on GitHub. `bun run gen:releases` writes them into `src/releases.json`, and the version in every example comes from there too: run it after a release. Once the repository is public (`REPO_IS_PUBLIC`), the page also asks GitHub itself, so a release shows without a new build. `next.md` holds notes of a version that is not out yet, and nothing is shown while it is empty.
 - Files of `public/wasm` and `public/media` get a hash in their names in the build. Code asks for them with `asset('wasm/x.wasm')` from `src/shared/asset.ts`; a name that is not there fails the build.
 
 ## Text for search engines and link previews

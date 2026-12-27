@@ -10,6 +10,7 @@
   "display": "3456 x 2234 Retina"
  },
  "versions": {
+  "zrowui": "0.1.0",
   "go": "1.27.3",
   "mygo": "1.0.0-beta.17",
   "nsh": "0.11.1",

@@ -11,6 +11,7 @@ interface Series {
 
 interface Results {
   date: string;
+  versions: { zrowui: string };
   machine: { os: string; cpu: string; cpus: number; display: string };
   load: string;
   /** How often the counter was started: a start is one moment, so it needs more of them. */
@@ -32,7 +33,7 @@ export interface Engine {
 }
 
 export const ENGINES: Engine[] = [
-  { id: 'zrowui', name: 'zrowui', version: '0.1.0', language: 'Blood', draws: 'Its own, on the GPU' },
+  { id: 'zrowui', name: 'zrowui', version: results.versions.zrowui, language: 'Blood', draws: 'Its own, on the GPU' },
   { id: 'rune', name: 'Rune', url: 'https://github.com/anomalyco/rune', version: 'a0965e8, 27 Dec 2026', language: 'Rust', draws: 'Its own, on the GPU' },
   { id: 'nsh', name: 'NSH', url: 'https://github.com/longbridge/nsh', version: '0.11.1', language: 'Rust, or TSX', draws: 'Views of the system, AppKit here' },
   { id: 'mygo', name: 'MyGo', url: 'https://github.com/egoist/mygo', version: '1.0.0-beta.17', language: 'Go', draws: 'Its own, on the GPU, or a web view' },
