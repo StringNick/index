@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "toolchain": "0.0.23",
-  "repoCommit": "e237a9d",
+  "repoCommit": "adf000f1",
   "repoUrl": "https://github.com/zrowdev/zrowui",
   "llmsTxtUrl": "./llms.txt",
   "llmsFullTxtUrl": "./llms-full.txt",
@@ -11,19 +11,19 @@
     "appCount": 16,
     "skillCount": 27,
     "cliCommandCount": 20,
-    "publicFnCount": 10947,
-    "documentedFnCount": 2553,
+    "publicFnCount": 10948,
+    "documentedFnCount": 2555,
     "structCount": 2721,
     "enumCount": 818
   },
   "guides": [
     {
-      "id": "zrowui-blood",
-      "title": "zrowui-blood (Pure Blood Native UI)",
+      "id": "zrowui",
+      "title": "zrowui (Pure Blood Native UI)",
       "category": "Core UI",
       "description": "Start here to write a native interface in pure Blood with pkg/zrowui_ui. Covers the View/update/AppSession model, view builders, events, the window host, hot reload, the EngineContext escape hatch, and the smallest app that runs. For how things look see zrowui-style, for scrolling, keys and drags zrowui-input, for motion zrowui-motion, for long or slow lists zrowui-lists, for slow work beside the main thread zrowui-lane.",
-      "sourceFile": "skills/zrowui-blood/SKILL.md",
-      "markdown": "# zrowui-blood (Pure Blood Native UI)\n\nUse `pkg/zrowui_ui` (`zrowui_ui`) for declarative Elm/TEA native UI applications in pure Blood — zero JavaScript/TypeScript, zero Bun/Node runtime, zero wire encoding. Drop down to `zrowui_engine.EngineContext` directly whenever you need retained-mode mutations or custom headless tooling.\n\n## Which skill next\n\n| Task | Skill |\n| --- | --- |\n| Layout, colors, themes, ready-made components | `zrowui-style` |\n| Scrolling, pointer, keys, drag, menus, tooltips | `zrowui-input` |\n| Things that glide, fade, open and close | `zrowui-motion` |\n| Long lists, streams, views that are built too often | `zrowui-lists` |\n| Files, network, processes, anything that waits | `zrowui-lane`: nothing on the main thread may wait |\n| Sounds and haptics of controls | `zrowui-feel` |\n| Tray icon, its window, badges on the icons | `zrowui-tray` |\n| Camera, microphone, location, photos, notices of a phone, and permissions | `zrowui-abilities` |\n| Tilt, turns, compass and steps of a phone | `zrowui-sensors` |\n| People of the address book | `zrowui-contacts` |\n| Events of the calendar | `zrowui-calendar` |\n| Bluetooth devices near the phone | `zrowui-bluetooth` |\n| NFC tags | `zrowui-nfc` |\n| Live activities, the Dynamic Island, widgets, and their buttons | `zrowui-glance` |\n| Releases, deltas, a changelog, an app that updates itself | `zrowui-release` |\n| Cut a tagged release of the zrowui-blood library (version bump, UPGRADE.txt) | `zrowui-lib-release` |\n| An app on a phone: pages, sheets, keyboard, large text | `zrowui-phone` |\n| Look at it and test it without a window | `zrowui-ui-testing` |\n| Is it fast; it jerks, freezes or shows something old | `zrowui-measure`; `zrowui-diagnose` |\n\n## Architecture\n\n```\nView<Msg> (flat arena) -> Reconciler<Msg> (keyed diff) -> EngineContext -> Metal / D3D12 / Vulkan GPU\n```\n\n- **Declarative, zero stored closures**: Blood closures are second-class, so events bind tagged `Msg` values (`on_click(.Increment)`).\n- **Contiguous arena**: `View<Msg>` stores `nodes: Vec<ViewNode<Msg>>` + `children: Vec<u32>` for cache-friendly, non-recursive reconciliation.\n- **Native windowing + headless parity**: the exact same `view_fn`/`update_fn` runs inside `run` (a real window on every system via `zrowui_host`; on macOS an `NSWindow` with a `CAMetalLayer`), `run_native` (macOS AppKit + `CAMetalLayer`, Windows Win32/DWM + Direct3D 12/DirectComposition, IME, `--gui-smoke`; `run_native_macos` remains as an alias), and headless `AppSession` (`step_frame`, `click_test_id`, `render_png`, `save_png`).\n- **Prebuilt GPU shaders & media codecs**: Metal embeds prebuilt `.metallib` (`ZRMTLLB\\0` + 23 builtin effects); D3D12 embeds SM 5.1 HLSL for all 11 shaders + builtin `onboarding-scene` (compiled via inbox `d3dcompiler_47.dll` with on-disk DXBC cache and automatic WARP headless fallback); Vulkan supports Linux, Android, and Windows (`vulkan-1.dll` + `VK_KHR_win32_surface`) with full image batches + FX6a; `pkg/image` supports PNG, multi-frame APNG, and Animated WebP; `pkg/update` includes a pure-Blood `>8 MiB` RFC 8878 Zstd `--patch-from` encoder (`window_log <= 27`).\n- **Live effects**: `View.with_live_effect(LiveEffect.new(name, words).clocked(..).eased(word, ms).following(word, rate).running(word).with_pointer(word, rate))` runs a shader whose uniforms ease, add up over time (`running`: a speed that may change without a leap), follow the pointer (x, y, presence, stir) or run on a clock inside the frame, with no rebuild of the view and no motion under Reduce Motion.\n- **Shaders of the application**: `sess.register_shader_body(name, body)` takes one GLSL ES 3.00 text for Metal and the browser (WebGL 2). It holds `vec4 effect(vec2 p)` (`p` in points from the top left, a premultiplied answer) and reads `zr_size`, `zr_scale`, `zr_time`, `zr_word(i)` (four words of `LiveEffect.new(name, words)` each), `zr_backdrop(p)`, `zr_image0(uv)`, `zr_image1(uv)`; no `out` parameters and no uniforms of its own. Windows needs HLSL: `register_shader_sources(name, zrowui_render.ShaderSources { msl: .., hlsl: .., glsl: .. })` takes a text for each system, `register_shader(name, msl)`, `register_shader_hlsl` and `register_shader_portable(name, msl, hlsl)` leave the web out. Vulkan draws no shaders of an application. `.with_images(a, b)` gives two pictures. `sess.shader_error()` is what the compiler said, empty when all is well. For frames that go to a file `sess.engine.take_whole_pictures(bytes)` uploads every picture with its frame; a window spreads large ones over several.\n  - A text registered again under its name is drawn once the view changes: change a word of the effect with it.\n  - A shader over the backdrop that does not compile leaves a hole, and a headless `step_frame` then fails with `FrameFailed`: read `shader_error()` first. `app/showcase/shader_lab.blood` edits a shader live, keeps the last good picture and turns its constants into sliders that need no new compilation.\n\n## Flat `View<Msg>` Arena Builders\n\n- **Containers**: `col<Msg>(style, children)`, `row<Msg>(style, children)`, `box_view<Msg>(style, children)`, `spacer<Msg>(grow)`, `divider<Msg>(color, thickness)`\n- **Text & Controls**: `text<Msg>(content, style)`, `raw_text_node<Msg>(content)`, `badge<Msg>(label, style)`, `button<Msg>(label, style, on_click)`, `text_input<Msg>(input_id, value, placeholder, style)`\n- **Scrolling, Virtualization & Overlays**: `scroll_area<Msg>(style, children)` and `scroll_area_x` (the engine scrolls them; `scroll_view<Msg>(style, offset_y, children)` only for an offset the app has to own), `virtual_list_of` (`zrowui-lists`), `virtual_list<Msg>(style, total_items, row_height, scroll_offset_y, visible_children)`, `VirtualGridState` + `virtual_grid_view` + `sess.virtual_grid_sync`, `modal<Msg>(open, backdrop_style, dialog_style, content)`\n- **Terminal**: `terminal_view<Msg>(cols, rows, lines, container_style, fg, font_size)` (low-level lines view) or `TerminalPane` (backed by `zrowui_terminal` / `pkg/vt`)\n- **View JSON (Hot-Reload)**: `view_json_encode<Msg>(title, tree) -> str`, `view_json_decode<Msg>(json_str) -> View<Msg> fails { std.json.Bad }`, `view_from_json_doc<Msg>(doc)`\n- **Modifiers**: `.with_key(k)`, `.with_test_id(id)`, `.with_id(id)` (sets both `key` and `test_id`), `.with_style(s)`, `.merge_style(s)`, `.with_background_gradient(from, to, stops)` (2..=32 stops stored sparsely; `Style.background_gradient` holds up to 4 inline), `.with_text(t)`, `.with_children(cs)`, `.child(c)`, `.with_underlay(u)`, `.with_ax_label(label)`, `.with_ax_role(role)`, `.with_clickable(on)`, `.with_focusable(on)`, `.with_disabled(d)`, `.with_input_id(id)`, `.with_placeholder(p)`, `.with_secure(on)`, `.with_scroll_offset(x, y)`, `.when(state, style)`, `.map(f)` and `.map_env(env, f)` (move a child's messages into the parent's type, including non-`Copy` `Msg`)\n- **Event bindings**: `.on_click(msg)`, `.on_press_down(msg)`, `.on_press_up(msg)`, `.on_hover(msg)`, `.on_hover_end(msg)`, `.on_focus(msg)`, `.on_blur(msg)`, `.on_text_change(input_id, msg)`, `.on_key(chord, msg)`, `.on_key_down(msg)`, `.on_scroll(msg)`, `.on_context_menu(msg)`; the rest and who hears them first in `zrowui-input`\n- **Behaviours**: `.autofocus()`, `.on_dismiss(msg)` (press outside or Escape, topmost layer), `.on_submit(msg)`, `.tooltip(text, placement)` + `sess.set_tooltip_look(look)`, `.tooltip_when_cut(placement)` (the whole text, only while an ellipsis cuts it), `.roving(axis)`, `.follow_end()`, `.keep_in_view(on)`, `.wheel_sideways()`, `.multiline(max_height, enter)`, `.on_change(msg)`, `.read_only(on)`, `.draggable(kind, data)`, `.drop_target(kind)`, `.on_drag_start/move/end(msg)`, `.on_drag_over/leave(msg)`, `.on_drop(msg)`\n\n## `AppSession<Msg>` & Native macOS Host\n\n- `AppConfig.default_with(title, width, height) -> AppConfig`\n- `AppSession.new<Msg>(config)` / `AppSession.new_with_text<Msg>(config, move tc)` (always `defer sess.close()`)\n- `sess.mount(move view)` — reconciles `View<Msg>` into `EngineContext`\n- `sess.layout_only()` — runs layout without GPU draw\n- `sess.step_frame() -> FrameReport` / `sess.step_frame_laid_out(laid_out) -> FrameReport` — layout + render + GPU submit (`frame_index`, `layout_ns`, `render_ns`, `encode_ns`, `gpu_ns`, `total_ns`)\n- `sess.click_test_id(id)`, `sess.hover_test_id(id)`, `sess.click_at(x, y)`, `sess.hover_at(x, y)`, `sess.press_down_at(x, y)`, `sess.release_at(x, y)`, `sess.type_text(input_id, text)` — all return `Vec<Msg>`\n- `sess.box_of_test_id(id) -> Option<[f32; 4]>`, `sess.scroll_content_offset(id) -> Option<(f32, f32)>`, `sess.has_active_modal_layer() -> bool`, `sess.pointer_feedback_stamp() -> u64`, `sess.set_reduced_motion(on)`, `sess.pixel_at(x, y) -> Color`, `sess.render_png() -> Vec<u8>`, `sess.save_png(path)`\n- `diff_rgba_region(a, b, width, x0, y0, x1, y1, threshold) -> u64`\n- **Service bundles**: `zrowui_ui.Headless` (offscreen tests/tools), `zrowui_ui.Native` (window host), `zrowui_ui.Desktop` (native windows + Feel audio/haptics + tray + panels)\n- **Runners**: `run<State, Msg>(config, move initial_state, view_fn, update_fn) -> i32`, `run_text` (delivers `text: str` to `update(mut state, move msg, move text)` for `text_input`), `run_events`, `run_jobs`, `run_with_worker` (1-line `Lane` + `HostWake`), `run_with_feel` (integrated `FeelPlayer`), `run_app`, `run_app_jobs`, `run_of` (optional `App.reset_kept(mut s)` for automatic `kept()` rebuild)\n- `run_native<State, Msg>(config, move initial_state, view_fn, update_fn) -> i32` (and `run_native_text`, `run_native_jobs`, `run_native_events`, `run_native_gui_smoke`; `run_native_macos*` kept as aliases)\n- Cross-platform desktop primitives in `zrowui_ui`: `desktop_win_*`, `desktop_caption_insets`, `DesktopClipboard`, `desktop_appearance_read`, `desktop_os_*`, `desktop_keychain_*`, `desktop_primary_modifier` (`\"Mod+...\"` = Cmd on macOS, Ctrl on Windows/Linux), `DesktopLoopWake`\n\n## Native <100ms Hot-Reload (`HotReloader`)\n\n`HotReloader` watches a compiled cdylib (`std.sys.Fs.lstat`), copies updates to a versioned staging path (`zrowui_hot_v<gen>.dylib`) so macOS `dyld` loads the new image, verifies `zrowui_hot_abi_version() == HOT_RELOAD_ABI_VERSION` (`1`), swaps handles, preserves `@derive(std.Json)` app state across reloads, and invokes `zrowui_hot_view_render`:\n\n```blood\nlet cfg = zrowui_ui.HotReloadConfig.default_for(\"build/libmy_view.dylib\", \".scriptc/tmp/hot\")\nlet reloader = zrowui_ui.HotReloader.new(cfg)\ndefer reloader.close()\nreloader.load_now()?\nlet (reloaded, next_state, view_json) = reloader.reload_if_changed<AppState>(state)?\n```\n\n## Direct `EngineContext` Escape Hatch\n\nWhen writing custom tools or direct retained-mode trees, use `zrowui_engine.EngineContext`:\n\n1. `let e = zrowui_engine.EngineContext.new()` (always `defer e.close()`)\n2. `let tc = zrowui_ai_harness.make_default_text_ctx()?` then `e.set_text_context(move tc)`\n3. `e.create_window(w, h)?`, `e.create_view()`, `e.create_text(\"hello\")`, `e.append_child(parent, child)`\n4. `e.set_flex_direction`, `e.set_size_px`, `e.set_padding`, `e.set_gap`, `e.set_bg`, `e.set_radius`, `e.set_border`, `e.set_opacity`, `e.set_clip`, `e.set_font_size`, `e.set_text_color`, `e.set_clickable`, `e.set_semantics`\n5. `e.layout_and_render_frame(win, w_px, h_px, scale, clear, mut out_rgba)?`\n\n## Minimal Runnable Counter App\n\n`app/hello_demo` is a whole app in 34 lines, with its manifest.\n\n```blood\nnamespace my_counter\n\n@derive(std.Json, Eq, Show)\npub struct CounterState {\n    pub count: i64\n}\n\n@derive(Copy, Eq, Show)\npub enum CounterMsg {\n    Increment,\n    Decrement,\n    Reset,\n}\n\npub fn update_counter(mut state: CounterState, move msg: CounterMsg) {\n    match msg {\n        .Increment => { state.count += 1i64 }\n        .Decrement => { state.count -= 1i64 }\n        .Reset => { state.count = 0i64 }\n    }\n}\n\npub fn view_counter(state: CounterState) -> zrowui_ui.View<CounterMsg> {\n    let th = zrowui_ui.Theme.dark()\n    zrowui_ui.col<CounterMsg>(\n        zrowui_ui.Style.new()\n            .flex_grow(1.0f32)\n            .padding(24.0f32)\n            .gap(16.0f32)\n            .align_items(.Center)\n            .justify_content(.Center)\n            .background_color(th.bg_canvas),\n        [\n            zrowui_ui.text<CounterMsg>(\n                \"${state.count}\",\n                zrowui_ui.Style.new().font_size(40.0f32).bold().color(th.text_primary),\n            ).with_key(\"count-val\").with_test_id(\"count-val\"),\n            zrowui_ui.row<CounterMsg>(\n                zrowui_ui.Style.new().gap(10.0f32),\n                [\n                    zrowui_ui.secondary_button<CounterMsg>(th, \"-1\", .Decrement).with_key(\"dec\").with_test_id(\"btn-dec\"),\n                    zrowui_ui.primary_button<CounterMsg>(th, \"+1\", .Increment).with_key(\"inc\").with_test_id(\"btn-inc\"),\n                    zrowui_ui.danger_button<CounterMsg>(th, \"Reset\", .Reset).with_key(\"rst\").with_test_id(\"btn-reset\"),\n                ],\n            ).with_key(\"controls\"),\n        ],\n    ).with_key(\"root\")\n}\n\npub fn main() -> u8 {\n    provide {\n        zrowui_ui.Native,\n        std.sys.Host,\n    } {\n        let cfg = zrowui_ui.AppConfig.default_with(\"Counter\", 480u32, 320u32)\n        let rc = zrowui_ui.run<CounterState, CounterMsg>(\n            cfg,\n            CounterState { count: 0i64 },\n            view_counter,\n            update_counter,\n        )\n        if rc == 0i32 { 0u8 } else { 1u8 }\n    }\n}\n```\n\n## Blood Quick Card\n\n- `namespace foo` per file; NO imports (use full `pkg_name.sym` / `std.*` paths).\n- Comments: `//` and `///` ONLY (`/* */` fails to parse). Omit trailing `;`.\n- `let x = 0` is mutable by default (`let mut` is rejected).\n- Parameters borrow by default; `mut x: T` for exclusive borrow, `move x: T` for ownership.\n- `@derive(Copy, Eq, Ord, Hash, Show, Default)` — never derive `Clone` (`.clone()` is automatic). Do not put `Copy` on structs holding `str`/`Vec`/`Map`.\n- NO `as` casts — use `.to_u8()`, `.to_u32()`, `.to_u64()`, `.to_i32()`, `.to_i64()`, `.to_f32()`, `.to_f64()`, `std.f32.to_bits(x)`.\n- Arithmetic checks overflow in all modes; annotate hash/bit/pixel helpers with `@overflow(wrap)`.\n- Option/Result variants: `.Some(v)`, `.None`, `.Ok(v)`, `.Err(e)`, `if x is .Some(v) { ... }`.\n- Zero-clone reads: `v[i]`, `v.get_view(i)`, `m.get_view(k)`.\n- Never mutate payloads inside `Vec<Option<Struct>>` via `get_view` — use flat `Vec<Struct>` + presence index/bitset.\n- Always qualify generic trait calls: `Trait.method(mut x, ...)`.\n- Never name production files `*_spec.blood` (excluded on `blood build`).\n- Always `defer sess.close()` / `defer e.close()` / `defer reloader.close()` on `linear struct` handles.\n- Verify with `blood check app/<app>/` and `blood test pkg/<pkg>/`.\n- Scaffold pure-Blood Extension ABI `1.5` plugins with `zrowui ext-init --name <name> --out-dir <DIR>` and generate TS/C11 bindings with `zrowui ext-codegen --manifest <DIR> --out-dir <GEN> --target ts|c|all`.\n",
+      "sourceFile": "skills/zrowui/SKILL.md",
+      "markdown": "# zrowui (Pure Blood Native UI)\n\nUse `pkg/zrowui_ui` (`zrowui_ui`) for declarative Elm/TEA native UI applications in pure Blood — zero JavaScript/TypeScript, zero Bun/Node runtime, zero wire encoding. Drop down to `zrowui_engine.EngineContext` directly whenever you need retained-mode mutations or custom headless tooling.\n\n## Which skill next\n\n| Task | Skill |\n| --- | --- |\n| Layout, colors, themes, ready-made components | `zrowui-style` |\n| Scrolling, pointer, keys, drag, menus, tooltips | `zrowui-input` |\n| Things that glide, fade, open and close | `zrowui-motion` |\n| Long lists, streams, views that are built too often | `zrowui-lists` |\n| Files, network, processes, anything that waits | `zrowui-lane`: nothing on the main thread may wait |\n| Sounds and haptics of controls | `zrowui-feel` |\n| Tray icon, its window, badges on the icons | `zrowui-tray` |\n| Camera, microphone, location, photos, notices of a phone, and permissions | `zrowui-abilities` |\n| Tilt, turns, compass and steps of a phone | `zrowui-sensors` |\n| People of the address book | `zrowui-contacts` |\n| Events of the calendar | `zrowui-calendar` |\n| Bluetooth devices near the phone | `zrowui-bluetooth` |\n| NFC tags | `zrowui-nfc` |\n| Live activities, the Dynamic Island, widgets, and their buttons | `zrowui-glance` |\n| Releases, deltas, a changelog, an app that updates itself | `zrowui-release` |\n| Cut a tagged release of the zrowui library (version bump, UPGRADE.txt) | `zrowui-lib-release` |\n| An app on a phone: pages, sheets, keyboard, large text | `zrowui-phone` |\n| Look at it and test it without a window | `zrowui-ui-testing` |\n| Is it fast; it jerks, freezes or shows something old | `zrowui-measure`; `zrowui-diagnose` |\n\n## Architecture\n\n```\nView<Msg> (flat arena) -> Reconciler<Msg> (keyed diff) -> EngineContext -> Metal / D3D12 / Vulkan GPU\n```\n\n- **Declarative, zero stored closures**: Blood closures are second-class, so events bind tagged `Msg` values (`on_click(.Increment)`).\n- **Contiguous arena**: `View<Msg>` stores `nodes: Vec<ViewNode<Msg>>` + `children: Vec<u32>` for cache-friendly, non-recursive reconciliation.\n- **Native windowing + headless parity**: the exact same `view_fn`/`update_fn` runs inside `run` (a real window on every system via `zrowui_host`; on macOS an `NSWindow` with a `CAMetalLayer`), `run_native` (macOS AppKit + `CAMetalLayer`, Windows Win32/DWM + Direct3D 12/DirectComposition, IME, `--gui-smoke`; `run_native_macos` remains as an alias), and headless `AppSession` (`step_frame`, `click_test_id`, `render_png`, `save_png`).\n- **Prebuilt GPU shaders & media codecs**: Metal embeds prebuilt `.metallib` (`ZRMTLLB\\0` + 23 builtin effects); D3D12 embeds SM 5.1 HLSL for all 11 shaders + builtin `onboarding-scene` (compiled via inbox `d3dcompiler_47.dll` with on-disk DXBC cache and automatic WARP headless fallback); Vulkan supports Linux, Android, and Windows (`vulkan-1.dll` + `VK_KHR_win32_surface`) with full image batches + FX6a; `pkg/image` supports PNG, multi-frame APNG, and Animated WebP; `pkg/update` includes a pure-Blood `>8 MiB` RFC 8878 Zstd `--patch-from` encoder (`window_log <= 27`).\n- **Live effects**: `View.with_live_effect(LiveEffect.new(name, words).clocked(..).eased(word, ms).following(word, rate).running(word).with_pointer(word, rate))` runs a shader whose uniforms ease, add up over time (`running`: a speed that may change without a leap), follow the pointer (x, y, presence, stir) or run on a clock inside the frame, with no rebuild of the view and no motion under Reduce Motion.\n- **Shaders of the application**: `sess.register_shader_body(name, body)` takes one GLSL ES 3.00 text for Metal and the browser (WebGL 2). It holds `vec4 effect(vec2 p)` (`p` in points from the top left, a premultiplied answer) and reads `zr_size`, `zr_scale`, `zr_time`, `zr_word(i)` (four words of `LiveEffect.new(name, words)` each), `zr_backdrop(p)`, `zr_image0(uv)`, `zr_image1(uv)`; no `out` parameters and no uniforms of its own. Windows needs HLSL: `register_shader_sources(name, zrowui_render.ShaderSources { msl: .., hlsl: .., glsl: .. })` takes a text for each system, `register_shader(name, msl)`, `register_shader_hlsl` and `register_shader_portable(name, msl, hlsl)` leave the web out. Vulkan draws no shaders of an application. `.with_images(a, b)` gives two pictures. `sess.shader_error()` is what the compiler said, empty when all is well. For frames that go to a file `sess.engine.take_whole_pictures(bytes)` uploads every picture with its frame; a window spreads large ones over several.\n  - A text registered again under its name is drawn once the view changes: change a word of the effect with it.\n  - A shader over the backdrop that does not compile leaves a hole, and a headless `step_frame` then fails with `FrameFailed`: read `shader_error()` first. `app/showcase/shader_lab.blood` edits a shader live, keeps the last good picture and turns its constants into sliders that need no new compilation.\n\n## Flat `View<Msg>` Arena Builders\n\n- **Containers**: `col<Msg>(style, children)`, `row<Msg>(style, children)`, `box_view<Msg>(style, children)`, `spacer<Msg>(grow)`, `divider<Msg>(color, thickness)`\n- **Text & Controls**: `text<Msg>(content, style)`, `raw_text_node<Msg>(content)`, `badge<Msg>(label, style)`, `button<Msg>(label, style, on_click)`, `text_input<Msg>(input_id, value, placeholder, style)`\n- **Scrolling, Virtualization & Overlays**: `scroll_area<Msg>(style, children)` and `scroll_area_x` (the engine scrolls them; `scroll_view<Msg>(style, offset_y, children)` only for an offset the app has to own), `virtual_list_of` (`zrowui-lists`), `virtual_list<Msg>(style, total_items, row_height, scroll_offset_y, visible_children)`, `VirtualGridState` + `virtual_grid_view` + `sess.virtual_grid_sync`, `modal<Msg>(open, backdrop_style, dialog_style, content)`\n- **Terminal**: `terminal_view<Msg>(cols, rows, lines, container_style, fg, font_size)` (low-level lines view) or `TerminalPane` (backed by `zrowui_terminal` / `pkg/vt`)\n- **View JSON (Hot-Reload)**: `view_json_encode<Msg>(title, tree) -> str`, `view_json_decode<Msg>(json_str) -> View<Msg> fails { std.json.Bad }`, `view_from_json_doc<Msg>(doc)`\n- **Modifiers**: `.with_key(k)`, `.with_test_id(id)`, `.with_id(id)` (sets both `key` and `test_id`), `.with_style(s)`, `.merge_style(s)`, `.with_background_gradient(from, to, stops)` (2..=32 stops stored sparsely; `Style.background_gradient` holds up to 4 inline), `.with_text(t)`, `.with_children(cs)`, `.child(c)`, `.with_underlay(u)`, `.with_ax_label(label)`, `.with_ax_role(role)`, `.with_clickable(on)`, `.with_focusable(on)`, `.with_disabled(d)`, `.with_input_id(id)`, `.with_placeholder(p)`, `.with_secure(on)`, `.with_scroll_offset(x, y)`, `.when(state, style)`, `.map(f)` and `.map_env(env, f)` (move a child's messages into the parent's type, including non-`Copy` `Msg`)\n- **Event bindings**: `.on_click(msg)`, `.on_press_down(msg)`, `.on_press_up(msg)`, `.on_hover(msg)`, `.on_hover_end(msg)`, `.on_focus(msg)`, `.on_blur(msg)`, `.on_text_change(input_id, msg)`, `.on_key(chord, msg)`, `.on_key_down(msg)`, `.on_scroll(msg)`, `.on_context_menu(msg)`; the rest and who hears them first in `zrowui-input`\n- **Behaviours**: `.autofocus()`, `.on_dismiss(msg)` (press outside or Escape, topmost layer), `.on_submit(msg)`, `.tooltip(text, placement)` + `sess.set_tooltip_look(look)`, `.tooltip_when_cut(placement)` (the whole text, only while an ellipsis cuts it), `.roving(axis)`, `.follow_end()`, `.keep_in_view(on)`, `.wheel_sideways()`, `.multiline(max_height, enter)`, `.on_change(msg)`, `.read_only(on)`, `.draggable(kind, data)`, `.drop_target(kind)`, `.on_drag_start/move/end(msg)`, `.on_drag_over/leave(msg)`, `.on_drop(msg)`\n\n## `AppSession<Msg>` & Native macOS Host\n\n- `AppConfig.default_with(title, width, height) -> AppConfig`\n- `AppSession.new<Msg>(config)` / `AppSession.new_with_text<Msg>(config, move tc)` (always `defer sess.close()`)\n- `sess.mount(move view)` — reconciles `View<Msg>` into `EngineContext`\n- `sess.layout_only()` — runs layout without GPU draw\n- `sess.step_frame() -> FrameReport` / `sess.step_frame_laid_out(laid_out) -> FrameReport` — layout + render + GPU submit (`frame_index`, `layout_ns`, `render_ns`, `encode_ns`, `gpu_ns`, `total_ns`)\n- `sess.click_test_id(id)`, `sess.hover_test_id(id)`, `sess.click_at(x, y)`, `sess.hover_at(x, y)`, `sess.press_down_at(x, y)`, `sess.release_at(x, y)`, `sess.type_text(input_id, text)` — all return `Vec<Msg>`\n- `sess.box_of_test_id(id) -> Option<[f32; 4]>`, `sess.scroll_content_offset(id) -> Option<(f32, f32)>`, `sess.has_active_modal_layer() -> bool`, `sess.pointer_feedback_stamp() -> u64`, `sess.set_reduced_motion(on)`, `sess.pixel_at(x, y) -> Color`, `sess.render_png() -> Vec<u8>`, `sess.save_png(path)`\n- `diff_rgba_region(a, b, width, x0, y0, x1, y1, threshold) -> u64`\n- **Service bundles**: `zrowui_ui.Headless` (offscreen tests/tools), `zrowui_ui.Native` (window host), `zrowui_ui.Desktop` (native windows + Feel audio/haptics + tray + panels)\n- **Runners**: `run<State, Msg>(config, move initial_state, view_fn, update_fn) -> i32`, `run_text` (delivers `text: str` to `update(mut state, move msg, move text)` for `text_input`), `run_events`, `run_jobs`, `run_with_worker` (1-line `Lane` + `HostWake`), `run_with_feel` (integrated `FeelPlayer`), `run_app`, `run_app_jobs`, `run_of` (optional `App.reset_kept(mut s)` for automatic `kept()` rebuild)\n- `run_native<State, Msg>(config, move initial_state, view_fn, update_fn) -> i32` (and `run_native_text`, `run_native_jobs`, `run_native_events`, `run_native_gui_smoke`; `run_native_macos*` kept as aliases)\n- Cross-platform desktop primitives in `zrowui_ui`: `desktop_win_*`, `desktop_caption_insets`, `DesktopClipboard`, `desktop_appearance_read`, `desktop_os_*`, `desktop_keychain_*`, `desktop_primary_modifier` (`\"Mod+...\"` = Cmd on macOS, Ctrl on Windows/Linux), `DesktopLoopWake`\n\n## Native <100ms Hot-Reload (`HotReloader`)\n\n`HotReloader` watches a compiled cdylib (`std.sys.Fs.lstat`), copies updates to a versioned staging path (`zrowui_hot_v<gen>.dylib`) so macOS `dyld` loads the new image, verifies `zrowui_hot_abi_version() == HOT_RELOAD_ABI_VERSION` (`1`), swaps handles, preserves `@derive(std.Json)` app state across reloads, and invokes `zrowui_hot_view_render`:\n\n```blood\nlet cfg = zrowui_ui.HotReloadConfig.default_for(\"build/libmy_view.dylib\", \".scriptc/tmp/hot\")\nlet reloader = zrowui_ui.HotReloader.new(cfg)\ndefer reloader.close()\nreloader.load_now()?\nlet (reloaded, next_state, view_json) = reloader.reload_if_changed<AppState>(state)?\n```\n\n## Direct `EngineContext` Escape Hatch\n\nWhen writing custom tools or direct retained-mode trees, use `zrowui_engine.EngineContext`:\n\n1. `let e = zrowui_engine.EngineContext.new()` (always `defer e.close()`)\n2. `let tc = zrowui_ai_harness.make_default_text_ctx()?` then `e.set_text_context(move tc)`\n3. `e.create_window(w, h)?`, `e.create_view()`, `e.create_text(\"hello\")`, `e.append_child(parent, child)`\n4. `e.set_flex_direction`, `e.set_size_px`, `e.set_padding`, `e.set_gap`, `e.set_bg`, `e.set_radius`, `e.set_border`, `e.set_opacity`, `e.set_clip`, `e.set_font_size`, `e.set_text_color`, `e.set_clickable`, `e.set_semantics`\n5. `e.layout_and_render_frame(win, w_px, h_px, scale, clear, mut out_rgba)?`\n\n## Minimal Runnable Counter App\n\n`app/hello_demo` is a whole app in 34 lines, with its manifest.\n\n```blood\nnamespace my_counter\n\n@derive(std.Json, Eq, Show)\npub struct CounterState {\n    pub count: i64\n}\n\n@derive(Copy, Eq, Show)\npub enum CounterMsg {\n    Increment,\n    Decrement,\n    Reset,\n}\n\npub fn update_counter(mut state: CounterState, move msg: CounterMsg) {\n    match msg {\n        .Increment => { state.count += 1i64 }\n        .Decrement => { state.count -= 1i64 }\n        .Reset => { state.count = 0i64 }\n    }\n}\n\npub fn view_counter(state: CounterState) -> zrowui_ui.View<CounterMsg> {\n    let th = zrowui_ui.Theme.dark()\n    zrowui_ui.col<CounterMsg>(\n        zrowui_ui.Style.new()\n            .flex_grow(1.0f32)\n            .padding(24.0f32)\n            .gap(16.0f32)\n            .align_items(.Center)\n            .justify_content(.Center)\n            .background_color(th.bg_canvas),\n        [\n            zrowui_ui.text<CounterMsg>(\n                \"${state.count}\",\n                zrowui_ui.Style.new().font_size(40.0f32).bold().color(th.text_primary),\n            ).with_key(\"count-val\").with_test_id(\"count-val\"),\n            zrowui_ui.row<CounterMsg>(\n                zrowui_ui.Style.new().gap(10.0f32),\n                [\n                    zrowui_ui.secondary_button<CounterMsg>(th, \"-1\", .Decrement).with_key(\"dec\").with_test_id(\"btn-dec\"),\n                    zrowui_ui.primary_button<CounterMsg>(th, \"+1\", .Increment).with_key(\"inc\").with_test_id(\"btn-inc\"),\n                    zrowui_ui.danger_button<CounterMsg>(th, \"Reset\", .Reset).with_key(\"rst\").with_test_id(\"btn-reset\"),\n                ],\n            ).with_key(\"controls\"),\n        ],\n    ).with_key(\"root\")\n}\n\npub fn main() -> u8 {\n    provide {\n        zrowui_ui.Native,\n        std.sys.Host,\n    } {\n        let cfg = zrowui_ui.AppConfig.default_with(\"Counter\", 480u32, 320u32)\n        let rc = zrowui_ui.run<CounterState, CounterMsg>(\n            cfg,\n            CounterState { count: 0i64 },\n            view_counter,\n            update_counter,\n        )\n        if rc == 0i32 { 0u8 } else { 1u8 }\n    }\n}\n```\n\n## Blood Quick Card\n\n- `namespace foo` per file; NO imports (use full `pkg_name.sym` / `std.*` paths).\n- Comments: `//` and `///` ONLY (`/* */` fails to parse). Omit trailing `;`.\n- `let x = 0` is mutable by default (`let mut` is rejected).\n- Parameters borrow by default; `mut x: T` for exclusive borrow, `move x: T` for ownership.\n- `@derive(Copy, Eq, Ord, Hash, Show, Default)` — never derive `Clone` (`.clone()` is automatic). Do not put `Copy` on structs holding `str`/`Vec`/`Map`.\n- NO `as` casts — use `.to_u8()`, `.to_u32()`, `.to_u64()`, `.to_i32()`, `.to_i64()`, `.to_f32()`, `.to_f64()`, `std.f32.to_bits(x)`.\n- Arithmetic checks overflow in all modes; annotate hash/bit/pixel helpers with `@overflow(wrap)`.\n- Option/Result variants: `.Some(v)`, `.None`, `.Ok(v)`, `.Err(e)`, `if x is .Some(v) { ... }`.\n- Zero-clone reads: `v[i]`, `v.get_view(i)`, `m.get_view(k)`.\n- Never mutate payloads inside `Vec<Option<Struct>>` via `get_view` — use flat `Vec<Struct>` + presence index/bitset.\n- Always qualify generic trait calls: `Trait.method(mut x, ...)`.\n- Never name production files `*_spec.blood` (excluded on `blood build`).\n- Always `defer sess.close()` / `defer e.close()` / `defer reloader.close()` on `linear struct` handles.\n- Verify with `blood check app/<app>/` and `blood test pkg/<pkg>/`.\n- Scaffold pure-Blood Extension ABI `1.5` plugins with `zrowui ext-init --name <name> --out-dir <DIR>` and generate TS/C11 bindings with `zrowui ext-codegen --manifest <DIR> --out-dir <GEN> --target ts|c|all`.\n",
       "text": "A zrowui app has three parts. The **state** is your data. `view` turns the state into an interface. `update` changes the state when something happens. You never touch a widget: you change the data, and the engine changes what is on the screen.\n\nThis guide builds a small task list with those three parts.\n\n## The state\n\nStart with what the app has to remember. Here it is a list of tasks and the text that is being typed.\n\n```blood\npub struct Task { pub id: u64, pub title: str, pub done: bool }\n\npub struct Todo { pub draft: str, pub tasks: Vec<Task>, pub next_id: u64 }\n```\n\n## The messages\n\nNext, list everything that can happen. Each line is one message.\n\n```blood\n@derive(Copy, Eq, Show)\npub enum TodoMsg { Typed, Add, Toggle(u64), ClearDone }\n```\n\nA button does not run code. It carries a message, and `update` decides what the message means. So there is one place where the state changes, and that is where you look when the state is wrong.\n\n## Changing the state\n\n```blood\npub fn todo_update(mut s: Todo, move msg: TodoMsg, move typed: str) {\n    match msg {\n        .Typed => s.draft = typed\n        .Add => {\n            if s.draft.is_empty() { return }\n            s.tasks.push(\n                Task { id: s.next_id, title: s.draft.clone(), done: false },\n            )\n            s.next_id += 1u64\n            s.draft = \"\"\n        }\n        .Toggle(id) => {\n            for i in 0u64..s.tasks.len() {\n                if s.tasks[i].id == id { s.tasks[i].done = !s.tasks[i].done }\n            }\n        }\n        .ClearDone => {\n            let left: Vec<Task> = []\n            for t in s.tasks { if !t.done { left.push(t.clone()) } }\n            s.tasks = left\n        }\n    }\n}\n```\n\nIf you add a message and forget it here, the program does not compile.\n\n## Drawing it\n\nA view is made of functions that return views. This one draws a single task:\n\n```blood\nfn task_row(th: zrowui_ui.Theme, t: Task) -> zrowui_ui.View<TodoMsg> {\n    let mark = if t.done { \"Done\" } else { \"Open\" }\n    let ink = if t.done { th.text_muted } else { th.text_primary }\n    let line = zrowui_ui.Style.new().gap(12.0f32).padding(8.0f32).align_items(.Center)\n    zrowui_ui.row<TodoMsg>(line, [\n        zrowui_ui.secondary_button<TodoMsg>(th, mark, .Toggle(t.id))\n            .with_test_id(\"toggle-${t.id}\"),\n        zrowui_ui.text<TodoMsg>(t.title, zrowui_ui.Style.new().color(ink)),\n    ]).with_key(\"task-${t.id}\")\n}\n```\n\n`with_key` gives the row a name that belongs to the task. When the list changes, the engine uses it to see which row is which. Use an id from your data, not the position in the list. `with_test_id` is a name for tests.\n\nThe whole window is a column with a field, a button and the rows:\n\n```blood\npub fn todo_view(s: Todo) -> zrowui_ui.View<TodoMsg> {\n    let th = zrowui_ui.Theme.dark()\n    let field = zrowui_ui.Style.new()\n        .flex_grow(1.0f32).height(36.0f32).padding_xy(10.0f32, 6.0f32)\n        .background_color(th.bg_input).border_radius(8.0f32).color(th.text_primary)\n    let kids: Vec<zrowui_ui.View<TodoMsg>> = [\n        zrowui_ui.row<TodoMsg>(zrowui_ui.Style.new().gap(8.0f32), [\n            zrowui_ui.text_field<TodoMsg>(\"draft\", s.draft, \"What is next?\", field)\n                .on_change(.Typed).on_submit(.Add),\n            zrowui_ui.primary_button<TodoMsg>(th, \"Add\", .Add).with_test_id(\"add\"),\n        ]),\n    ]\n    if s.tasks.is_empty() {\n        kids.push(zrowui_ui.muted_text<TodoMsg>(th, \"Nothing to do.\"))\n    }\n    for t in s.tasks { kids.push(task_row(th, t)) }\n    let page = zrowui_ui.Style.new()\n        .flex_grow(1.0f32).padding(20.0f32).gap(8.0f32).background_color(th.bg_canvas)\n    zrowui_ui.col<TodoMsg>(page, move kids)\n}\n```\n\nAn ordinary `if` shows or hides something, and an ordinary `for` draws a list.\n\n## Running it\n\n```blood\npub fn main() -> u8 {\n    provide { zrowui_ui.Native, std.sys.Host } {\n        let window = zrowui_ui.AppConfig.default_with(\"Tasks\", 480u32, 520u32)\n        let empty = Todo { draft: \"\", tasks: [], next_id: 1u64 }\n        zrowui_ui.run_text(window, empty, todo_view, todo_update).to_u8()\n    }\n}\n```\n\n`run_text` also hands `update` the text of the field. An app without a text field uses `run`, where `update` gets the state and the message.\n\n## If something is off\n\n- **Nothing happens on a press.** The control has no message, or `update` handles it without changing the state.\n- **The wrong row animates or keeps the focus.** The rows have no keys, or the key is the position in the list.\n- **The window freezes.** Something slow runs in `update` or `view`. Move it [beside the interface](/docs/guide/zrowui-lane/).\n\n## Next\n\n[Style and layout](/docs/guide/zrowui-style/) makes it look right, and [headless testing](/docs/guide/zrowui-ui-testing/) presses these buttons without a window.\n"
     },
     {
@@ -41,7 +41,7 @@
       "category": "Core UI",
       "description": "Input and movement by hand in a zrowui interface in Blood. Covers scroll areas (wheel, keeping a node in view, edges, offsets), pointer, key and focus events and who gets them first, drag and drop, menus and popovers that close by themselves, tooltips, arrow keys in a group, and pan and zoom. Use when a view has to scroll, listen to keys or the pointer, carry something or open a layer. For how things move see zrowui-motion, for long lists zrowui-lists.",
       "sourceFile": "skills/zrowui-input/SKILL.md",
-      "markdown": "# Scrolling, pointer, keys, layers\n\nAn event is a message bound to a node. The details come beside it with `run_native_macos_events`: `update(mut state, move msg, move ev: UiEvent) -> bool`, where `true` means \"taken, go no further\" (`run_native_macos` hears the message alone). `ev.target_id`, `ev.x`/`ev.y` in the window, `ev.local_x` in the node, `ev.box_*`, `ev.key`, `ev.shift`/`ctrl`/`alt`/`meta`, `ev.value`.\n\n## Let the engine scroll\n\n`scroll_area(style, kids)`, `scroll_area_x`, `scroll_area_xy`: the engine moves them, with glide, momentum, bars, the hover that rests while rows pass, and no new build of the view. Give it a size, or `flex_grow(1.0f32).flex_basis(0.0f32).min_height(0.0f32)`, and its children `flex_shrink(0.0f32)`.\n\nDo not keep an offset in the state and shift the children by it. `scroll_view(style, offset, kids)` is for an offset that the app has to own. What usually leads there has a name:\n\n| Need | Ask |\n| --- | --- |\n| A mouse wheel moves a strip sideways | `.wheel_sideways()` on the `scroll_area_x`; not inside a page that scrolls, it would stop the page |\n| The chosen tab or row is in sight | `.keep_in_view(chosen)` on every child: glides to a new one, follows a size that changes, leaves a reader alone who scrolled away |\n| It scrolls while the app carries something to its edge | `.scroll_at_edges(carrying)`; a `draggable` needs nothing |\n| It stays at the end while text comes | `.follow_end()` |\n| It opens at a place | `.with_scroll_offset(x, y)`: applied when it changes, not in every frame |\n| Go there now | `sess.run(.ScrollTo { id, x, y })`, `.ScrollToEnd { id }` |\n| Know where it is | `.on_scroll(msg)`: `ev.scroll_x`, `ev.max_x`, `ev.view_w`; `.on_scroll_edge(msg)`: `ev.at_start`, `ev.at_end` |\n| More is hidden behind an edge | `Style.edge_fade(EdgeFade.x(24.0f32))`: follows the scroll by itself |\n| Another bar, or none | `Style.scrollbar(ScrollbarLook { .. })` |\n\n```blood\nlet tabs = [tab(s, i).with_key(s.tabs[i].id).keep_in_view(i == s.on) for i in 0u64..s.tabs.len()]\nzrowui_ui.scroll_area_x<Msg>(zrowui_ui.Style.new().height(32.0f32).edge_fade(zrowui_core_tree.EdgeFade.x(24.0f32)), move tabs)\n    .wheel_sideways()\n    .scroll_at_edges(s.carried.is_some())\n```\n\nA place that depends on the offset (where a carried tab lands) is computed from the last `on_scroll`. Draw what is in the hand outside the area, in window points: then it cannot shake.\n\n## Pointer\n\n`on_click`, `on_double_click`, `on_context_menu`, `on_press_down`/`on_press_up`, `on_hover`/`on_hover_end`. For drawing and own drags: `on_pointer_down` (`ev.button`), `on_pointer_move` (also outside while pressed), `on_pointer_up` (`ev.cancelled`). A look under the pointer needs no message: `Style.hover_bg`, `.when(.Hovered, style)`, and `.group(\"row\")` with `.when_group(\"row\", .Hovered, style)` for a part of a row.\n\n`on_hover_end` of one row may come after `on_hover` of the next: clear only your own id.\n\n## Keys and focus\n\n- `on_key(\"Meta+K\", msg)`: one chord, taken. `on_key_down(msg)`: every key; goes from the focus to the parents until an update returns `true`. A key that was taken types no text.\n- `with_focusable(true)`, `autofocus()`, `select_on_focus()`, `with_focus_trap(true)` in a dialog; `sess.run(.Focus { id })`.\n- `roving(axis)` on a group: one stop for Tab, arrows inside.\n- Fields: `on_change`, `on_submit`, `multiline(max_height, enter)`; text of an input method comes by itself.\n\n## Drag and drop\n\n`draggable(kind, data)` on the source, `drop_target(kind)` on the target, `on_drag_start/move/end` near the source, `on_drag_over/leave` and `on_drop` on the target. A click stays a click until 4 points. The picture in the hand is yours, with `pointer_events(.None)`. Files from Finder use the same targets.\n\n## Layers\n\n```blood\nmenu.anchored_to(\"model-button\", zrowui_ui.AnchoredPlacement.below()).on_top().on_dismiss(.CloseMenu)\n```\n\n- `on_top()`: drawn over the window, whatever clips around it. `z_index` orders siblings only.\n- `on_dismiss(msg)`: a press outside or Escape, the topmost layer first; the button that opened it does not open it again.\n- `follows_anchor()`: one card that goes from row to row.\n- `tooltip(text, placement)`, `tooltip_when_cut(placement)`; the look once with `sess.set_tooltip_look(..)`.\n\n## Pan and zoom\n\n`pan_zoom(id, PanZoom.new(w, h), content)`: wheel, pinch, Space, double click and fit. `in_page()` when the page around it scrolls, `free()` for a canvas, `drag_with_space()` when a drag draws a marquee. `on_pan_zoom(msg)` tells `ev.zoom`.\n\n## A host with its own loop\n\nIt gives every event to `sess.feed(ev)` and reads `sess.next_delivery()` after input **and after each frame**: hover, scroll and layout events come from frames too. If it moves a list on the wheel itself, it calls `sess.note_wheel()` with every such event.\n",
+      "markdown": "# Scrolling, pointer, keys, layers\n\nAn event is a message bound to a node. The details come beside it with `run_native_macos_events`: `update(mut state, move msg, move ev: UiEvent) -> bool`, where `true` means \"taken, go no further\" (`run_native_macos` hears the message alone). `ev.target_id`, `ev.x`/`ev.y` in the window, `ev.local_x` in the node, `ev.box_*`, `ev.key`, `ev.shift`/`ctrl`/`alt`/`meta`, `ev.value`.\n\n## Let the engine scroll\n\n`scroll_area(style, kids)`, `scroll_area_x`, `scroll_area_xy`: the engine moves them, with glide, momentum, bars, the hover that rests while rows pass, and no new build of the view. Give it a size, or `flex_grow(1.0f32).flex_basis(0.0f32).min_height(0.0f32)`, and its children `flex_shrink(0.0f32)`.\n\nDo not keep an offset in the state and shift the children by it. `scroll_view(style, offset, kids)` is for an offset that the app has to own. What usually leads there has a name:\n\n| Need | Ask |\n| --- | --- |\n| A mouse wheel moves a strip sideways | `.wheel_sideways()` on the `scroll_area_x`; not inside a page that scrolls, it would stop the page |\n| The chosen tab or row is in sight | `.keep_in_view(chosen)` on every child: glides to a new one, follows a size that changes, leaves a reader alone who scrolled away |\n| It scrolls while the app carries something to its edge | `.scroll_at_edges(carrying)`; a `draggable` needs nothing |\n| It stays at the end while text comes | `.follow_end()` |\n| It opens at a place | `.with_scroll_offset(x, y)`: applied when it changes, not in every frame |\n| Go there now | `sess.run(.ScrollTo { id, x, y })`, `.ScrollToEnd { id }` |\n| Know where it is | `.on_scroll(msg)`: `ev.scroll_x`, `ev.max_x`, `ev.view_w`; `.on_scroll_edge(msg)`: `ev.at_start`, `ev.at_end` |\n| More is hidden behind an edge | `Style.edge_fade(EdgeFade.x(24.0f32))`: follows the scroll by itself |\n| Another bar, or none | `Style.scrollbar(ScrollbarLook { .. })` |\n\n```blood\nlet tabs = [tab(s, i).with_key(s.tabs[i].id).keep_in_view(i == s.on) for i in 0u64..s.tabs.len()]\nzrowui_ui.scroll_area_x<Msg>(zrowui_ui.Style.new().height(32.0f32).edge_fade(zrowui_core_tree.EdgeFade.x(24.0f32)), move tabs)\n    .wheel_sideways()\n    .scroll_at_edges(s.carried.is_some())\n```\n\nA place that depends on the offset (where a carried tab lands) is computed from the last `on_scroll`. Draw what is in the hand outside the area, in window points: then it cannot shake.\n\n## Pointer\n\n`on_click`, `on_double_click`, `on_context_menu`, `on_press_down`/`on_press_up`, `on_hover`/`on_hover_end`. For drawing and own drags: `on_pointer_down` (`ev.button`), `on_pointer_move` (also outside while pressed), `on_pointer_up` (`ev.cancelled`). A look under the pointer needs no message: `Style.hover_bg`, `.when(.Hovered, style)`, and `.group(\"row\")` with `.when_group(\"row\", .Hovered, style)` for a part of a row.\n\n`on_hover_end` of one row may come after `on_hover` of the next: clear only your own id.\n\n## Keys and focus\n\n- `on_key(\"Meta+K\", msg)`: one chord, taken. `on_key_down(msg)`: every key; goes from the focus to the parents until an update returns `true`. A key that was taken types no text.\n- `with_focusable(true)`, `autofocus()`, `select_on_focus()`, `with_focus_trap(true)` in a dialog; `sess.run(.Focus { id })`.\n- `roving(axis)` on a group: one stop for Tab, arrows inside.\n- Fields: `on_change`, `on_submit`, `multiline(max_height, enter)`; text of an input method comes by itself.\n\n## Drag and drop\n\n`draggable(kind, data)` on the source, `drop_target(kind)` on the target, `on_drag_start/move/end` near the source, `on_drag_over/leave` and `on_drop` on the target. A click stays a click until 4 points. The picture in the hand is yours, with `pointer_events(.None)`. Files from Finder use the same targets.\n\n## Layers\n\n```blood\nmenu.anchored_to(\"model-button\", zrowui_ui.AnchoredPlacement.below()).on_top().on_dismiss(.CloseMenu)\n```\n\n- `on_top()`: drawn over the window, whatever clips around it. `z_index` orders siblings only.\n- `on_dismiss(msg)`: a press outside or Escape, the topmost layer first; the button that opened it does not open it again.\n- `follows_anchor()`: one card that goes from row to row.\n- `tooltip(text, placement)`, `tooltip_when_cut(placement)`; the look once with `sess.set_tooltip_look(..)`.\n\n## Pan and zoom\n\n`pan_zoom(id, PanZoom.new(w, h), content)`: wheel, pinch, Space, double click and fit. `in_page()` when the page around it scrolls, `free()` for a canvas, `drag_with_space()` when a drag draws a marquee. `on_pan_zoom(msg)` tells `ev.zoom`.\n\n## A host with its own loop\n\nIt gives every event to `sess.feed(ev)` and reads `sess.next_delivery()` after input **and after each frame**: hover, scroll and layout events come from frames too. If it moves a list on the wheel itself, it calls `sess.note_wheel()` with every such event. A window inside something that scrolls itself (a canvas on a page) asks `sess.wheel_taken()` after the `feed`: false means that nothing here moved, so the page may.\n",
       "text": "This guide covers what a person does with a hand: scroll, press keys, open a menu, carry something from one place to another. The engine does most of it. You say what should happen.\n\n## A menu and a shortcut\n\n```blood\nfn menu(th: zrowui_ui.Theme) -> zrowui_ui.View<MenuMsg> {\n    let look = zrowui_ui.Style.new()\n        .padding(6.0f32).background_color(th.bg_elevated).border_radius(10.0f32)\n    let items: Vec<zrowui_ui.View<MenuMsg>> = []\n    for i in 0u64..3u64 {\n        items.push(\n            zrowui_ui.ghost_button<MenuMsg>(th, \"Option $i\", .Pick(i))\n                .with_test_id(\"option-$i\"),\n        )\n    }\n    zrowui_ui.col<MenuMsg>(look, move items)\n        .with_key(\"menu\").with_test_id(\"menu\")\n        .anchored_to(\"menu-button\", zrowui_ui.AnchoredPlacement.below())\n        .on_top()\n        .on_dismiss(.Close)\n}\n\npub fn menu_view(s: MenuState) -> zrowui_ui.View<MenuMsg> {\n    let th = zrowui_ui.Theme.dark()\n    let kids: Vec<zrowui_ui.View<MenuMsg>> = [\n        zrowui_ui.secondary_button<MenuMsg>(th, \"Option ${s.picked}\", .Open)\n            .with_id(\"menu-button\"),\n    ]\n    if s.open { kids.push(menu(th)) }\n    zrowui_ui.col<MenuMsg>(\n        zrowui_ui.Style.new()\n            .flex_grow(1.0f32).padding(24.0f32).align_items(.Start),\n        move kids,\n    ).on_key(\"Mod+S\", .Save)\n}\n```\n\n- `anchored_to` puts the menu under the button with that id, and keeps it inside the window.\n- `on_top` draws it over everything, even when the parent cuts off its children.\n- `on_dismiss` sends its message when somebody presses outside or hits Escape.\n- `on_key(\"Mod+S\", …)` is Command on a Mac and Control elsewhere.\n\nThe menu exists only while `s.open` is true. That is all there is to opening and closing it.\n\n## Scrolling\n\n`scroll_area` scrolls by itself, with momentum and a scroll bar. Do not keep the position in your state.\n\n```blood\npub fn log_view(lines: Vec<str>) -> zrowui_ui.View<MenuMsg> {\n    let rows: Vec<zrowui_ui.View<MenuMsg>> = []\n    for i in 0u64..lines.len() {\n        rows.push(\n            zrowui_ui.text<MenuMsg>(\n                lines[i],\n                zrowui_ui.Style.new().flex_shrink(0.0f32),\n            ).with_key(\"line-$i\"),\n        )\n    }\n    let area = zrowui_ui.Style.new()\n        .flex_grow(1.0f32).flex_basis(0.0f32).min_height(0.0f32)\n        .edge_fade(zrowui_core_tree.EdgeFade.y(16.0f32))\n    zrowui_ui.scroll_area<MenuMsg>(area, move rows).with_id(\"log\").follow_end()\n}\n```\n\nThe area needs a limit, or it grows as tall as its content and there is nothing to scroll. `flex_grow(1.0f32).flex_basis(0.0f32).min_height(0.0f32)` means \"the room that is left\". A fixed `height` works too.\n\n| You want | Add |\n| --- | --- |\n| Stay at the end while text comes in | `follow_end()` on the area |\n| Keep the chosen row in sight | `keep_in_view(chosen)` on every row |\n| Fade the edge where there is more | `edge_fade(…)` in the style |\n| Know where the reader is | `on_scroll(message)` |\n\n## Drag and drop\n\nThe source says what it carries, and the target says what it takes. The word `\"card\"` is yours.\n\n```blood\nfn board_card(title: str) -> zrowui_ui.View<BoardMsg> {\n    zrowui_ui.text<BoardMsg>(title, zrowui_ui.Style.new().padding(12.0f32))\n        .with_id(title).draggable(\"card\", title)\n}\n\nfn done_column(s: Board) -> zrowui_ui.View<BoardMsg> {\n    let kids: Vec<zrowui_ui.View<BoardMsg>> = []\n    for title in s.done { kids.push(board_card(title)) }\n    zrowui_ui.col<BoardMsg>(\n        zrowui_ui.Style.new().size(240.0f32, 320.0f32),\n        move kids,\n    ).with_id(\"done\").drop_target(\"card\").on_drop(.Dropped)\n}\n\npub fn board_update(\n    mut s: Board,\n    move msg: BoardMsg,\n    move ev: zrowui_ui.UiEvent,\n) -> bool {\n    match msg { .Dropped => s.done.push(ev.value.clone()) }\n    true\n}\n```\n\nThe data of the source arrives in `ev.value`. A press that moves less than four points stays a click. Files dragged in from the Finder arrive at the same kind of target.\n\nTo get the event next to the message, start the app with `run_events`. The `true` at the end of `update` means that the event was taken and goes no further.\n\n## Keyboard only\n\nButtons and fields are reached with Tab without any work. `autofocus()` puts the cursor into a field when it appears, `with_focus_trap(true)` keeps Tab inside a dialog, and `roving` makes a group of tabs one stop with the arrow keys inside.\n\n## If something is off\n\n- **It does not scroll.** The area has no limit, see above.\n- **A list flickers under the pointer.** `on_hover_end` of one row can come after `on_hover` of the next. Clear only the row that the message names.\n- **Typing triggers a shortcut.** A key that `update` takes types no text. Return `false` for keys you do not want.\n"
     },
     {
@@ -66,7 +66,7 @@
       "id": "zrowui-style",
       "title": "Style, layout and themes",
       "category": "Core UI",
-      "description": "How a zrowui interface in Blood looks, with the fluent Style (flex layout, sizes, colors, type, hover and focus states), layout by the room there is instead of width thresholds, Theme tokens and the ready-made components. Use when writing or changing the look or the layout of a view. For motion see zrowui-motion, for scrolling and events zrowui-input, for the app around it zrowui-blood.",
+      "description": "How a zrowui interface in Blood looks, with the fluent Style (flex layout, sizes, colors, type, hover and focus states), layout by the room there is instead of width thresholds, Theme tokens and the ready-made components. Use when writing or changing the look or the layout of a view. For motion see zrowui-motion, for scrolling and events zrowui-input, for the app around it zrowui.",
       "sourceFile": "skills/zrowui-style/SKILL.md",
       "markdown": "# Style, layout and themes\n\n## Fluent `Style` API (React-Native Canonical)\n\nCreate with `zrowui_ui.Style.new()` and chain `move` builders:\n\n- **Layout & Flex**: `.flex_col()`, `.flex_row()`, `.row_reverse()`, `.col_reverse()`, `.flex_wrap(w: FlexWrap)`, `.flex_grow(v: f32)`, `.flex_shrink(v: f32)`, `.flex_basis(v: f32)`, `.align_items(v: Align)`, `.align_self(v: Align)`, `.align_content(v: Align)`, `.justify_content(v: Justify)`, `.gap(v: f32)`, `.row_gap(v: f32)`, `.col_gap(v: f32)`, `.position(p: Position)`, `.top(v: f32)`, `.right(v: f32)`, `.bottom(v: f32)`, `.left(v: f32)`, `.z_index(z: i32)`, `.aspect_ratio(v: f32)`\n- **By the room there is** (`@container` / `@media`): `v.below(480.0f32, Style.new().flex_col())`, `v.from(900.0f32, …)`, `v.between(a, b, …)`, `v.hide_below(w)`, `v.hide_from(w)`. They ask the width of the nearest `.container()` around the view, else the window's. The layout answers in the same pass: no width to hand down, no state, no second mount. Only properties of place and size (direction, gap, padding, size, wrap, `grid_cols`, `hidden`…).\n- **No width thresholds**: a text with a control at its side is `beside(style, main_min, main, side)`: the side goes to the next line as soon as `main` would have less than `main_min`. The layout decides from the real widths. Do not write `if width < 520`: it is wrong as soon as a label, a language or the font size changes.\n- **Cut texts**: a name that may end in an ellipsis gets `.tooltip_when_cut(…)`. `sess.text_is_cut(test_id)` and `sess.cut_texts()` tell a test what does not fit at a width.\n- **Sizing & Spacing**: `.width(v: f32)`, `.height(v: f32)`, `.size(w: f32, h: f32)`, `.min_width(v: f32)`, `.max_width(v: f32)`, `.min_height(v: f32)`, `.max_height(v: f32)`, `.padding(v: f32)`, `.padding_xy(x: f32, y: f32)`, `.padding_tblr(t, r, b, l)`, `.margin(v: f32)`, `.margin_xy(x: f32, y: f32)`, `.margin_tblr(t, r, b, l)`\n- **Visuals**: `.background_color(c: Color)`, `.border(width: f32, c: Color)`, `.border_width(w: f32)`, `.border_color(c: Color)`, `.border_style(st: BorderStyle)`, `.border_radius(r: f32)`, `.opacity(op: f32)`, `.shadow(dx, dy, blur, spread, c)`, `.overflow(ov: Overflow)`, `.clip(on: bool)`, `.hidden(on: bool)`, `.cursor(k: CursorKind)`\n- **Typography**: `.color(c: Color)`, `.font_size(px: f32)`, `.font_weight(w: u16)`, `.font_style(fs: FontStyle)`, `.bold()`, `.italic()`, `.mono()`, `.line_height(lh: f32)`, `.letter_spacing(ls: f32)`, `.text_align(a: TextAlign)`, `.no_wrap()`, `.ellipsis()`, `.max_lines(n: u32)`\n- **Interactive state overrides**: `.hover(ov: StateOverride)`, `.pressed(ov: StateOverride)`, `.focused(ov: StateOverride)`, `.disabled_style(ov: StateOverride)`, `.hover_bg(c)`, `.press_bg(c)`, `.focus_border(c)`. Focus recolors an existing border. On a borderless control only visible focus (keyboard) paints an outline; it never adds to layout. Use `.when(.FocusVisible, Style.new().outline(width, offset, c))` for a custom ring.\n- **Merging**: `Style.merge(base, over)`\n- **Color helpers**: `rgb(r, g, b)`, `rgba(r, g, b, a)`, `hex(0xRRGGBBu32)`, `hex_rgba(0xRRGGBBAAu32)`, `transparent()`, `with_alpha(c, a)`, `mix_color(a, b, t)`, `lighten(c, amt)`, `darken(c, amt)`\n- **StateOverride helpers**: `StateOverride.empty()`, `.bg(c)`, `.text(c)`, `.border(c)`, `.width(w)`, `.corner(r)`, `.alpha(op)`\n- **Enums**:\n  - `FlexDir`: `.Column`, `.Row`, `.RowReverse`, `.ColumnReverse`\n  - `Align`: `.Stretch`, `.Start`, `.Center`, `.End`, `.Baseline`, `.Auto`\n  - `Justify`: `.Start`, `.Center`, `.End`, `.SpaceBetween`, `.SpaceAround`, `.SpaceEvenly`\n  - `FlexWrap`: `.NoWrap`, `.Wrap`, `.WrapReverse`\n  - `Position`: `.Static`, `.Absolute`, `.Sticky`\n  - `BorderStyle`: `.Solid`, `.Dashed`, `.Dotted`\n  - `TextAlign`: `.Left`, `.Center`, `.Right`\n- **Sticky**: `.position(.Sticky).top(0.0f32)` keeps a node of a scroller in the view while its parent passes by. Give every section its own parent, `col([head, rows])`: the end of the section pushes its head out. It lies over what passes under it, so it needs a background. When its section closes while it is held, it stays put and the scroller follows; an `edge_fade` of the scroller spares it.\n- **Opening and closing**: `.with_collapsible_motion(timing)` on what comes and goes, with `.clip(true)`. Everything around it follows, however deep it is. Slides, scales and turns on the way out are added with `.with_exit(ExitMotion.fade(t).collapsing().to_offset(..))`.\n  - `FontStyle`: `.Normal`, `.Italic`, `.Oblique`\n  - `Overflow`: `.Visible`, `.Hidden`, `.Scroll`, `.ScrollX`, `.ScrollY`\n  - `CursorKind`: `.Default`, `.Pointer`, `.Text`, `.Move`, `.NotAllowed`, `.Crosshair`\n\n## `Theme` & Styled Components\n\nUse `zrowui_ui.Theme.dark()` or `zrowui_ui.Theme.light()` (tokens: `bg_canvas`, `bg_surface`, `bg_elevated`, `bg_input`, `border`, `border_focus`, `text_primary`, `text_secondary`, `text_muted`, `primary`/`_hover`/`_press`, `secondary`/`_hover`/`_press`, `danger`/`_hover`/`_press`, `success`, `warning`, `badge_bg`, `modal_backdrop`, `terminal_bg`, `terminal_fg`, `radius_sm`, `radius_md`, `radius_lg`):\n\n- `card<Msg>(th, children)`, `elevated_card<Msg>(th, children)`\n- `heading<Msg>(th, content)`, `card_title<Msg>(th, content)`, `body_text<Msg>(th, content)`, `muted_text<Msg>(th, content)`\n- `primary_button<Msg>(th, label, msg)`, `secondary_button<Msg>(th, label, msg)`, `danger_button<Msg>(th, label, msg)`, `ghost_button<Msg>(th, label, msg)`\n- `styled_badge<Msg>(th, label, accent)`, `styled_divider<Msg>(th)`\n- `styled_input<Msg>(th, input_id, value, placeholder, width)`\n- `scroll_list<Msg>(th, height, offset_y, items)`\n- `virtual_list_view<Msg>(th, total_items, row_height, viewport_height, scroll_offset_y, label_prefix)`\n- `modal_overlay<Msg>(th, open, title, body, close_label, on_close)`\n- `TerminalPane.new(cols, rows, th)` -> `.feed_str(s)`, `.feed_bytes(data)`, `.resize(cols, rows)`, `.reset()`, `.visible_lines()`, `.plain_text()`, `.to_view<Msg>(width, height)`\n",
       "text": "A style is a chain of calls that starts with `Style.new()`. Every call sets one thing, and what you leave out keeps its default. Layout works like flexbox in CSS, so most of what you know from the web is true here.\n\n## A card\n\nA round picture, two lines of text and a button in a row:\n\n```blood\npub fn person_card(name: str, about: str) -> zrowui_ui.View<CardMsg> {\n    let th = zrowui_ui.Theme.dark()\n    let card = zrowui_ui.Style.new()\n        .gap(12.0f32).padding(16.0f32).align_items(.Center)\n        .background_color(th.bg_surface)\n        .border(1.0f32, th.border).border_radius(12.0f32)\n    let face = zrowui_ui.Style.new()\n        .size(40.0f32, 40.0f32).border_radius(20.0f32).background_color(th.primary)\n    let words = zrowui_ui.Style.new()\n        .flex_grow(1.0f32).min_width(0.0f32).gap(2.0f32)\n    zrowui_ui.row<CardMsg>(card, [\n        zrowui_ui.box_view<CardMsg>(face, []),\n        zrowui_ui.col<CardMsg>(words, [\n            zrowui_ui.text<CardMsg>(\n                name,\n                zrowui_ui.Style.new().bold().color(th.text_primary),\n            ).with_test_id(\"name\"),\n            zrowui_ui.text<CardMsg>(\n                about,\n                zrowui_ui.Style.new().color(th.text_muted).ellipsis(),\n            ),\n        ]),\n        zrowui_ui.primary_button<CardMsg>(th, \"Follow\", .Follow)\n            .with_test_id(\"follow\"),\n    ])\n}\n```\n\nThree things are worth a look:\n\n- `row` puts its children side by side, `col` puts them under each other.\n- `flex_grow(1.0f32)` on the words takes the room that is left, so the button goes to the right edge.\n- `min_width(0.0f32)` lets the words get narrower than their text. Without it a long line pushes the button out, and `ellipsis` never comes.\n\n## Space\n\n`padding` is the space inside a box, `gap` the space between its children, `margin` the space around it. With `gap` on the parent you rarely need a margin.\n\n| To | Write |\n| --- | --- |\n| Center the children along the row or column | `justify_content(.Center)` |\n| Center them across it | `align_items(.Center)` |\n| Push the first and the last to the edges | `justify_content(.SpaceBetween)` |\n| Fill what is left | `flex_grow(1.0f32)` |\n| Share the room equally | `flex_grow(1.0f32).flex_basis(0.0f32)` on each |\n\n## Colors and themes\n\n`Theme.dark()` and `Theme.light()` have colors with names such as `text_primary` and `bg_surface`. If you take colors from the theme, a light version of your app costs one line. For a color of your own there are `rgb` and `hex`.\n\nThe package also has components that are made from the theme: `card`, `heading`, `primary_button`, `styled_badge` and more. They are ordinary functions, so you can read them and write your own the same way.\n\n## Hover and press\n\nA control that changes under the pointer needs no message and no state:\n\n```blood\nfn quiet_button(th: zrowui_ui.Theme) -> zrowui_ui.View<CardMsg> {\n    let look = zrowui_ui.Style.new()\n        .padding_xy(14.0f32, 8.0f32).border_radius(8.0f32).color(th.text_primary)\n        .background_color(th.secondary)\n        .hover_bg(th.secondary_hover)\n        .press_bg(th.secondary_press)\n    zrowui_ui.button<CardMsg>(\"Follow\", look, .Follow)\n}\n```\n\n## Narrow windows\n\nSay from which width on another layout holds. Here two columns become one below 600 points:\n\n```blood\npub fn two_columns(\n    move left: zrowui_ui.View<CardMsg>,\n    move right: zrowui_ui.View<CardMsg>,\n) -> zrowui_ui.View<CardMsg> {\n    zrowui_ui.row<CardMsg>(zrowui_ui.Style.new().gap(24.0f32), [\n        left.merge_style(zrowui_ui.Style.new().flex_grow(1.0f32).flex_basis(0.0f32))\n            .with_test_id(\"left\"),\n        right.merge_style(\n            zrowui_ui.Style.new().flex_grow(1.0f32).flex_basis(0.0f32),\n        ).with_test_id(\"right\"),\n    ]).below(600.0f32, zrowui_ui.Style.new().flex_col())\n}\n```\n\n`below` asks the width of the nearest box marked with `container()`, or of the window. The layout answers it by itself, and your `view` is not called again.\n\n## If something is off\n\n- **A box has no height.** Its parent has none either. Give the outer column `flex_grow(1.0f32)`.\n- **Text runs out of its box.** The box around it needs `min_width(0.0f32)`.\n- **A child does not fill the row.** It needs `flex_grow(1.0f32)`.\n\n## Next\n\n[Motion](/docs/guide/zrowui-motion/) makes the changes glide. Every call of a style is listed at `Style`.\n"
@@ -93,7 +93,7 @@
       "id": "zrowui-lane",
       "title": "zrowui-lane (slow work beside the main thread)",
       "category": "Concurrency & Perf",
-      "description": "Keep a zrowui interface from freezing. Use when a Blood app built with zrowui_ui has to read files, run a process, talk to the network, wait for a socket, ask the Keychain or compute for longer than a few milliseconds, or when it stutters or prints a stall. Covers pkg/lane (Lane, serve, serve_each, ears), run_jobs and the guard of the main thread. For the interface itself see zrowui-blood.",
+      "description": "Keep a zrowui interface from freezing. Use when a Blood app built with zrowui_ui has to read files, run a process, talk to the network, wait for a socket, ask the Keychain or compute for longer than a few milliseconds, or when it stutters or prints a stall. Covers pkg/lane (Lane, serve, serve_each, ears), run_jobs and the guard of the main thread. For the interface itself see zrowui.",
       "sourceFile": "skills/zrowui-lane/SKILL.md",
       "markdown": "# zrowui-lane (slow work beside the main thread)\n\nThe main thread draws and takes input. A frame is 8 to 16 ms, so nothing on that thread may wait or compute for long. Slow work is a **request** to a `zrowui_lane.Lane`; a worker thread does it, and the result comes back to `update` as a message.\n\n`update` and `view` are `fn` values without `needs`: calling `std.sys.Fs`, a process or a socket there does not compile. Do not look for a way around that. Send a request.\n\n## Steps\n\n1. Add `Dep { name: \"zrowui_lane\" }` to `package.blood`.\n2. List the work as `enum Job`. Give `Msg` a variant for each result, and one for a failure.\n3. Write the slow functions as ordinary functions with their `needs`. They know nothing of threads.\n4. Write `beside`, the worker: one line for each `Job`.\n5. In `update` send the request and show that it is on its way. The answer is a later call of `update`.\n6. Start the app with `run_jobs` (or the 1-line `run_with_worker`) instead of `run`.\n\n```blood\npub enum Job { Load(str), Primes(u64) }\npub enum Msg { Open(str), Loaded(str), Count, Counted(u64), Failed(str) }\npub struct State { pub text: str, pub line: str }\n\npub fn update(mut s: State, move m: Msg, jobs: zrowui_lane.LaneDesk<Job, Msg>) {\n    match move m {\n        .Open(path) => { s.line = \"Reading…\"; let _ = jobs.send(.Load(path)) }\n        .Count => { s.line = \"Counting…\"; let _ = jobs.send(.Primes(1_000_000u64)) }\n        .Loaded(text) => { s.line = \"\"; s.text = text }\n        .Counted(n) => s.line = \"$n primes\"\n        .Failed(why) => s.line = why\n    }\n}\n\npub fn do_it(move job: Job) -> Msg needs { std.sys.Fs } {\n    match move job {\n        .Load(path) => .Loaded(std.sys.Fs.read_text(path) catch { _ => return .Failed(\"$path cannot be read.\") })\n        .Primes(below) => .Counted(count_primes(below))\n    }\n}\n\nfn beside(port: std.sync.Channel<zrowui_lane.LaneWorker<Job, Msg>>) needs { std.sys.Fs, zrowui_lane.LoopWake } {\n    zrowui_lane.serve(port) { move job => do_it(move job) }\n}\n\n// In main, inside `provide { zrowui_ui.Native, zrowui_host.HostWakeC, zrowui_host.HostWake, std.sys.Host, std.tasks.PoolTasks }`:\nlet jobs: zrowui_lane.Lane<Job, Msg> = zrowui_lane.Lane.new()\nlet port = jobs.port\nscope {\n    let worker = fork { beside(port) }\n    let _ = zrowui_ui.run_jobs<State, Msg, Job>(zrowui_ui.AppConfig.default_with(\"Name\", 480u32, 420u32), State { text: \"\", line: \"\" }, view, update, jobs)\n    worker.join_ok()\n}\njobs.close()\n```\n\nThe whole program with its `provide` list and `package.blood` is `app/jobs_demo`.\n\n## Which worker\n\n| Need | Take |\n| --- | --- |\n| Order matters (saves of a file, a database) | `Lane.new()` with `serve`: one thread, requests one after another |\n| One slow request must not hold up the next | `Lane.wide(n)` and `n` forks of the same `beside` |\n| A bounded pool of threads per request (default cap 64) | `Lane.new()` with `serve_each` (or `serve_each_max(port, cap, work)`); add `std.tasks.Tasks` to `needs` |\n| A connection that lives long (agent, language server) | a thread that owns it: `LaneWorker.at(port)`, then `ears` below |\n| Two kinds of work that must not wait for each other | two lanes |\n\nA closure cannot be sent to a thread: Blood closures do not leave their function. So a new kind of work is one variant of `Job` and one line in `do_it`.\n\n## A thread that holds a connection\n\n`ears` waits for a request of the interface and for bytes on a descriptor in one place, without polling:\n\n```blood\nlet .Some(l) = zrowui_lane.LaneWorker.at(port) else { return }\nlet ears = l.ears(fd.borrow()) catch { _ => { l.close(); return } }\nloop {\n    match ears.hear(l, .None) {              // .Some(ns) to wake up without a reason\n        .Ask(a) => write_to(fd, a)\n        .Readable => if !read_from(fd, l) { break }   // answers with l.answer(…); read until nothing is there\n        .Quiet => ()                         // the time ran out\n        .Stopped => break                    // the interface went, and all it asked for was heard\n    }\n}\nears.close()\nl.close()\n```\n\nSeveral questions that belong together (create, upload, then send) are **one** request, done by the thread as a whole. Do not chain them through `update`: anything may happen between two messages.\n\n## With a loop of your own\n\nAn app that does not use `run_jobs` keeps the `LaneDesk` and asks it once a turn: `for a in move desk.poll() { apply(mut state, move a) }` (or `desk.poll_up_to(cap)` to bound work per frame). `desk.send_urgent(ask)` jumps ahead of queued normal asks. An answer wakes the loop (`LoopWake`). `desk.busy()` is true while something is on its way.\n\n## Traps\n\n- **State moves on while the work runs.** Put into the request what the answer has to be checked against (path, id, a counter) and drop an answer that is for something else by now.\n- **Say it at once.** Set \"Reading…\" or disable the button in the same `update` that sends the request.\n- **A text counts as unsaved until the answer says it is written.** Do not close the document when the save was only asked for.\n- **`Lane.close` drops what still waits.** `stop` first, then join the workers, then `close`: `stop` lets them finish what was asked for. `run_jobs` stops by itself.\n- **The side that must finish owns the `Lane`.** A thread that has to do everything it was asked, also after the interface is gone, keeps the `Lane`; the interface gets only `lane.desk()`. A `Lane` can be sent to its thread through a channel.\n- **A request that is itself `linear`**: send it with `desk.offer`, which gives it back when the lane was stopped, and end the lane with `close_with`.\n- **`.Readable` is not a count.** Read until nothing is there, and take 0 bytes for the end of the connection.\n- **Quiet background polling.** `l.next()` and `l.next_within()` call `LoopWake.wake()` on settle even when no answer was sent. Workers doing periodic idle polling use `l.next_quiet()`, `l.next_within_quiet(ns)`, `ears.hear_quiet(l, timeout)`, or `l.settle_quiet()` so idle polls settle `desk.busy()` without waking the UI loop (`l.answer(...)` still wakes).\n- **Not everything is allowed beside.** AppKit, `MacosC` and the window belong to the main thread. A worker gets files, processes, the network and services declared `shareable`.\n\n## Find what holds the main thread\n\nThe compiler does not see a long computation. `run` and `run_jobs` do: they name every stall over 250 ms on stderr with the functions it was in, innermost first. Build with `blood build --dev` to read their names. An app with a loop of its own starts `zrowui_platform_macos.MainGuard.start(threshold_ms, true)` after `loop_pump_begin`; `take()` gives the last `Stall { ms, frames }`, for a log.\n\n## Test it\n\nNo thread is needed. `update` sends, the test is the worker:\n\n```blood\ntest \"a file is read beside the interface\" {\n    provide { std.sys.Host, zrowui_lane.LoopWakeQuiet } {\n        let jobs: zrowui_lane.Lane<Job, Msg> = zrowui_lane.Lane.new()\n        let desk = jobs.desk()\n        let s = State { text: \"\", line: \"\" }\n        update(mut s, .Open(\"/no/such/file\"), desk)\n        assert s.line == \"Reading…\" && desk.busy()\n        jobs.stop()\n        beside(jobs.port)                                   // does all that was asked for and returns\n        assert zrowui_ui.take_answers(mut s, update, desk)  // what the loop does with the answers\n        assert s.line == \"/no/such/file cannot be read.\"\n        desk.close()\n        jobs.close()\n    }\n}\n```\n",
       "text": "The interface runs on one thread. If that thread reads a large file or waits for a server, the window stands still. So slow work goes to another thread, and its result comes back as a message.\n\nIn zrowui you cannot forget this. `update` has no access to files or the network, and code that tries does not compile.\n\nThis guide counts the words in a file.\n\n## Name the work\n\n`Job` lists what can be asked for. The messages have one entry for the result and one for a failure.\n\n```blood\npub enum Job { CountWords(str) }\n\npub enum WordsMsg { Count, Counted(u64), Failed(str) }\n\npub struct Words { pub path: str, pub line: str }\n```\n\n## Do the work\n\nAn ordinary function does the job and returns a message. It knows nothing about threads. The worker below it takes one job after another.\n\n```blood\npub fn do_job(move job: Job) -> WordsMsg needs { std.sys.Fs } {\n    match move job {\n        .CountWords(path) => {\n            let text = std.sys.Fs.read_text(path) catch {\n                _ => return .Failed(\"$path cannot be read.\")\n            }\n            let n = 0u64\n            for word in text.split(\" \") { if !word.is_empty() { n += 1u64 } }\n            .Counted(n)\n        }\n    }\n}\n\n/// The worker. It takes one request after another until the window closes.\npub fn beside(\n    port: std.sync.Channel<zrowui_lane.LaneWorker<Job, WordsMsg>>,\n) needs { std.sys.Fs, zrowui_lane.LoopWake } {\n    zrowui_lane.serve(port) { move job => do_job(move job) }\n}\n```\n\n## Ask for it\n\n`update` sends the job and says so on the screen. The answer arrives later as another message.\n\n```blood\npub fn words_update(\n    mut s: Words,\n    move msg: WordsMsg,\n    jobs: zrowui_lane.LaneDesk<Job, WordsMsg>,\n) {\n    match move msg {\n        .Count => {\n            s.line = \"Reading…\"\n            let _ = jobs.send(.CountWords(s.path.clone()))\n        }\n        .Counted(n) => s.line = \"$n words\"\n        .Failed(why) => s.line = why\n    }\n}\n```\n\n## Put it together\n\n`main` makes a lane, starts the worker beside the interface, and closes the lane when the window is gone.\n\n```blood\npub fn main() -> u8 {\n    provide {\n        zrowui_ui.Native,\n        zrowui_host.HostWakeC,\n        zrowui_host.HostWake,\n        std.sys.Host,\n        std.tasks.PoolTasks,\n    } {\n        let window = zrowui_ui.AppConfig.default_with(\"Words\", 480u32, 320u32)\n        let start = Words { path: \"notes.txt\", line: \"\" }\n        let jobs: zrowui_lane.Lane<Job, WordsMsg> = zrowui_lane.Lane.new()\n        let port = jobs.port\n        scope {\n            let worker = fork { beside(port) }\n            let _ = zrowui_ui.run_jobs(\n                window,\n                start,\n                words_view,\n                words_update,\n                jobs,\n            )\n            worker.join_ok()\n        }\n        jobs.close()\n        0u8\n    }\n}\n```\n\n`app/jobs_demo` in the repository is a larger program of the same kind.\n\n## More than one at a time\n\nOne worker does one job after another. That is what you want for saving a file, where order matters. If one slow job should not hold up the next, make the lane with `Lane.wide(4u64)` and start four workers.\n\n## If something is off\n\n- **An old answer overwrites a new one.** The person may have opened another file while the first was being read. Put the path into the answer, and drop it when it is no longer the current one.\n- **The last save is lost.** Do not close a document until the answer says it is written.\n- **It still freezes.** Run the program from a terminal. It prints every stall over a quarter of a second, and the function that caused it. Build with `blood build --dev` to see readable names.\n"
@@ -123,7 +123,7 @@
       "description": "Test and look at zrowui interfaces headless (no window, no screen recording). Use when changing a view, layout, animation or input, when asked for a screenshot, contact sheet or GIF of the UI, and for pixel diffs, accessibility audits and replay of a UI bug. For promo videos use zrowui-film.",
       "sourceFile": "skills/zrowui-ui-testing/SKILL.md",
       "markdown": "# Testing an interface headless\n\n`AppSession` runs the same view and update functions as the native window, on a fixed clock, and leaves RGBA in `sess.last_rgba`.\nNever open a window or record the screen to check a view.\n\n## Loop\n\n1. Write the behaviour as a test: mount, act, assert on state and boxes.\n2. Render a PNG and look at it. A passing test does not show a broken layout.\n3. If it moves, render a contact sheet and read it frame by frame. One still never proves motion.\n4. Fix, render again at the same size and time, compare.\n\nCheck narrow and wide widths, dark and light, and the empty, long and error states.\n\n## Recipe\n\n```blood\ntest \"a view answers a press, and its pictures go to files\" {\n    provide { zrowui_ui.Headless, std.sys.Host } {\n        let s = zrowui_ui.AppSession.new<Msg>(zrowui_ui.AppConfig.default_with(\"test\", 200u32, 100u32))?\n        defer s.close()\n        s.set_time_ms(0u64)\n        s.mount(view(state))\n        let _ = s.step_frame()?\n\n        for m in s.click_test_id(\"more\") { update(mut state, m) }\n        assert state.count == 1u32\n\n        let frames: Vec<zrowui_ai_harness.FilmFrame> = []\n        let gif = zrowui_ai_harness.GifAnimWriter.new(200u32, 100u32, 0u32)\n        for i in 0u32..8u32 {\n            s.set_time_ms(i.to_u64() * 33u64)\n            s.mount(view(state))\n            let _ = s.step_frame()?\n            gif.push_rgba(s.last_rgba.view_of(), 3u32)\n            frames.push(zrowui_ai_harness.FilmFrame { index: i, t_ms: i.to_u64() * 33u64, w: 200u32, h: 100u32, rgba: s.last_rgba.clone() })\n        }\n        s.save_png(\"last.png\")?\n        std.sys.Fs.write(\"sheet.png\", zrowui_ai_harness.build_filmstrip_png(frames.view_of(), 4u32, 200u32, 100u32)?)?\n        std.sys.Fs.write(\"moves.gif\", gif.finish())?\n    }\n}\n```\n\nThe same code runs in `pkg/film/film_tests.blood`. Write pictures to a temporary directory.\n\n## What to use\n\n| Need | Call |\n|---|---|\n| Press, hover, type | `click_test_id`, `hover_test_id`, `click_at`, `press_down_at`, `release_at`, `type_text`: they return messages, give them to `update` and mount again |\n| Real keys, drag, wheel | `sess.feed(HostInput.key_press(..))`, `.pointer(..)`, `.wheel(..)`, `.text_insert(..)`, then `sess.next_delivery()` |\n| Focus, selection, scroll | `sess.run(.Focus { id })`, `.SelectAll`, `.ScrollTo` |\n| Where a thing is | `box_of_test_id(id)`: `[x, y, w, h]` in points, `.None` when it is not mounted |\n| Cut text | `text_is_cut(id)` |\n| A colour | `pixel_at(x, y)`, in pixels |\n| What changed | `diff_rgba_region(a, b, width, x0, y0, x1, y1, threshold)` |\n| Time | `set_time_ms`, `advance_time_ms` before `step_frame` |\n\n## Which picture\n\n- **PNG** (`save_png`): layout, type, colour.\n- **Contact sheet** (`build_filmstrip_png`): motion, for you to read. 8 to 16 frames, large enough to read the text.\n- **GIF** (`GifAnimWriter`): motion, for a person. 256 colours, so never judge colour by it.\n- **mp4, webm**: for a plain UI recording of how a view looks or works, use the app's headless behaviour capture (`--behaviour <file> --film` or `--movie`) or `zrowui-film` in UI capture mode (window and pointer only, no title cards, captions, or music). Use promo mode in `zrowui-film` only when asked for a promo or release clip.\n\n## Without writing a test\n\n`zrowui` draws the built-in scenes (`counter`, `button_grid`, `text_input`, `scroll_list`, `virtual_list`, `flex_grid`, `modal`, `terminal`, `audit_bad_demo`):\n\n```sh\nzrowui shot   --scene counter --out frame.png --json dom.json\nzrowui record --scene counter --frames 12 --fps 60 --filmstrip strip.png --gif out.gif\nzrowui audit  --scene counter --json audit.json                      # exit 1 on errors\nzrowui diff   --a base.png --b curr.png --heatmap diff.png           # changed_pixels, psnr_db, bbox\nzrowui replay --repro bug.zrepro --frame 8 --out frame8.png          # the same bytes on every run\n```\n\n`audit` finds overlapping hit targets, zero-size or clipped controls, contrast below WCAG 2.1, missing labels, dialogs with nothing to focus, and overflowing text. It respects scroll offsets and live scroll axes when checking clipped controls, scopes overlap checks to an active modal, and skips overlaps across separate floating overlays.\n\n## Traps\n\n- After `update` nothing changes on screen until `mount` and `step_frame`.\n- `click_test_id` on a missing id returns no messages and does not fail: assert the box first.\n- `test_id` is for tests, `key` is for identity: a list without keys animates the wrong rows.\n- Points are not pixels: with `config.scale = 2` boxes are in points, `pixel_at` and `last_rgba` in pixels.\n- An animation needs frames between its start and its end. Do not jump the clock over it and call it checked.\n",
-      "text": "A test can press your buttons, read the state and save a picture, all without opening a window. It runs the same `view` and `update` as the app, so what passes here works there.\n\n## A test\n\nThis one adds a task to the list from [App and views](/docs/guide/zrowui-blood/) and marks it as done:\n\n```blood\ntest \"a task is added and done\" {\n    provide { zrowui_ui.Headless, std.sys.Host } {\n        let app = zrowui_ui.AppSession.new<TodoMsg>(\n            zrowui_ui.AppConfig.default_with(\"test\", 480u32, 320u32),\n        )?\n        defer app.close()\n        let state = Todo { draft: \"Buy milk\", tasks: [], next_id: 1u64 }\n\n        app.mount(todo_view(state))\n        let _ = app.step_frame()?\n        for m in app.click_test_id(\"add\") { todo_update(mut state, m, \"\") }\n        assert state.tasks.len() == 1u64 && state.draft == \"\"\n\n        app.mount(todo_view(state))\n        let _ = app.step_frame()?\n        assert app.box_of_test_id(\"toggle-1\").is_some()\n        for m in app.click_test_id(\"toggle-1\") { todo_update(mut state, m, \"\") }\n        assert state.tasks[0].done\n\n        app.mount(todo_view(state))\n        let _ = app.step_frame()?\n        std.sys.Fs.make_dir_all(\".shots\")?\n        app.save_png(\".shots/tasks.png\")?\n    }\n}\n```\n\n```sh\nblood test\n```\n\nThe rhythm is always the same. `mount` shows a view and `step_frame` draws it. A click returns messages, and you give them to `update`. Then you mount again, because the screen does not change by itself.\n\n## Look at the picture\n\nA test can pass while the layout is broken. So save a picture and look at it. Look at a narrow window, a dark and a light theme, and a list with nothing in it.\n\nFor motion one picture is not enough. `build_filmstrip_png` puts many frames on one sheet, and `GifAnimWriter` makes a GIF.\n\n## What you can ask\n\n| Question | Call |\n| --- | --- |\n| Where is it, and how large? | `box_of_test_id` |\n| Is the text cut off? | `text_is_cut` |\n| What color is this pixel? | `pixel_at` |\n| What happens later? | `set_time_ms` before `step_frame` |\n\nThe clock stands still until you move it, so an animation gives the same frames in every run.\n\n## Check for common mistakes\n\n`zrowui audit` finds buttons that overlap, text with too little contrast, controls without a name and text that does not fit. It works on the built-in scenes. The [fuzzer](/docs/guide/zrowui-diagnose/#let-the-computer-try) runs the same checks on your own views.\n\n## If something is off\n\n- **The click does nothing.** A missing id gives no messages and no error. Check `box_of_test_id` first.\n- **The old state is on the picture.** `mount` and `step_frame` are missing after `update`.\n- **A color is read from the wrong place.** Boxes are in points, `pixel_at` takes pixels. They differ when the scale is 2.\n"
+      "text": "A test can press your buttons, read the state and save a picture, all without opening a window. It runs the same `view` and `update` as the app, so what passes here works there.\n\n## A test\n\nThis one adds a task to the list from [App and views](/docs/guide/zrowui/) and marks it as done:\n\n```blood\ntest \"a task is added and done\" {\n    provide { zrowui_ui.Headless, std.sys.Host } {\n        let app = zrowui_ui.AppSession.new<TodoMsg>(\n            zrowui_ui.AppConfig.default_with(\"test\", 480u32, 320u32),\n        )?\n        defer app.close()\n        let state = Todo { draft: \"Buy milk\", tasks: [], next_id: 1u64 }\n\n        app.mount(todo_view(state))\n        let _ = app.step_frame()?\n        for m in app.click_test_id(\"add\") { todo_update(mut state, m, \"\") }\n        assert state.tasks.len() == 1u64 && state.draft == \"\"\n\n        app.mount(todo_view(state))\n        let _ = app.step_frame()?\n        assert app.box_of_test_id(\"toggle-1\").is_some()\n        for m in app.click_test_id(\"toggle-1\") { todo_update(mut state, m, \"\") }\n        assert state.tasks[0].done\n\n        app.mount(todo_view(state))\n        let _ = app.step_frame()?\n        std.sys.Fs.make_dir_all(\".shots\")?\n        app.save_png(\".shots/tasks.png\")?\n    }\n}\n```\n\n```sh\nblood test\n```\n\nThe rhythm is always the same. `mount` shows a view and `step_frame` draws it. A click returns messages, and you give them to `update`. Then you mount again, because the screen does not change by itself.\n\n## Look at the picture\n\nA test can pass while the layout is broken. So save a picture and look at it. Look at a narrow window, a dark and a light theme, and a list with nothing in it.\n\nFor motion one picture is not enough. `build_filmstrip_png` puts many frames on one sheet, and `GifAnimWriter` makes a GIF.\n\n## What you can ask\n\n| Question | Call |\n| --- | --- |\n| Where is it, and how large? | `box_of_test_id` |\n| Is the text cut off? | `text_is_cut` |\n| What color is this pixel? | `pixel_at` |\n| What happens later? | `set_time_ms` before `step_frame` |\n\nThe clock stands still until you move it, so an animation gives the same frames in every run.\n\n## Check for common mistakes\n\n`zrowui audit` finds buttons that overlap, text with too little contrast, controls without a name and text that does not fit. It works on the built-in scenes. The [fuzzer](/docs/guide/zrowui-diagnose/#let-the-computer-try) runs the same checks on your own views.\n\n## If something is off\n\n- **The click does nothing.** A missing id gives no messages and no error. Check `box_of_test_id` first.\n- **The old state is on the picture.** `mount` and `step_frame` are missing after `update`.\n- **A color is read from the wrong place.** Boxes are in points, `pixel_at` takes pixels. They differ when the scale is 2.\n"
     },
     {
       "id": "zrowui-film",
@@ -213,7 +213,7 @@
       "description": "Drive libzrowui.dylib (4.5 MB, 120 @export symbols, ABI_HASH 0x9dd9a725) from TypeScript / Bun / Solid via bun:ffi using bindings generated from Blood by zrowui codegen & ext-codegen, zero-copy 256 KiB EventRing, Worker thread hooks, and trap firewall.",
       "sourceFile": "skills/zrowui-ts/SKILL.md",
       "markdown": "# zrowui-ts (TypeScript / Bun / Solid C ABI Host)\n\nBlood (`pkg/abi` + `pkg/vulkan_gen`) is the **Single Source of Truth**. The temporary reverse TS->Blood generators have been removed; always generate TypeScript, C11, and GPU shader layouts forward from Blood.\n\n## 1. Generate Bindings from Blood\n\n```sh\nzrowui codegen --out-dir ./generated\n```\n\nEmits 8 files:\n- `abi.gen.ts` — `ABI_HASH` (`0x9dd9a725`), `ABI_DOMAIN_COUNT` (`18`), `ABI_DOMAINS`, `LAYOUT`, `NATIVE_SYMBOLS`, `TEST_SYMBOLS`, `INSPECT_SYMBOLS`, `MAIN_THREAD_SYMBOLS`, `STATUS`\n- `key-codes.gen.ts` — `KEY_CODE_COUNT` (`165`), `KEY_CODE`, `KEY_CODE_NAMES`, union types\n- `style-values.gen.ts` — `STYLE_CONSTS` and `ANIMATABLE_PROPS`\n- `ext-abi.gen.ts` — Extension ABI `1.5` (`EXT_ABI_HASH = 0x0f18d535`), `EXT_CONSTS`, `EXT_STATUS`, `EXT_MODULE_LAYOUT` (`152`B), `EXT_HOST_API_LAYOUT` (`496`B)\n- `zrowui_ext.h` — C11 Extension ABI 1.5 header with `_Static_assert` checks\n- `inst.gen.glsl`, `shader_layout.metal`, `shader_layout.wgsl` — 64B `Instance`, 16B `RenderPush`, 40B `Fx6aArgs`, 48B `EffectBuiltins`, 32B `EffectPush`\n\nNever edit `*.gen.ts`, `zrowui_ext.h`, or shader layout headers by hand.\n\n## 2. Load `libzrowui.dylib` via `bun:ffi`\n\n`libzrowui.dylib` (~4.5 MB, `120` `@export` C ABI functions incl. `zrowui_platform_request/cancel/poll/take`, `zrowui_window_*`, `zrowui_gpu_backend_set`, real macOS shims `servicesBuilt = 0x3ea9f`, `--rt-prefix zrowui_brt`) is a drop-in replacement for the native runtime:\n\n```ts\nimport { dlopen, FFIType, ptr, toArrayBuffer } from \"bun:ffi\";\n\nconst ABI_HASH = 0x9dd9a725;\nconst EVENT_RING_BYTES = 262144; // 256 KiB\n\nconst lib = dlopen(process.env.ZROWUI_DYLIB ?? \"target/libzrowui.dylib\", {\n  zrowui_brt_last_trap_code: { args: [], returns: FFIType.i32 },\n  zrowui_abi_hash: { args: [], returns: FFIType.u32 },\n  zrowui_abi_domain_count: { args: [], returns: FFIType.u32 },\n  zrowui_context_create: { args: [], returns: FFIType.ptr },\n  zrowui_context_destroy: { args: [FFIType.ptr], returns: FFIType.i32 },\n  zrowui_events_open: { args: [FFIType.ptr, FFIType.ptr], returns: FFIType.i32 },\n  zrowui_events_consumed: { args: [FFIType.ptr, FFIType.u32, FFIType.ptr], returns: FFIType.i32 },\n  zrowui_events_get_stats: { args: [FFIType.ptr, FFIType.ptr], returns: FFIType.i32 },\n  zrowui_queue_drain: { args: [FFIType.ptr, FFIType.u32, FFIType.ptr], returns: FFIType.i32 },\n  zrowui_queue_poll_acks: { args: [FFIType.ptr, FFIType.ptr, FFIType.u32, FFIType.ptr], returns: FFIType.i32 },\n  zrowui_compute_layout: { args: [FFIType.ptr, FFIType.u32, FFIType.u32, FFIType.f32, FFIType.f32], returns: FFIType.i32 },\n  zrowui_render_rgba: {\n    args: [FFIType.ptr, FFIType.u32, FFIType.u32, FFIType.u32, FFIType.u32, FFIType.u32, FFIType.ptr, FFIType.u32],\n    returns: FFIType.i32,\n  },\n});\n\nconst s = lib.symbols;\nif (s.zrowui_abi_hash() !== ABI_HASH) throw new Error(\"ABI hash mismatch\");\nif (s.zrowui_abi_domain_count() !== 18) throw new Error(\"Domain count mismatch\");\nconst ctx = s.zrowui_context_create();\n```\n\n## 3. Zero-Copy 256 KiB `EventRing` + Doorbell\n\nOpen the shared ring once per context and map it directly with `toArrayBuffer` (zero copy across FFI):\n\n```ts\nconst ringInfo = new Uint8Array(16); // { u64 addr, u32 bytes, i32 fd }\nif (s.zrowui_events_open(ctx, ptr(ringInfo)) !== 0) throw new Error(\"events_open failed\");\nconst dv = new DataView(ringInfo.buffer);\nconst addr = Number(dv.getBigUint64(0, true));\nconst bytes = dv.getUint32(8, true); // 262144 (256 KiB)\nconst fd = dv.getInt32(12, true);\nconst ringView = new Uint8Array(toArrayBuffer(addr as any, 0, bytes));\n// After reading N bytes from the ring, acknowledge with zrowui_events_consumed(ctx, N, outPtr).\n```\n\nThe OS doorbell (`ShmEventRing.ring_doorbell()`) returns `1` (rung/queued), `0` (closed peer), or `-1` (invalid handle).\n\n## 4. Worker Threads (`zrowui_brt_thread_enter` / `leave`)\n\nEvery foreign OS thread (including Bun `Worker`) calling `@export` symbols MUST register with the Blood runtime once on entry and deregister in `finally`:\n\n```ts\nconst lib = dlopen(dylibPath, {\n  zrowui_brt_thread_enter: { args: [], returns: FFIType.void },\n  zrowui_brt_thread_leave: { args: [], returns: FFIType.void },\n  zrowui_brt_last_trap_code: { args: [], returns: FFIType.i32 },\n  zrowui_worker_attach: { args: [FFIType.ptr], returns: FFIType.i32 },\n  zrowui_worker_detach: { args: [], returns: FFIType.i32 },\n  zrowui_worker_clean_exit: { args: [FFIType.ptr], returns: FFIType.i32 },\n  zrowui_submit_async: {\n    args: [FFIType.ptr, FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.u32, FFIType.ptr],\n    returns: FFIType.i32,\n  },\n  zrowui_queue_get_stats: { args: [FFIType.ptr, FFIType.ptr], returns: FFIType.i32 },\n});\n\nlib.symbols.zrowui_brt_thread_enter();\ntry {\n  lib.symbols.zrowui_worker_attach(ctxPtr as any);\n  lib.symbols.zrowui_submit_async(ctxPtr as any, wordsBuf, wordsBuf.byteLength / 4, payloadBuf, payloadBuf.byteLength, seqBuf);\n  lib.symbols.zrowui_worker_clean_exit(ctxPtr as any);\n  lib.symbols.zrowui_worker_detach();\n} finally {\n  lib.symbols.zrowui_brt_thread_leave();\n  lib.close();\n}\n```\n\nMain-thread-only symbols (`MAIN_THREAD_SYMBOLS` in `abi.gen.ts`): `zrowui_context_create`, `zrowui_context_destroy`, `zrowui_loop_run` (`main_blocking`), `zrowui_app_finalize_termination`, `zrowui_app_finish_termination`.\n\n## 5. Binary Wire Transactions\n\nTransactions encode a `u32` word stream beginning with `[ABI_HASH, tx_id, ...]` plus an optional byte payload:\n- Core ops: `OP_CREATE = 1`, `OP_INSERT_BEFORE = 2`, `OP_SET_PROP = 5`, `OP_TEXT_SPLICE = 6`\n- Core node kinds: `NODE_KIND_VIEW = 1`, `NODE_KIND_TEXT_NODE = 3`, `NODE_KIND_WINDOW = 4`\n- Main thread submits via `zrowui_submit`; workers submit lock-free via `zrowui_submit_async` into the context's `Shared` queue (separated from the creator-thread-pinned `EngineContext` in `pkg/root_abi/c/abi_handles.h`).\n- Main thread drains with `zrowui_queue_drain` and reads completions via `zrowui_queue_poll_acks`.\n\n## 6. Trap Firewall & Generational Handle Safety\n\n- Every `@export` call is guarded by Blood's C ABI trap firewall; inspect `zrowui_brt_last_trap_code()` (`0` = clean, non-zero = trapped without crashing the host VM).\n- Context and PDF handles are generational (`zr_abi_ctx_*`, `zr_abi_pdf_*`): stale or destroyed handles return `STALE_HANDLE` instead of use-after-free.\n\n## 7. Native Blood Plugin Workflow (`zrow-editor` with `ext-init` & `ext-codegen`)\n\nScaffold a pure-Blood Extension ABI `1.5` (`0x0f18d535`) plugin and emit Bun + Solid + C11 bindings in two commands (modular `--target ts|c|all`):\n\n```sh\nzrowui ext-init --name zrow-editor --out-dir ./zrow-editor\nzrowui ext-codegen --manifest ./zrow-editor --out-dir ./zrow-editor/gen --target all\n```\n\nConsume the generated `zrow_editor.gen.ts` directly from Bun / Solid:\n\n```ts\nimport {\n  CMD_OPCODES,\n  createZrowEditorComponent,\n  loadZrowEditor,\n} from \"./zrow-editor/gen/zrow_editor.gen.ts\";\n\nconst plugin = loadZrowEditor(\"./target/libzrow_editor.dylib\");\nconst editor = createZrowEditorComponent(host, plugin.modPtr, {\n  text: \"hello\",\n  font_size: 14,\n  onChange: (ev) => console.log(\"rev\", ev.revision, ev.text),\n});\n\neditor.send({ opcode: CMD_OPCODES.move_caret, type: \"move_caret\", line: 0, column: 5, extend: false });\neditor.update({ read_only: true });\neditor.dispose();\nplugin.close();\n```\n\n`loadZrowEditor` verifies `zrowui_ext_entry()` and `zrow_editor_brt_last_trap_code() === 0` and exposes `withWorkerThread()` helpers wrapping `zrow_editor_brt_thread_enter/leave`.\n\n## 8. Verify Live with Bun\n\n```sh\nZROWUI_DYLIB=target/libzrowui.dylib bun tools/verify_dropin_bun.ts\nZROWUI_DYLIB=target/libzrowui.dylib bun tools/verify_solid_runtime.ts\n```\n\nChecks ABI handshake (`0x9dd9a725`, 18 domains), real macOS shims (`servicesBuilt = 0x3ea9f`), 256 KiB zero-copy `EventRing`, Worker `submit_async`, HarfBuzz font registration, Grid layout + Metal render, platform bus (`zrowui_platform_request/cancel/poll/take`), window metrics, inspect snapshot, stale-handle safety, and `zrowui_brt_last_trap_code() === 0`.\n",
-      "text": "The engine is also a library with C functions, `libzrowui.dylib`. A program in another language can load it and drive it. This guide is about TypeScript with Bun.\n\nIt is the low level. You create nodes and set their properties by sending bytes, and there is no `view` and `update` as in Blood. If you start a new app, [write it in Blood](/docs/guide/zrowui-blood/). Take this way if you already have a TypeScript app, or if you write a framework on top.\n\n## Make the bindings\n\n```sh\nzrowui codegen --out-dir ./generated\n```\n\nThis writes the numbers and layouts that both sides must agree on. Do not edit these files. Make them again when you update zrowui.\n\n## Load the library\n\n```ts\nimport { dlopen, FFIType } from \"bun:ffi\";\nimport { ABI_HASH } from \"./generated/abi.gen.ts\";\n\nconst { symbols: z } = dlopen(\"target/libzrowui.dylib\", {\n  zrowui_abi_hash: { args: [], returns: FFIType.u32 },\n  zrowui_context_create: { args: [], returns: FFIType.ptr },\n  zrowui_context_destroy: { args: [FFIType.ptr], returns: FFIType.i32 },\n});\n\nif (z.zrowui_abi_hash() !== ABI_HASH) throw new Error(\"The library and the bindings are of different versions\");\nconst ctx = z.zrowui_context_create();\n```\n\nAlways compare the hash first. With a different version the bytes mean something else.\n\n## How it works\n\n- Changes go in as a **transaction**, a list of numbers that says which nodes to make and what to set.\n- Events come out through a **ring**, a piece of memory that both sides read without copying.\n- A `Worker` must call `zrowui_brt_thread_enter` before anything else and `zrowui_brt_thread_leave` at the end.\n\n## A plugin instead\n\nIf you only want one fast view inside your app, such as an editor, write it in Blood as a [plugin](/docs/guide/zrowui-ai-devtools/#a-plugin). zrowui writes the TypeScript for it, and you use it like a component.\n\n## The details\n\nThe [text for agents](/skills/zrowui-ts/SKILL.md) has the exact layouts, the rules for threads and what happens after an error. `tools/verify_dropin_bun.ts` in the repository is a program that uses all of it.\n"
+      "text": "The engine is also a library with C functions, `libzrowui.dylib`. A program in another language can load it and drive it. This guide is about TypeScript with Bun.\n\nIt is the low level. You create nodes and set their properties by sending bytes, and there is no `view` and `update` as in Blood. If you start a new app, [write it in Blood](/docs/guide/zrowui/). Take this way if you already have a TypeScript app, or if you write a framework on top.\n\n## Make the bindings\n\n```sh\nzrowui codegen --out-dir ./generated\n```\n\nThis writes the numbers and layouts that both sides must agree on. Do not edit these files. Make them again when you update zrowui.\n\n## Load the library\n\n```ts\nimport { dlopen, FFIType } from \"bun:ffi\";\nimport { ABI_HASH } from \"./generated/abi.gen.ts\";\n\nconst { symbols: z } = dlopen(\"target/libzrowui.dylib\", {\n  zrowui_abi_hash: { args: [], returns: FFIType.u32 },\n  zrowui_context_create: { args: [], returns: FFIType.ptr },\n  zrowui_context_destroy: { args: [FFIType.ptr], returns: FFIType.i32 },\n});\n\nif (z.zrowui_abi_hash() !== ABI_HASH) throw new Error(\"The library and the bindings are of different versions\");\nconst ctx = z.zrowui_context_create();\n```\n\nAlways compare the hash first. With a different version the bytes mean something else.\n\n## How it works\n\n- Changes go in as a **transaction**, a list of numbers that says which nodes to make and what to set.\n- Events come out through a **ring**, a piece of memory that both sides read without copying.\n- A `Worker` must call `zrowui_brt_thread_enter` before anything else and `zrowui_brt_thread_leave` at the end.\n\n## A plugin instead\n\nIf you only want one fast view inside your app, such as an editor, write it in Blood as a [plugin](/docs/guide/zrowui-ai-devtools/#a-plugin). zrowui writes the TypeScript for it, and you use it like a component.\n\n## The details\n\nThe [text for agents](/skills/zrowui-ts/SKILL.md) has the exact layouts, the rules for threads and what happens after an error. `tools/verify_dropin_bun.ts` in the repository is a program that uses all of it.\n"
     },
     {
       "id": "zrowui-bluetooth",
@@ -3260,14 +3260,16 @@
         {
           "kind": "struct",
           "name": "InstalledSkills",
-          "signature": "pub struct InstalledSkills { pub files: u32, pub links: u32, pub kept: Vec<str> }",
+          "signature": "pub struct InstalledSkills { pub files: u32, pub links: u32, pub kept: Vec<str>, pub removed: Vec<str>, pub stale: Vec<str> }",
           "doc": "",
           "file": "pkg/ai_harness/install_skills.blood",
           "line": 3,
           "members": [
             "pub files: u32",
             "pub links: u32",
-            "pub kept: Vec<str>"
+            "pub kept: Vec<str>",
+            "pub removed: Vec<str>",
+            "pub stale: Vec<str>"
           ],
           "methods": []
         },
@@ -3722,7 +3724,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 236
+          "line": 237
         },
         {
           "name": "apply_step_event",
@@ -4200,7 +4202,7 @@
           "name": "install_skills",
           "receiver": null,
           "signature": "pub fn install_skills(base_dir: str, include_llms: bool) -> InstalledSkills needs { std.sys.Fs } fails { HarnessError }",
-          "doc": "Writes every skill (and `llms.txt` when asked) under `base_dir`: the text goes to `.agents/skills`, which most agents read, and a link in `.claude/skills` leads there. Doing it again brings the text up to date.",
+          "doc": "Writes every skill (and `llms.txt` when asked) under `base_dir`: the text goes to `.agents/skills`, which most agents read, and a link in `.claude/skills` leads there. Doing it again brings the text up to date and takes away what was written under an old name.",
           "needs": [
             "std.sys.Fs"
           ],
@@ -4209,7 +4211,7 @@
           ],
           "exportSym": null,
           "file": "pkg/ai_harness/install_skills.blood",
-          "line": 13
+          "line": 20
         },
         {
           "name": "llms_full_md",
@@ -4242,7 +4244,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 231
+          "line": 232
         },
         {
           "name": "load_ext_manifest",
@@ -4628,7 +4630,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 5
+          "line": 15
         },
         {
           "name": "skill_zrowui_ai_devtools_md",
@@ -4639,18 +4641,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 13
-        },
-        {
-          "name": "skill_zrowui_blood_md",
-          "receiver": null,
-          "signature": "pub fn skill_zrowui_blood_md() -> str",
-          "doc": "",
-          "needs": [],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 20
+          "line": 23
         },
         {
           "name": "skill_zrowui_bluetooth_md",
@@ -4805,6 +4796,17 @@
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
           "line": 118
+        },
+        {
+          "name": "skill_zrowui_md",
+          "receiver": null,
+          "signature": "pub fn skill_zrowui_md() -> str",
+          "doc": "",
+          "needs": [],
+          "fails": [],
+          "exportSym": null,
+          "file": "pkg/ai_harness/skills_docs.blood",
+          "line": 5
         },
         {
           "name": "skill_zrowui_measure_md",
@@ -64452,7 +64454,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_pump.blood",
-              "line": 557
+              "line": 563
             },
             {
               "name": "debug_counters_fill",
@@ -64521,7 +64523,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_pump.blood",
-              "line": 534
+              "line": 540
             },
             {
               "name": "drain_queue",
@@ -64554,7 +64556,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_pump.blood",
-              "line": 540
+              "line": 546
             },
             {
               "name": "drop_inert_focus_all",
@@ -64768,7 +64770,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_pump.blood",
-              "line": 239
+              "line": 241
             },
             {
               "name": "field_caret_rect",
@@ -65700,7 +65702,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_pump.blood",
-              "line": 420
+              "line": 426
             },
             {
               "name": "os_cancel",
@@ -65823,7 +65825,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_pump.blood",
-              "line": 627
+              "line": 633
             },
             {
               "name": "poll_acks",
@@ -65894,7 +65896,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_pump.blood",
-              "line": 600
+              "line": 606
             },
             {
               "name": "queue_shutdown",
@@ -66157,7 +66159,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_pump.blood",
-              "line": 543
+              "line": 549
             },
             {
               "name": "resource_create",
@@ -66214,7 +66216,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_pump.blood",
-              "line": 633
+              "line": 639
             },
             {
               "name": "scroll_info",
@@ -66225,7 +66227,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_pump.blood",
-              "line": 584
+              "line": 590
             },
             {
               "name": "scroll_rect_into_view",
@@ -66622,7 +66624,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_pump.blood",
-              "line": 607
+              "line": 613
             },
             {
               "name": "set_semantics",
@@ -66756,7 +66758,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_pump.blood",
-              "line": 497
+              "line": 503
             },
             {
               "name": "shadows_resource",
@@ -66894,7 +66896,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_pump.blood",
-              "line": 618
+              "line": 624
             },
             {
               "name": "take_whole_pictures",
@@ -67144,7 +67146,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_pump.blood",
-              "line": 161
+              "line": 163
             },
             {
               "name": "window_resize",
@@ -67571,13 +67573,14 @@
         {
           "kind": "struct",
           "name": "InputPump",
-          "signature": "pub struct InputPump { pub scroll_nodes: Vec<zrowui_core_wire.Handle>, pub wheel: zrowui_core_ax.WheelGesture, pub bar_drag: u32, pub presents: bool, pub jumped: bool, pub set_since: Vec<u32>, ... }",
+          "signature": "pub struct InputPump { pub scroll_nodes: Vec<zrowui_core_wire.Handle>, pub wheel: zrowui_core_ax.WheelGesture, pub wheel_taken: bool, pub bar_drag: u32, pub presents: bool, pub jumped: bool, ... }",
           "doc": "Scroll and pointer state that belongs to the pump.",
           "file": "pkg/engine/engine_input_pump.blood",
           "line": 121,
           "members": [
             "pub scroll_nodes: Vec<zrowui_core_wire.Handle>",
             "pub wheel: zrowui_core_ax.WheelGesture",
+            "pub wheel_taken: bool",
             "pub bar_drag: u32",
             "pub presents: bool",
             "pub jumped: bool",
@@ -67597,7 +67600,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_pump.blood",
-              "line": 141
+              "line": 143
             }
           ]
         },
@@ -67741,7 +67744,7 @@
           "signature": "pub struct ScrollInfo { pub x: f64, pub y: f64, pub max_x: f64, pub max_y: f64, pub view_w: f32, pub view_h: f32, ... }",
           "doc": "Where a scroll area stands.",
           "file": "pkg/engine/engine_input_pump.blood",
-          "line": 572,
+          "line": 578,
           "members": [
             "pub x: f64",
             "pub y: f64",
@@ -76835,8 +76838,8 @@
       "path": "pkg/ffi_shims",
       "namespace": "zrowui_ffi_shims",
       "category": "ABI & Codegen",
-      "summary": "Reusable minimal C/ObjC shim layer for `zrowui-blood` (Blood `0.0.19`).",
-      "readmeMarkdown": "# `zrowui_ffi_shims`\n\nReusable minimal C/ObjC shim layer for `zrowui-blood` (Blood `0.0.19`).\n\n## Modules\n\n- `event_ring.{h,c}` / `event_ring.blood`: 256 KiB anonymous `mmap(MAP_ANON)` ring bracketed by `PROT_NONE` guard pages (`sysconf(_SC_PAGESIZE)`), non-blocking `AF_UNIX` `socketpair` doorbell (`FD_CLOEXEC`, `SO_NOSIGPIPE` on Darwin / `MSG_NOSIGNAL` on Linux), `shutdown(SHUT_WR)`, `drain_doorbell`, bounds-checked `write_u32`.\n- `dl_shim.{h,c}` / `dl_shim.blood`: `dlopen`/`dlsym`/`dlclose` with `RTLD_NODELETE`/`RTLD_NOLOAD`/`RTLD_FIRST`/`RTLD_LAZY`, self-pinning, thread-local `dlerror`, indirect call and extension vtable helpers (avoids Blood `@export` + `@indirect` restriction), and Mach-O `LC_UUID` (thin + fat64) / ELF64 LE `NT_GNU_BUILD_ID` readers.\n- `thread_shim.{h,c}` / `thread_shim.blood`: `pthread_create` with custom stack size and `enter`/`entry`/`leave` trampoline, `join`/`detach`, `is_main_thread`, `self_id`, `monotonic_ns`, `os_unfair_lock` (macOS; `pthread_mutex_t` fallback elsewhere), `pthread_mutex_t`, `pthread_cond_t`.\n- `incbin_shim.{h,c}` / `incbin_shim.blood` + `c/probe_asset.bin`: embeds binary assets with assembler `.incbin` resolved via `include_dirs: [\"c\"]` and exports them through `extern service IncbinShimC`.\n- `objc_probe.{h,m}` (macOS) / `objc_probe_stub.c` (Linux) / `objc_probe.blood`: real ARC Objective-C probe (`#if !__has_feature(objc_arc) #error`) linking `Foundation`, `AppKit`, `Metal`, `CoreText`, and `QuartzCore`.\n\n## Blood `0.0.19` `c_flags` Allowlist Findings\n\nError message when rejected:\n`'<flag>' is not allowed in 'c_flags': a path stays inside its package, and a flag is a language, macro, warning, optimisation or system-dir flag`\n\n### Accepted\n- ObjC ARC: `-fobjc-arc`, `-fno-objc-arc`\n- PIC / ABI subset: `-fPIC`, `-fno-common`, `-fno-strict-aliasing`\n- Language standard: `-std=c99`, `-std=c11`, `-std=c17`, `-std=c23`, `-std=gnu99`, `-std=gnu11`, `-std=gnu17`, `-std=c++17`, `-std=c++20`\n- Macros: `-DFOO`, `-DDEBUG=1`, `-D_GNU_SOURCE`, `-D_POSIX_C_SOURCE=200809L`, `-DNDEBUG`, `-UDEBUG`\n- Optimization & debug: `-O0`, `-O1`, `-O2`, `-O3`, `-Os`, `-Oz`, `-g`\n- Warnings: `-Wall`, `-Wextra`, `-Werror`, `-Werror=unused-function`, `-Wno-unused-parameter`, `-Wno-deprecated-declarations`, `-Wstrict-prototypes`, `-w`\n- Threads: `-pthread`\n- Relative include dirs inside package: `-I.`, `-Isub`\n\n### Rejected\n- Visibility: `-fvisibility=hidden`, `-fvisibility=default`, `-fvisibility=internal`\n  (Note: `blood build --emit cdylib` already hides all non-`@export` symbols in the resulting `.dylib` — verified via `nm -gU`.)\n- ObjC/Clang extras: `-fobjc-exceptions`, `-fobjc-weak`, `-fobjc-arc-exceptions`, `-fobjc-link-runtime`, `-fblocks`, `-fmodules`, `-x`, `objective-c`\n- Codegen/ABI flags: `-fpic`, `-fPIE`, `-fpie`, `-fno-pie`, `-fno-exceptions`, `-fexceptions`, `-fno-rtti`, `-frtti`, `-fstrict-aliasing`, `-fwrapv`, `-fno-omit-frame-pointer`, `-ffunction-sections`, `-fdata-sections`, `-fno-stack-protector`, `-fstack-protector-strong`, `-ffast-math`, `-fno-fast-math`, `-funsigned-char`, `-fsigned-char`, `-fno-builtin`, `-fshort-enums`, `-fms-extensions`, `-fcolor-diagnostics`, `-pipe`, `-pedantic`\n- Debug variants: `-g0`, `-g2`, `-g3`, `-ggdb`, `-gline-tables-only`\n- Target / arch / deployment min: `-mmacosx-version-min=15.0`, `-mios-version-min=15.0`, `-target`, `-arch`, `-isysroot`, `-march=native`, `-mcpu=apple-m1`, `-mfpu=neon`, `-msse4.2`, `-mavx2`\n- Sanitizers / LTO / linker: `-fsanitize=address`, `-fno-sanitize=all`, `-flto`, `-Wl,--version-script`\n- External / multi-arg include flags: `-I/tmp`, `-isystem` (both standalone and paired with relative dir), `-include`\n\n## Blood `0.0.19` FFI Quirks Discovered\n\n1. `provide { std.Unsafe }` is forbidden outside `std` and the compiler (cannot be granted in `package.blood`). Raw pointer reads/writes belong in C shims.\n2. `pub extern const` is a syntax error (`expected service after extern`). Export C binary assets and constants through `extern service` functions.\n3. `@export` functions can directly declare `needs { pkg.ExternServiceC }` (without `@indirect`) and be wired cleanly into `cdylib` exports; intermediate helper functions declare `needs { ... }` instead of `provide { ... }`.\n4. `assert expr is .Some(v)` is rejected (`unsupported_pattern`); use `assert expr.is_some()` + `if expr is .Some(v) { ... }`.\n5. `cdylib` builds export only `@export(...)` symbols and the 5 `<rt-prefix>_*` runtime symbols (`thread_enter`, `thread_leave`, `last_trap_code`, `last_trap_msg`, `cdylib_last_trap`). Blood test executables may hide static C shim symbols from `dlsym`, whereas `dlopen` on self inside a `cdylib` resolves `@export` symbols cleanly.\n6. `.incbin` works inside C `__asm__(...)` when the asset directory is listed in `include_dirs` (e.g., `include_dirs: [\"c\"]`). Keep the `__asm__` block at the end of the TU (or use `.pushsection`/`.popsection` on ELF) so following C code stays in `.text`.\n",
+      "summary": "Reusable minimal C/ObjC shim layer for `zrowui` (Blood `0.0.19`).",
+      "readmeMarkdown": "# `zrowui_ffi_shims`\n\nReusable minimal C/ObjC shim layer for `zrowui` (Blood `0.0.19`).\n\n## Modules\n\n- `event_ring.{h,c}` / `event_ring.blood`: 256 KiB anonymous `mmap(MAP_ANON)` ring bracketed by `PROT_NONE` guard pages (`sysconf(_SC_PAGESIZE)`), non-blocking `AF_UNIX` `socketpair` doorbell (`FD_CLOEXEC`, `SO_NOSIGPIPE` on Darwin / `MSG_NOSIGNAL` on Linux), `shutdown(SHUT_WR)`, `drain_doorbell`, bounds-checked `write_u32`.\n- `dl_shim.{h,c}` / `dl_shim.blood`: `dlopen`/`dlsym`/`dlclose` with `RTLD_NODELETE`/`RTLD_NOLOAD`/`RTLD_FIRST`/`RTLD_LAZY`, self-pinning, thread-local `dlerror`, indirect call and extension vtable helpers (avoids Blood `@export` + `@indirect` restriction), and Mach-O `LC_UUID` (thin + fat64) / ELF64 LE `NT_GNU_BUILD_ID` readers.\n- `thread_shim.{h,c}` / `thread_shim.blood`: `pthread_create` with custom stack size and `enter`/`entry`/`leave` trampoline, `join`/`detach`, `is_main_thread`, `self_id`, `monotonic_ns`, `os_unfair_lock` (macOS; `pthread_mutex_t` fallback elsewhere), `pthread_mutex_t`, `pthread_cond_t`.\n- `incbin_shim.{h,c}` / `incbin_shim.blood` + `c/probe_asset.bin`: embeds binary assets with assembler `.incbin` resolved via `include_dirs: [\"c\"]` and exports them through `extern service IncbinShimC`.\n- `objc_probe.{h,m}` (macOS) / `objc_probe_stub.c` (Linux) / `objc_probe.blood`: real ARC Objective-C probe (`#if !__has_feature(objc_arc) #error`) linking `Foundation`, `AppKit`, `Metal`, `CoreText`, and `QuartzCore`.\n\n## Blood `0.0.19` `c_flags` Allowlist Findings\n\nError message when rejected:\n`'<flag>' is not allowed in 'c_flags': a path stays inside its package, and a flag is a language, macro, warning, optimisation or system-dir flag`\n\n### Accepted\n- ObjC ARC: `-fobjc-arc`, `-fno-objc-arc`\n- PIC / ABI subset: `-fPIC`, `-fno-common`, `-fno-strict-aliasing`\n- Language standard: `-std=c99`, `-std=c11`, `-std=c17`, `-std=c23`, `-std=gnu99`, `-std=gnu11`, `-std=gnu17`, `-std=c++17`, `-std=c++20`\n- Macros: `-DFOO`, `-DDEBUG=1`, `-D_GNU_SOURCE`, `-D_POSIX_C_SOURCE=200809L`, `-DNDEBUG`, `-UDEBUG`\n- Optimization & debug: `-O0`, `-O1`, `-O2`, `-O3`, `-Os`, `-Oz`, `-g`\n- Warnings: `-Wall`, `-Wextra`, `-Werror`, `-Werror=unused-function`, `-Wno-unused-parameter`, `-Wno-deprecated-declarations`, `-Wstrict-prototypes`, `-w`\n- Threads: `-pthread`\n- Relative include dirs inside package: `-I.`, `-Isub`\n\n### Rejected\n- Visibility: `-fvisibility=hidden`, `-fvisibility=default`, `-fvisibility=internal`\n  (Note: `blood build --emit cdylib` already hides all non-`@export` symbols in the resulting `.dylib` — verified via `nm -gU`.)\n- ObjC/Clang extras: `-fobjc-exceptions`, `-fobjc-weak`, `-fobjc-arc-exceptions`, `-fobjc-link-runtime`, `-fblocks`, `-fmodules`, `-x`, `objective-c`\n- Codegen/ABI flags: `-fpic`, `-fPIE`, `-fpie`, `-fno-pie`, `-fno-exceptions`, `-fexceptions`, `-fno-rtti`, `-frtti`, `-fstrict-aliasing`, `-fwrapv`, `-fno-omit-frame-pointer`, `-ffunction-sections`, `-fdata-sections`, `-fno-stack-protector`, `-fstack-protector-strong`, `-ffast-math`, `-fno-fast-math`, `-funsigned-char`, `-fsigned-char`, `-fno-builtin`, `-fshort-enums`, `-fms-extensions`, `-fcolor-diagnostics`, `-pipe`, `-pedantic`\n- Debug variants: `-g0`, `-g2`, `-g3`, `-ggdb`, `-gline-tables-only`\n- Target / arch / deployment min: `-mmacosx-version-min=15.0`, `-mios-version-min=15.0`, `-target`, `-arch`, `-isysroot`, `-march=native`, `-mcpu=apple-m1`, `-mfpu=neon`, `-msse4.2`, `-mavx2`\n- Sanitizers / LTO / linker: `-fsanitize=address`, `-fno-sanitize=all`, `-flto`, `-Wl,--version-script`\n- External / multi-arg include flags: `-I/tmp`, `-isystem` (both standalone and paired with relative dir), `-include`\n\n## Blood `0.0.19` FFI Quirks Discovered\n\n1. `provide { std.Unsafe }` is forbidden outside `std` and the compiler (cannot be granted in `package.blood`). Raw pointer reads/writes belong in C shims.\n2. `pub extern const` is a syntax error (`expected service after extern`). Export C binary assets and constants through `extern service` functions.\n3. `@export` functions can directly declare `needs { pkg.ExternServiceC }` (without `@indirect`) and be wired cleanly into `cdylib` exports; intermediate helper functions declare `needs { ... }` instead of `provide { ... }`.\n4. `assert expr is .Some(v)` is rejected (`unsupported_pattern`); use `assert expr.is_some()` + `if expr is .Some(v) { ... }`.\n5. `cdylib` builds export only `@export(...)` symbols and the 5 `<rt-prefix>_*` runtime symbols (`thread_enter`, `thread_leave`, `last_trap_code`, `last_trap_msg`, `cdylib_last_trap`). Blood test executables may hide static C shim symbols from `dlsym`, whereas `dlopen` on self inside a `cdylib` resolves `@export` symbols cleanly.\n6. `.incbin` works inside C `__asm__(...)` when the asset directory is listed in `include_dirs` (e.g., `include_dirs: [\"c\"]`). Keep the `__asm__` block at the end of the TU (or use `.pushsection`/`.popsection` on ELF) so following C code stays in `.text`.\n",
       "fileCount": 5,
       "types": [
         {
@@ -106766,7 +106769,7 @@
           ],
           "exportSym": null,
           "file": "pkg/pack/mobile.blood",
-          "line": 91
+          "line": 94
         },
         {
           "name": "load_pack_config",
@@ -106812,7 +106815,7 @@
           ],
           "exportSym": null,
           "file": "pkg/pack/mobile.blood",
-          "line": 96
+          "line": 99
         },
         {
           "name": "mobile_config_of",
@@ -159149,7 +159152,7 @@
           "name": "wipe_secret_bytes",
           "receiver": null,
           "signature": "pub fn wipe_secret_bytes(mut buf: Vec<u8>)",
-          "doc": "Zeroes a secret byte buffer via `std.mem.volatile_zero_slice` before clearing it. Kept as a dedicated helper (never inline inside `defer` per PORTING_GUIDE §3).",
+          "doc": "Zeroes a secret byte buffer via `std.mem.volatile_zero_slice` before clearing it. Kept as a dedicated helper (never inline inside `defer`).",
           "needs": [],
           "fails": [],
           "exportSym": null,
@@ -186733,7 +186736,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/wasm_runtime/runner.blood",
-              "line": 318
+              "line": 321
             },
             {
               "name": "mark_dirty",
@@ -186794,7 +186797,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/wasm_runtime/runner.blood",
-              "line": 335
+              "line": 338
             },
             {
               "name": "tick",
@@ -186811,13 +186814,13 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/wasm_runtime/runner.blood",
-              "line": 457
+              "line": 460
             },
             {
               "name": "wheel",
               "receiver": "WasmAppRunner",
-              "signature": "pub fn WasmAppRunner.wheel<S, Msg: std.Clone>(mut r: WasmAppRunner<S, Msg>, x: f32, y: f32, dx: f32, dy: f32, mods: i32, update_fn: fn(mut S, move Msg, move zrowui_ui.UiEvent)) needs { WasmBrowserC, zrowui_ffi_shims.ThreadShimC }",
-              "doc": "",
+              "signature": "pub fn WasmAppRunner.wheel<S, Msg: std.Clone>(mut r: WasmAppRunner<S, Msg>, x: f32, y: f32, dx: f32, dy: f32, mods: i32, update_fn: fn(mut S, move Msg, move zrowui_ui.UiEvent)) -> bool needs { WasmBrowserC, zrowui_ffi_shims.ThreadShimC }",
+              "doc": "Returns whether something here scrolled. If not, the page may.",
               "needs": [
                 "WasmBrowserC",
                 "zrowui_ffi_shims.ThreadShimC"
@@ -186825,7 +186828,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/wasm_runtime/runner.blood",
-              "line": 300
+              "line": 301
             }
           ]
         },
@@ -194166,7 +194169,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/session_events.blood",
-              "line": 116
+              "line": 120
             },
             {
               "name": "hover_at",
@@ -194210,7 +194213,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/session_events.blood",
-              "line": 157
+              "line": 161
             },
             {
               "name": "layout_only",
@@ -194262,7 +194265,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/session_events.blood",
-              "line": 59
+              "line": 63
             },
             {
               "name": "metal_device_lost",
@@ -194372,7 +194375,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/session_events.blood",
-              "line": 54
+              "line": 58
             },
             {
               "name": "next_wake_ns",
@@ -194567,7 +194570,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/session_events.blood",
-              "line": 137
+              "line": 141
             },
             {
               "name": "poll_native",
@@ -194788,7 +194791,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/session_events.blood",
-              "line": 62
+              "line": 66
             },
             {
               "name": "save_png",
@@ -194815,7 +194818,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/session_events.blood",
-              "line": 110
+              "line": 114
             },
             {
               "name": "scroll_progress_of",
@@ -194971,7 +194974,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/session_events.blood",
-              "line": 152
+              "line": 156
             },
             {
               "name": "set_text_scale",
@@ -195395,7 +195398,18 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/session_events.blood",
-              "line": 97
+              "line": 101
+            },
+            {
+              "name": "wheel_taken",
+              "receiver": "AppSession",
+              "signature": "pub fn AppSession.wheel_taken<Msg>(s: AppSession<Msg>) -> bool",
+              "doc": "Whether the last wheel given to `feed` moved a scroll area or a pan-zoom area. For a window inside something that scrolls itself, such as a canvas on a page: what is not taken here belongs to the page.",
+              "needs": [],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/zrowui_ui/session_events.blood",
+              "line": 55
             }
           ]
         },
@@ -210569,140 +210583,140 @@
       "usage": "zrowui help [flags]",
       "summary": "zrowui help subcommand.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1015
+      "line": 1017
     },
     {
       "name": "new",
       "usage": "zrowui new <dir> [--name <package>] [--no-skills] [--from <git-address>] [--rev <commit>]",
       "summary": "zrowui new subcommand.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1024
+      "line": 1026
     },
     {
       "name": "shot",
       "usage": "zrowui shot --scene <name> --out <frame.png> [--gpu auto|metal|vulkan|d3d12] [--json <dom.json>] [--width 400] [--height 300] [--fonts <dir>]",
       "summary": "Render a headless scene to PNG with optional DOM JSON and SHA-256 RGBA telemetry.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1026
+      "line": 1028
     },
     {
       "name": "record",
       "usage": "zrowui record --scene <name> --frames <N> --fps <60> [--gpu auto|metal|vulkan|d3d12] [--filmstrip <p>] [--y4m <p>] [--gif <p>] [--json <p>] [--width 400] [--height 300] [--fonts <dir>]",
       "summary": "Capture an N-frame scene animation to filmstrip PNG, lossless Y4M, animated GIF, and JSON manifest.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1028
+      "line": 1030
     },
     {
       "name": "audit",
       "usage": "zrowui audit --scene <name> [--json <audit.json>] [--width 400] [--height 300] [--fonts <dir>]",
       "summary": "Run automated layout, hit-target, A11y label, WCAG 2.1 contrast, and focus-trap checks on a scene.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1030
+      "line": 1032
     },
     {
       "name": "diff",
       "usage": "zrowui diff --a <a.png> --b <b.png> --heatmap <diff.png> [--tolerance 0]",
       "summary": "Compare two PNG renders with configurable tolerance and emit a magenta diff heatmap.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1032
+      "line": 1034
     },
     {
       "name": "replay",
       "usage": "zrowui replay --repro <file.zrepro> --frame <N> --out <frame.png> [--gpu auto|metal|vulkan|d3d12] [--fonts <dir>]",
       "summary": "Deterministically replay a .zrepro interaction bundle and render a target frame.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1034
+      "line": 1036
     },
     {
       "name": "bench",
       "usage": "zrowui bench --suite <all|name> --rounds <N> [--gpu auto|metal|vulkan|d3d12] [--warmups 2] [--width 400] [--height 300] [--json <p>] [--compare <base.json>] [--fonts <dir>]",
       "summary": "Run headless UI/engine benchmarks locally or on iOS, Android, and Linux devices with delta comparison.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1036
+      "line": 1038
     },
     {
       "name": "stalls",
       "usage": "zrowui stalls --log <stalls.log>",
       "summary": "Analyze main-thread stall logs and summarize slow spans.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1040
+      "line": 1042
     },
     {
       "name": "codegen",
       "usage": "zrowui codegen --out-dir <DIR>",
       "summary": "Emit TypeScript, C11, GLSL, Metal, and WGSL bindings from zrowui_abi and zrowui_vulkan_gen.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1042
+      "line": 1044
     },
     {
       "name": "ext-init",
       "usage": "zrowui ext-init --name <name> --out-dir <DIR> [--ext-id <id>]",
       "summary": "Scaffold a pure-Blood Extension ABI 1.5 plugin package and manifest.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1044
+      "line": 1046
     },
     {
       "name": "ext-codegen",
       "usage": "zrowui ext-codegen --manifest <path-or-dir> --out-dir <DIR> [--target ts|c|all] [--platform macos|windows|linux]",
       "summary": "Generate TypeScript (Bun/Solid) and C11 bindings from an Extension ABI plugin manifest or directory.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1046
+      "line": 1048
     },
     {
       "name": "install-skills",
       "usage": "zrowui install-skills [--dir <path>] [--llms]",
       "summary": "Install packaged Agent Skills and optional llms.txt guides into a project directory.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1048
+      "line": 1050
     },
     {
       "name": "llms",
       "usage": "zrowui llms [--full] [--out <path>]",
       "summary": "Emit compact llms.txt or complete llms-full.txt API reference to stdout or a file.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1050
+      "line": 1052
     },
     {
       "name": "run",
       "usage": "zrowui run <ios|android> [PACKAGE | --config <path>] [--device <name|id>] [--logs] [--release] [--headless] [--engine <dir>] [-- ARGS...]",
       "summary": "Build, install, and launch an iOS or Android app package on a device, simulator, or emulator.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1052
+      "line": 1054
     },
     {
       "name": "pack",
       "usage": "zrowui pack <ios|android> [PACKAGE | --config <path>] [--out <dir>] [--simulator] [--engine <dir>] | zrowui pack --config <path> [--platform macos|windows] [--arch x64|arm64] [--profile local|canary|stable] [--out <dir>] [--identity <cert> | --ad-hoc] [--no-build] [--dry-run]",
       "summary": "Package a desktop (macOS/Windows) or mobile (iOS/Android) application bundle.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1054
+      "line": 1056
     },
     {
       "name": "install-local",
       "usage": "zrowui install-local --config <path> [--profile local|canary|stable] [--dest /Applications] [--identity <cert> | --ad-hoc] [--open] [--no-build] [--dry-run]",
       "summary": "Build, sign, and install a macOS app bundle locally (for example into /Applications).",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1058
+      "line": 1060
     },
     {
       "name": "dmg",
       "usage": "zrowui dmg --config <path> --app <path.app> --out <path.dmg> [--identity <cert> | --ad-hoc] [--dry-run]",
       "summary": "Create and optionally sign a macOS DMG installer from a built .app bundle.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1060
+      "line": 1062
     },
     {
       "name": "release",
       "usage": "zrowui release --config <path> --channel <canary|stable> [--profile <name>] [--build-num <N>] [--version <v>] [--out <dir>] [--component <id|all>]... [--notes <file>] [--notarize] [--upload] [--dmg] [--no-build] [--identity <cert> | --ad-hoc] [--dry-run]",
       "summary": "Build, package, optionally notarize, and assemble channel release artifacts.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1062
+      "line": 1064
     },
     {
       "name": "assets",
       "usage": "zrowui assets --config <path> --platform <macos|windows|linux|ios|android|all> --out <dir> [--profile <name>]",
       "summary": "Generate platform icon and asset catalogs for macOS, Windows, Linux, iOS, or Android.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1064
+      "line": 1066
     }
   ],
   "platforms": [

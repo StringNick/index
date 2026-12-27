@@ -7,7 +7,7 @@ import { alike, buildIndex, search, type Entry } from './search';
 import type { Docs } from './types';
 
 /** Shown before anything is typed. */
-const FIRST = ['quickstart', 'guide/zrowui-blood', 'guide/zrowui-style', 'packages', 'cli'];
+const FIRST = ['quickstart', 'guide/zrowui', 'guide/zrowui-style', 'packages', 'cli'];
 
 /** Search over everything. It opens with / or Cmd+K, and the arrow keys walk through what it finds. */
 export class SearchBox {

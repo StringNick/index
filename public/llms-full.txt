@@ -1,6 +1,8 @@
 # zrowui — Full Reference (`llms-full.txt`)
 
 > Self-contained, verbatim-verified API and architecture reference for `zrowui` (Blood 0.0.23). Every symbol below matches the live Blood store (`blood map --sig ...`), `app/zrowui_cli/main.blood`, `pkg/root_abi/`, and `workspace.blood`.
+>
+> Site: https://ui.zrow.dev. Documentation: https://ui.zrow.dev/docs/.
 
 ---
 
@@ -563,6 +565,7 @@ pub fn view_json_encode<Msg>(title: str, tree: View<Msg>) -> str
 - `.cursor_kind()`: The cursor for where the pointer is, in the numbers of `ZROWUI_CURSOR_*`: what the nodes ask for, else a hand over a link and an I-beam over text that can be selected.
 - `.feed(ev: HostInput)`: Feeds one host event through the engine.
 - `.note_wheel()`: For an app that moves a list itself when the wheel turns, instead of giving the event to `feed`: call it with every such event, or the rows that pass under the pointer light up one after the other.
+- `.wheel_taken()`: Whether the last wheel given to `feed` moved a scroll area or a pan-zoom area.
 - `.next_delivery()`: The next message with what happened, `.None` when nothing is left.
 - `.mark_handled()`: The app acted on the message last handed out: a key goes no further and types nothing.
 - `.run(cmd: UiCmd)`: Returns whether the node was there to do it.
@@ -804,11 +807,11 @@ pub fn render_ext_artifacts(spec: ExtPluginSpec, target: ExtEmitTarget) -> Vec<E
 pub fn emit_ext_codegen(manifest_path: str, out_dir: str, target: ExtEmitTarget) -> Vec<str> needs { std.sys.Fs } fails { HarnessError }
 
 // skills_docs.blood & install_skills.blood
-pub fn skill_zrowui_blood_md() -> str
+pub fn skill_zrowui_md() -> str
 pub fn skill_zrowui_ai_devtools_md() -> str
 pub fn skill_zrowui_ts_md() -> str
 pub fn llms_txt(full: bool) -> str
-pub struct InstalledSkills // files, links, kept
+pub struct InstalledSkills // files, links, kept, removed, stale
 pub fn install_skills(base_dir: str, include_llms: bool) -> InstalledSkills needs { std.sys.Fs } fails { HarnessError }
 ```
 

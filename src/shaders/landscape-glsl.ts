@@ -1,4 +1,4 @@
-// The first run of zrow3 (`onboarding-scene.metal` in zrowui-blood), made quieter for a page with words on it: larger cells, no clouds, three
+// The first run of zrow3 (`onboarding-scene.metal` in zrowui), made quieter for a page with words on it: larger cells, no clouds, three
 // hills, one robot and a friend. The hill in front has the colour of the page, so the picture ends where the page begins.
 
 export const LANDSCAPE_FRAG_GLSL = `#version 300 es

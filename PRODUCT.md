@@ -1,8 +1,8 @@
-# zrowui-blood Web (zrowui-web)
+# The site of zrowui (ui.zrow.dev)
 
 ## Product Truth
-- **Subject:** `zrowui-blood`, a native GPU-accelerated UI engine written in pure Blood (`0.0.23`), targeting macOS (AppKit + Metal), Linux (Wayland + Vulkan), Windows (Win32 + D3D12/Vulkan), iOS (UIKit + Metal), Android (JNI + Vulkan), and WASM32 (Browser + WebGL2).
-- **Name:** the product is `zrowui`. `zrowui-blood` is the repository and appears only as an address.
+- **Subject:** `zrowui`, a native GPU-accelerated UI engine written in pure Blood (`0.0.23`), targeting macOS (AppKit + Metal), Linux (Wayland + Vulkan), Windows (Win32 + D3D12/Vulkan), iOS (UIKit + Metal), Android (JNI + Vulkan), and WASM32 (Browser + WebGL2).
+- **Name:** `zrowui`, the library, its command and its repository `github.com/zrowdev/zrowui` alike. The site is https://ui.zrow.dev.
 - **Audience:** Systems and UI engineers evaluating `zrowui` for native desktop, mobile, and web applications, plus AI coding agents using `llms.txt` and the `zrowui` command.
 - **Two Surfaces:**
   1. **Landing (`/`) — Persuade & Experience:** sells `zrowui`: anything can be built on it, and it is fast and small. The first screen has one claim, one action and a quiet evening scene. Then the page goes on like a presentation, one side of `zrowui` per block, each with something to touch or watch: live windows that scrolling turns (zrow3, a list of a million rows, five UI kits with their code), a studio that restyles four layouts, a wall of motions, the tools for coding agents, shaders with a live code field, a whole app in 34 lines, updates, measuring, phones, fuzzing and interface sounds, the measured numbers, and a film made with `zrowui` itself. The visitor resizes, pauses and stops every window. What a clip stages is said beside it.

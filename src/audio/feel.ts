@@ -1,5 +1,5 @@
 // Pure TypeScript WebAudio port of:
-// - zrowui-blood/pkg/feel/{sound,render,cues,mixer}.blood
+// - zrowui/pkg/feel/{sound,render,cues,mixer}.blood
 // - zrow3/packages/ui_settings/cues.blood
 
 export type FeelMode = 'more' | 'minimal' | 'off';

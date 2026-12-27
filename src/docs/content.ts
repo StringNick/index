@@ -23,7 +23,7 @@ export const GUIDE_GROUPS: PageGroup[] = [
       { page: 'overview', name: 'Overview', about: 'What zrowui is, the smallest app, and where to go next.' },
       { page: 'quickstart', name: 'Quickstart', about: 'Run a whole app from the repository, then add zrowui to a package of your own.' },
       guide(
-        'zrowui-blood',
+        'zrowui',
         'App and views',
         'How an app is put together, shown on a small task list.',
       ),

@@ -93,7 +93,7 @@ export function renderQuickstart(article: HTMLElement, symbols?: Symbols): void 
     `Everything comes from \`zrowui_ui\`. ${FIRST_FUNCTIONS.zrowui_ui
       .slice(1, 4)
       .map((n) => `\`${n}\``)
-      .join(', ')} build the tree, a \`Style\` says how a node looks, and \`run\` opens the window. The guide \`zrowui-blood\` builds a larger app step by step.`,
+      .join(', ')} build the tree, a \`Style\` says how a node looks, and \`run\` opens the window. The guide \`zrowui\` builds a larger app step by step.`,
   );
 
   h('Change it and look');

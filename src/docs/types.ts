@@ -1,4 +1,4 @@
-// The shape of public/docs/docs.json, as tools/gen_web_docs.py of zrowui-blood writes it.
+// The shape of public/docs/docs.json, as tools/gen_web_docs.py of zrowui writes it.
 
 export interface Source {
   file: string;

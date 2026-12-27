@@ -1,4 +1,4 @@
-// The words of `gl_render_effects`, written by `pack_frame_effects` in zrowui-blood (pkg/wasm_runtime/frame_effects.blood).
+// The words of `gl_render_effects`, written by `pack_frame_effects` in zrowui (pkg/wasm_runtime/frame_effects.blood).
 
 const VERSION = 1;
 const HEAD = 6;

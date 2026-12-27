@@ -1,6 +1,6 @@
-// Canonical zrowui-blood WASM32 Host ABI (v1).
+// Canonical zrowui WASM32 Host ABI (v1).
 // Shared single source of truth across:
-// - zrowui-blood WASM runtime (app/web_demo -> public/wasm/zrowui_demo.wasm)
+// - zrowui WASM runtime (app/web_demo -> public/wasm/zrowui_demo.wasm)
 // - zrow3 mock workbench (wasm-demo branch -> public/wasm/zrow3_workbench.wasm)
 // - zrowui-web WebGL2 instanced renderer & Canvas2D glyph host (src/wasm/host.ts)
 

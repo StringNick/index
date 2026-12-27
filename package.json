@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "packageManager": "bun@1.5.0",
-  "description": "Minimalist cosmic WebGPU landing page, live WASM demos, and Blood-sourced API docs for zrowui-blood",
+  "description": "Minimalist cosmic WebGPU landing page, live WASM demos, and Blood-sourced API docs for zrowui",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && bun scripts/prerender.ts",
@@ -14,8 +14,8 @@
     "check:site": "bun scripts/check-site.ts",
     "test:wasm": "bun scripts/test-wasm.ts",
     "measure:wasm": "bun scripts/measure-wasm.ts",
-    "gen:docs": "ROOT=$([ -f ../workspace.blood ] && echo .. || echo ../zrowui-blood); python3 \"$ROOT/tools/gen_web_docs.py\" --root \"$ROOT\" --out ./public/docs/docs.json --sync-public ./public",
-    "check:docs": "ROOT=$([ -f ../workspace.blood ] && echo .. || echo ../zrowui-blood); python3 \"$ROOT/tools/gen_web_docs.py\" --root \"$ROOT\" --out ./public/docs/docs.json --sync-public ./public --check"
+    "gen:docs": "ROOT=${ZROWUI:-$([ -d ../zrowui ] && echo ../zrowui || echo ../zrowui-blood)}; python3 \"$ROOT/tools/gen_web_docs.py\" --root \"$ROOT\" --out ./public/docs/docs.json --sync-public ./public",
+    "check:docs": "ROOT=${ZROWUI:-$([ -d ../zrowui ] && echo ../zrowui || echo ../zrowui-blood)}; python3 \"$ROOT/tools/gen_web_docs.py\" --root \"$ROOT\" --out ./public/docs/docs.json --sync-public ./public --check"
   },
   "devDependencies": {
     "happy-dom": "^21.0.4",

@@ -1,4 +1,4 @@
-// Canvas2D fallback renderer matching zrowui-blood's 64-byte Instance and 36-byte Batch ABI.
+// Canvas2D fallback renderer matching zrowui's 64-byte Instance and 36-byte Batch ABI.
 // Activates automatically when WebGL2 is unavailable (headless Chromium, VMs, software browsers).
 
 import { BATCH_STRIDE_BYTES, INSTANCE_STRIDE_BYTES } from './abi';

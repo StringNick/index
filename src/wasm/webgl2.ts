@@ -1,4 +1,4 @@
-// Faithful WebGL2 instanced renderer for zrowui-blood's 64-byte Instance and 36-byte Batch buffers.
+// Faithful WebGL2 instanced renderer for zrowui's 64-byte Instance and 36-byte Batch buffers.
 // Encodes Instance[] into an RGBA32UI data texture (4 texels/instance, 256 instances/row)
 // so vertex and fragment shaders can random-access KIND_EXT rows and clip chains without SSBOs.
 // Words, not floats: rows also hold flags, row numbers and coverage bytes, which a float texture may change.

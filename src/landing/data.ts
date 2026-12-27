@@ -22,7 +22,7 @@ export const AGENT_PROMPT = `Make a native app with zrowui, a UI framework for t
 2. Run: zrowui new my-app && cd my-app && blood pkg lock
    You get a small app that runs, a test, and the zrowui skills in .agents/skills.
    The first build takes a few minutes.
-3. Read AGENTS.md and the skill zrowui-blood before you write code.
+3. Read AGENTS.md and the skill zrowui before you write code.
    Without skills, read https://ui.zrow.dev/llms.txt
 4. After every change run blood test and look at the picture in .shots/app.png.
 
@@ -111,9 +111,9 @@ export const CLI_COMMANDS: { cmd: string; desc: string; example: string }[] = [
 ];
 
 export const SKILLS_LIST: string[] = [
+  'zrowui',
   'zrowui-abilities',
   'zrowui-ai-devtools',
-  'zrowui-blood',
   'zrowui-bluetooth',
   'zrowui-calendar',
   'zrowui-contacts',
@@ -149,7 +149,7 @@ export const SKILL_GROUPS: SkillGroup[] = [
   {
     label: 'Core UI',
     skills: [
-      'zrowui-blood',
+      'zrowui',
       'zrowui-style',
       'zrowui-input',
       'zrowui-motion',

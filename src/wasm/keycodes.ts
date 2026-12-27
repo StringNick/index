@@ -1,5 +1,5 @@
 // Exact KeyboardEvent.code -> zrowui_abi.KeyCode wire u16 map.
-// Generated directly from zrowui-blood/pkg/abi/key_codes.blood (KEY_CODE_COUNT = 165).
+// Generated directly from zrowui/pkg/abi/key_codes.blood (KEY_CODE_COUNT = 165).
 
 const KEY_CODE_NAMES: readonly string[] = [
   'Unidentified', 'Backquote', 'Backslash', 'BracketLeft', 'BracketRight', 'Comma',
