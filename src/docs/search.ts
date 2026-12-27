@@ -12,10 +12,10 @@ export function buildSearchIndex(bundle: DocsBundle): SearchHit[] {
   const hits: SearchHit[] = [
     {
       title: 'Quickstart & Skills',
-      subtitle: 'Remote Blood 0.0.23 .Git install, 22 agent skills, llms.txt & llms-full.txt',
+      subtitle: 'Remote Blood 0.0.23 .Git install, agent skills, llms.txt & llms-full.txt',
       kind: 'Overview',
       route: '#quickstart',
-      haystack: 'quickstart install remote pkg blood pkg add git package.blood grant skills 22 llms.txt llms-full.txt',
+      haystack: 'quickstart install remote pkg blood pkg add git package.blood grant skills llms.txt llms-full.txt',
     },
     {
       title: 'Upgrade Notes (UPGRADE.txt)',

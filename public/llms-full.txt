@@ -436,9 +436,9 @@ pub fn view_json_encode<Msg>(title: str, tree: View<Msg>) -> str
 - `.on_scroll(msg: Msg)`: The scroll offset changed, or the area opened at another place than its start: `ev.scroll_y`, `ev.max_y`.
 - `.on_scroll_edge(msg: Msg)`: The area reached or left its start or end: `ev.at_start`, `ev.at_end`.
 - `.on_wheel(msg: Msg)`: Wheel or trackpad over the node: `ev.delta_y`.
-- `.on_key(chord: str, msg: Msg)`: One exact chord, `"Escape"` or `"Meta+Shift+K"`.
-- `.map(f: fn(A) -> B)`: Lifts a child's view into the parent's message type, every handler included.
-- `.map_env(env: E, f: fn(E, A) -> B)`: `map` with a value the closure needs, a row id for instance.
+- `.on_key(chord: str, msg: Msg)`: One exact chord, `"Escape"`, `"Mod+K"`, or `"Meta+Shift+K"`.
+- `.map(f: fn(move A) -> B)`: Lifts a child's view into the parent's message type, moving every handler message so non-`Copy` `Msg` enums work without cloning.
+- `.map_env(env: E, f: fn(E, move A) -> B)`: `map` with a shared context value passed alongside each moved handler message.
 - `.new(kind: ViewKind)`
 - `.from_single(n: ViewNode<Msg>)`
 - `.root_node()`
@@ -466,6 +466,8 @@ pub fn view_json_encode<Msg>(title: str, tree: View<Msg>) -> str
 - `.with_vector(key: str, bytes: Vec<u8>, tint: Option<Color>)`
 - `.with_vector_tint(tint: Option<Color>)`
 - `.with_image(image_id: u64)`: Attaches an uploaded GPU image handle (`AppSession.upload_image_rgba`) via sparse `ViewExtras` (`PROP_IMAGE`).
+- `.with_id(id: str)`: Sets both `key` and `test_id` to `id` in one call.
+- `.with_background_gradient(from: [f32; 2], to: [f32; 2], stops: [GradientStop])`: Attaches a multi-stop linear background gradient (2..=32 stops) stored sparsely in `ViewExtras` (0 inline bytes on `Style`).
 - `.on_click(msg: Msg)`
 - `.on_hover(msg: Msg)`
 - `.on_hover_end(msg: Msg)`
@@ -476,6 +478,7 @@ pub fn view_json_encode<Msg>(title: str, tree: View<Msg>) -> str
 - `.on_text_change(input_id: u32, msg: Msg)`
 - `.child()`
 - `.with_children(cs: Vec<View<Msg>>)`
+- `.with_underlay()`: Prepends an absolute-positioned underlay view inside a container or virtual list's scroll content space so it paints underneath rows in GPU scroll lockstep.
 
 **`AppSession`**
 
@@ -493,6 +496,9 @@ pub fn view_json_encode<Msg>(title: str, tree: View<Msg>) -> str
 - `.register_shader(name: str, msl: str)`: Registers a Metal fragment shader of the application for `LiveEffect.new(name, ..)`; see `EngineContext.register_effect`.
 - `.register_shader_hlsl(name: str, hlsl: str)`: Registers an HLSL fragment shader of the application for D3D12 on Windows.
 - `.register_shader_portable(name: str, msl: str, hlsl: str)`: Registers both Metal MSL and D3D12 HLSL fragment shader sources under `name`.
+- `.register_shader_body(name: str, body: str)`: Registers one shader written once for Metal and the browser: `body` is GLSL ES 3.00 with `vec4 effect(vec2 p)` and without a frame.
+- `.register_shader_sources(name: str, src: ShaderSources)`: Registers the texts of one shader, one per backend; "" where it has none.
+- `.shader_error()`: What the compiler said about the last registered shader it refused, "" when none was.
 - `.upload_image_rgba(width: u32, height: u32, rgba: [u8])`: Uploads raw RGBA8 pixels (`width * height * 4` bytes) for use with `image_view` / `View.with_image`.
 - `.update_image_rgba(image_id: u64, width: u32, height: u32, rgba: [u8])`: Replaces the RGBA8 pixels of an already-uploaded image handle in place, reusing CPU buffer capacity and cached GPU texture when size matches.
 - `.free_image(image_id: u64)`: Frees an uploaded image's CPU payload, resource handle, and cached GPU texture.
@@ -502,6 +508,7 @@ pub fn view_json_encode<Msg>(title: str, tree: View<Msg>) -> str
 - `.layout_only_hb()`
 - `.present_layer(laid_out: bool, mode: PresentMode, mut capture: [u8])`: Draws one frame on the bound window layer, with everything the views ask for.
 - `.step_frame()`: Computes Flexbox/Grid layout and renders on the configured GPU backend (Metal, D3D12, or Vulkan) into `s.last_rgba`.
+- `.step_frame_laid_out(laid_out: bool)`: Like `step_frame`, skipping a redundant HarfBuzz layout pass when `laid_out == true` (caller already ran `layout_only_hb`).
 - `.box_of_test_id(test_id: str)`: Window box of a node as it is drawn, scrolled areas included.
 - `.node_rect(id: str)`: Last laid-out window-space rect of any mounted node looked up by `test_id` or `key`.
 - `.node_rect_by_handle(h: Handle)`: Last laid-out window-space rect of a mounted node handle.
@@ -560,6 +567,11 @@ pub fn view_json_encode<Msg>(title: str, tree: View<Msg>) -> str
 - `.mark_handled()`: The app acted on the message last handed out: a key goes no further and types nothing.
 - `.run(cmd: UiCmd)`: Returns whether the node was there to do it.
 - `.wants_text()`: The focus is on a node that takes typed text: the host turns the input method on.
+- `.scroll_content_offset(test_id: str)`: Current scroll content offset `(x, y)` in logical points for the scroll container with `test_id`, O(1).
+- `.has_active_modal_layer()`: Whether any live, non-disabled, non-inert modal or dismissible layer (`on_dismiss`, `with_focus_trap`, or open `modal`) is mounted, O(1).
+- `.pointer_feedback_stamp()`
+- `.set_reduced_motion(on: bool)`: Turns reduced motion on or off for the session (springs, FLIP `layout_id`, and live shader motion).
+- `.is_reduced_motion()`: Whether reduced motion is active for the session.
 - `.set_composing(on: bool)`: The host tells it when an input method starts and ends to compose.
 - `.field_text(id: str)`
 - `.input_value(input_id: u32)`: Text of the `text_input` with this number, empty when there is none.
@@ -571,7 +583,7 @@ pub fn view_json_encode<Msg>(title: str, tree: View<Msg>) -> str
 - `.wants_paste()`: A field waits for the text of the clipboard: answer with `paste` before the next event.
 - `.set_preedit(text: str, from: u32, to: u32)`: Text an input method shows in the focused field before it is final, `from..to` is what the method selects in it.
 - `.commit_preedit()`: The input method leaves its text as it is.
-- `.next_wake_ns()`: When a view changes by the clock alone, in ns of the frame clock: a caret blinks, a text shimmers again.
+- `.next_wake_ns()`: When a view changes by the clock alone, in ns of the frame clock: a caret blinks, a tooltip delay expires, a text shimmers again.
 - `.text_node(test_id: str)`: The text node of `test_id`: the view itself when it is a text, else the first text inside it.
 - `.text_offset_at(test_id: str, x: f32, y: f32)`: `sess.text_offset_at("composer", x, y)`: the place between two characters nearest to a window point.
 - `.text_lines(test_id: str)`: `sess.text_lines("composer")`: the wrapped lines from top to bottom, in window points.
@@ -588,6 +600,7 @@ pub fn view_json_encode<Msg>(title: str, tree: View<Msg>) -> str
 - `.virtual_sync(mut st: VirtualListState, list_id: str, row_id_prefix: str)`: Synchronizes viewport size, live engine scroll offset, variable row measurements, anchor stability, pending `scroll_to_index`, and `FollowEnd`.
 - `.virtual_sync_with_keys(mut st: VirtualListState, list_id: str, row_id_prefix: str, row_key: (u64) -> str)`: Like `virtual_sync`, using a caller-supplied `row_key` callback to resolve row `test_id`s.
 - `.virtual_mount_kept(mut st: VirtualListState, rebuild: () -> View<Msg>)`: Mounts a view built with `virtual_list_kept`, falling back once to a full build if any requested `kept()` row was absent from the reconciler tree.
+- `.virtual_grid_sync(mut st: VirtualGridState, grid_id: str)`: Synchronizes viewport, live scroll offset, and variable row heights for `VirtualGridState`.
 
 **`UiDriver`**
 

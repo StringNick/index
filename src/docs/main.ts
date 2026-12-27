@@ -147,7 +147,7 @@ function renderOverview(bundle: DocsBundle, article: HTMLElement): void {
   table.innerHTML = '<thead><tr><th>Section</th><th>Jump to</th></tr></thead>';
   const tbody = document.createElement('tbody');
   const links: [string, string, string][] = [
-    ['Quickstart & Skills', '#quickstart', 'Remote Blood 0.0.23 .Git install, 22 built-in agent skills & llms.txt'],
+    ['Quickstart & Skills', '#quickstart', `Remote Blood 0.0.23 .Git install, ${SKILLS_LIST.length} built-in agent skills & llms.txt`],
     ['Upgrade Notes (UPGRADE.txt)', '#upgrade', 'Per-version migration guides and raw UPGRADE.txt endpoint'],
     ['Core UI API', '#pkg/zrowui_ui', 'View, Style, AppSession, Reconciler, Theme'],
     ['CLI Reference', '#cli', 'All headless screenshot, audit, replay, codegen & release subcommands'],
@@ -682,7 +682,7 @@ function renderQuickstart(article: HTMLElement): void {
   const lead = document.createElement('p');
   lead.className = 'docs-lead';
   lead.textContent =
-    'Pin zrowui-blood as a remote Blood 0.0.23 Git dependency, install the 22 built-in agent skills, and pull verified LLM context files directly from this site.';
+    `Pin zrowui-blood as a remote Blood 0.0.23 Git dependency, install the ${SKILLS_LIST.length} built-in agent skills, and pull verified LLM context files directly from this site.`;
   article.appendChild(lead);
 
   const h2Remote = document.createElement('h2');
@@ -701,13 +701,13 @@ function renderQuickstart(article: HTMLElement): void {
   article.appendChild(notes);
 
   const h2Skills = document.createElement('h2');
-  h2Skills.textContent = 'Built-in Agent Skills (22)';
+  h2Skills.textContent = `Built-in Agent Skills (${SKILLS_LIST.length})`;
   article.appendChild(h2Skills);
 
   const skillLead = document.createElement('p');
   skillLead.className = 'docs-prose';
   skillLead.textContent =
-    'One command installs all 22 packaged skills into .agents/skills/ (symlinked to .claude/skills/) plus llms.txt. Library releases use zrowui-lib-release to publish per-version UPGRADE.txt and upgrades/vX.Y.Z.txt migration guides.';
+    `One command installs all ${SKILLS_LIST.length} packaged skills into .agents/skills/ (symlinked to .claude/skills/) plus llms.txt. Library releases use zrowui-lib-release to publish per-version UPGRADE.txt and upgrades/vX.Y.Z.txt migration guides.`;
   article.appendChild(skillLead);
   article.appendChild(
     createCodeBlock('Install skills & generate llms.txt', QUICKSTART_SNIPPETS.skills, 'sh'),
@@ -857,7 +857,7 @@ function renderUnavailable(article: HTMLElement): void {
   wrap.className = 'docs-table-wrap';
   const table = document.createElement('table');
   table.className = 'docs-table';
-  table.innerHTML = '<thead><tr><th>Packaged Agent Skills (22)</th><th>CLI Subcommands (18)</th></tr></thead>';
+  table.innerHTML = `<thead><tr><th>Packaged Agent Skills (${SKILLS_LIST.length})</th><th>CLI Subcommands (${CLI_COMMANDS.length})</th></tr></thead>`;
   const tbody = document.createElement('tbody');
   const rows = Math.max(SKILLS_LIST.length, CLI_COMMANDS.length);
   for (let i = 0; i < rows; i++) {
@@ -1084,6 +1084,14 @@ async function boot(): Promise<void> {
       el.classList.toggle('is-active', el.getAttribute('data-route') === hash);
     }
 
+    const safeDecode = (s: string): string => {
+      try {
+        return decodeURIComponent(s);
+      } catch {
+        return s;
+      }
+    };
+
     if (hash === '#overview' || hash === '#') {
       renderOverview(bundle, article);
     } else if (hash === '#quickstart') {
@@ -1091,17 +1099,17 @@ async function boot(): Promise<void> {
     } else if (hash === '#upgrade') {
       renderUpgrade(bundle, article);
     } else if (hash.startsWith('#guide/')) {
-      renderGuide(bundle, decodeURIComponent(hash.slice('#guide/'.length)), article);
+      renderGuide(bundle, safeDecode(hash.slice('#guide/'.length)), article);
     } else if (hash.startsWith('#pkg/')) {
-      const name = decodeURIComponent(hash.slice('#pkg/'.length));
+      const name = safeDecode(hash.slice('#pkg/'.length));
       const pkg = bundle.packages.find((p) => p.name === name);
       if (pkg) renderPackage(bundle, pkg, article);
       else renderMissingRoute(`Package "${name}"`, 'Choose a package from the sidebar.', article);
     } else if (hash.startsWith('#type/')) {
       const rest = hash.slice('#type/'.length);
       const slash = rest.indexOf('/');
-      const pkgName = slash >= 0 ? decodeURIComponent(rest.slice(0, slash)) : rest;
-      const typeName = slash >= 0 ? decodeURIComponent(rest.slice(slash + 1)) : '';
+      const pkgName = slash >= 0 ? safeDecode(rest.slice(0, slash)) : safeDecode(rest);
+      const typeName = slash >= 0 ? safeDecode(rest.slice(slash + 1)) : '';
       const pkg = bundle.packages.find((p) => p.name === pkgName);
       const t = pkg?.types.find((x) => x.name === typeName);
       if (pkg && t) renderType(bundle, pkg, t, article);

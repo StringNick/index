@@ -124,6 +124,7 @@ export const BENCH_TABS: BenchTableDef[] = [
     rows: [
       { cells: ['ASCII replace-1B-bytes (1 MiB B+tree)', '120.8 ns', '64.0 ns', '1.89× faster'], winCol: 3 },
       { cells: ['ASCII utf16-to-byte', '41.8 ns', '2.13 ns', '19.6× faster'], winCol: 3 },
+      { cells: ['ASCII type+delete-utf16', '241.5 ns', '241.5 ns', '1.00×, the same'] },
       { cells: ['Wide CJK replace-1B-utf16', '217.8 ns', '118.9–133.2 ns', '1.64×–1.83×'], winCol: 3 },
       { cells: ['Wide CJK utf16-to-byte', '81.5 ns', '57.3 ns', '1.42× faster'], winCol: 3 },
       { cells: ['Wide CJK type+delete-utf16', '435.6 ns', '360.9–364.1 ns', '1.20× faster'], winCol: 3 },
@@ -165,31 +166,9 @@ export const BENCH_TABS: BenchTableDef[] = [
       { cells: ['Standalone counter_demo binary', '—', '4.73 MiB', '−37.1% vs Zig dylib'], winCol: 3 },
       { cells: ['zstd_patch_from_decode (20×9.3 KB)', '—', '78.25 µs', '2,262.2 MiB/s'] },
     ],
-    note: 'Apple M1 Pro (10 cores, 32 GiB), macOS 27.0, Blood 0.0.19 --opt 3 --lto thin vs Zig 0.17.1 ReleaseSafe. Workspace now targets Blood 0.0.23.',
+    note: 'Apple M1 Pro (10 cores, 32 GiB), macOS 27.0, Blood 0.0.19 --opt 3 --lto thin vs Zig 0.17.1 ReleaseSafe. The engine has grown since: with Blood 0.0.23 the same build of counter_demo is 7.3 MiB.',
   },
 ];
-
-export const VIEW_SNIPPET = `pub struct Counter { pub value: i64 }
-
-@derive(Copy, Eq, Show)
-pub enum Msg { Add, Reset }
-
-pub fn update(mut s: Counter, move msg: Msg) {
-    match msg {
-        .Add => s.value += 1i64
-        .Reset => s.value = 0i64
-    }
-}
-
-pub fn view(s: Counter) -> zrowui_ui.View<Msg> {
-    let th = zrowui_ui.Theme.dark()
-    let ink = zrowui_ui.Style.new().color(th.text_primary)
-    zrowui_ui.row<Msg>(zrowui_ui.Style.new().gap(12.0f32), [
-        zrowui_ui.text<Msg>("\${s.value}", ink),
-        zrowui_ui.primary_button<Msg>(th, "Add", .Add),
-        zrowui_ui.secondary_button<Msg>(th, "Reset", .Reset),
-    ])
-}`;
 
 export const CLI_COMMANDS: { cmd: string; desc: string; example: string }[] = [
   { cmd: 'shot', desc: 'Headless PNG + DOM JSON + SHA-256 RGBA telemetry', example: 'zrowui-cli shot --scene counter --out frame.png --json dom.json --gpu auto' },
@@ -202,7 +181,7 @@ export const CLI_COMMANDS: { cmd: string; desc: string; example: string }[] = [
   { cmd: 'codegen', desc: 'Emit 8 TS / C11 / GLSL / Metal / WGSL SSOT files', example: 'zrowui-cli codegen --out-dir ./generated' },
   { cmd: 'ext-init', desc: 'Scaffold a pure-Blood Extension ABI 1.5 plugin package', example: 'zrowui-cli ext-init --name zrow-editor --out-dir ./zrow-editor' },
   { cmd: 'ext-codegen', desc: 'Emit modular Bun/Solid TS and C11 plugin bindings', example: 'zrowui-cli ext-codegen --manifest ./zrow-editor --out-dir ./zrow-editor/gen --target all' },
-  { cmd: 'install-skills', desc: 'Install 22 agent skills + optional llms.txt bundle', example: 'zrowui-cli install-skills --dir . --llms' },
+  { cmd: 'install-skills', desc: 'Install the agent skills + optional llms.txt bundle', example: 'zrowui-cli install-skills --dir . --llms' },
   { cmd: 'llms', desc: 'Generate compact or full llms.txt API index', example: 'zrowui-cli llms --full --out llms-full.txt' },
   { cmd: 'run', desc: 'Build and launch on iOS or Android device/simulator', example: 'zrowui-cli run ios --device simulator --logs' },
   { cmd: 'pack', desc: 'Bundle macOS/Windows/iOS/Android app artifacts', example: 'zrowui-cli pack --config zrowui.json --platform macos --arch arm64' },
@@ -216,6 +195,9 @@ export const SKILLS_LIST: string[] = [
   'zrowui-abilities',
   'zrowui-ai-devtools',
   'zrowui-blood',
+  'zrowui-bluetooth',
+  'zrowui-calendar',
+  'zrowui-contacts',
   'zrowui-diagnose',
   'zrowui-feel',
   'zrowui-film',
@@ -229,8 +211,10 @@ export const SKILLS_LIST: string[] = [
   'zrowui-lists',
   'zrowui-measure',
   'zrowui-motion',
+  'zrowui-nfc',
   'zrowui-phone',
   'zrowui-release',
+  'zrowui-sensors',
   'zrowui-style',
   'zrowui-tray',
   'zrowui-ts',
@@ -266,6 +250,10 @@ export const SKILL_GROUPS: SkillGroup[] = [
   {
     label: 'Film & Video',
     skills: ['zrowui-film', 'zrowui-film-app', 'zrowui-film-graphics', 'zrowui-film-sound'],
+  },
+  {
+    label: 'Phone Hardware & Data',
+    skills: ['zrowui-bluetooth', 'zrowui-calendar', 'zrowui-contacts', 'zrowui-nfc', 'zrowui-sensors'],
   },
   {
     label: 'Mobile & Release',

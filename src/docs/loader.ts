@@ -130,13 +130,27 @@ function normalizePackage(raw: unknown): DocPackage {
   const exportsList: DocFunc[] = Array.isArray(o.exports)
     ? o.exports.map(normalizeFunc)
     : allFns.filter((f) => Boolean(f.exported));
+  const exportKeys = new Set(exportsList.map((f) => `${f.name}:${f.file ?? ''}:${f.line ?? 0}`));
+  const functions = allFns.filter((f) => !exportKeys.has(`${f.name}:${f.file ?? ''}:${f.line ?? 0}`));
   const consts: DocConst[] = Array.isArray(o.consts || o.constants)
     ? ((o.consts || o.constants) as unknown[]).map((c) => {
         const co = (c && typeof c === 'object' ? c : {}) as RawObj;
+        let ty = str(co.type || co.ty);
+        let val = str(co.value);
+        const sig = str(co.signature);
+        if ((!ty || !val) && sig) {
+          const m = sig.match(/^\s*(?:pub\s+)?const\s+[A-Za-z0-9_]+\s*:\s*([^=]+?)\s*=\s*(.+)$/);
+          if (m) {
+            if (!ty) ty = m[1].trim();
+            if (!val) val = m[2].trim();
+          } else if (!val) {
+            val = sig;
+          }
+        }
         return {
           name: str(co.name),
-          type: str(co.type || co.ty) || undefined,
-          value: str(co.value || co.signature) || undefined,
+          type: ty || undefined,
+          value: val || undefined,
           doc: str(co.doc || co.description) || undefined,
           file: str(co.file || co.path) || undefined,
           line: num(co.line),
@@ -152,7 +166,7 @@ function normalizePackage(raw: unknown): DocPackage {
     readme: str(o.readmeMarkdown || o.readme || o.markdown || o.body) || undefined,
     fileCount: num(o.fileCount),
     types,
-    functions: allFns,
+    functions,
     consts,
     exports: exportsList,
   };

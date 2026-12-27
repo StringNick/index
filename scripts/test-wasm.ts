@@ -12,6 +12,9 @@ const EXPECTED_IMPORTS = [
   'env.text_raster_glyph',
 ];
 
+/** Modules built from a zrowui with shaders and pictures on the web ask for these too. */
+const EFFECT_IMPORTS = ['env.gl_compile_shader', 'env.gl_forget_shader', 'env.gl_render_effects'];
+
 const EXPECTED_EXPORTS = [
   '__blood_last_trap_ptr',
   '__wasm_call_ctors',
@@ -79,7 +82,7 @@ function sameList(actual: string[], expected: string[]): boolean {
   return true;
 }
 
-async function createHarness(fileName: string) {
+async function createHarness(fileName: string, expectedImports = EXPECTED_IMPORTS) {
   const fullPath = resolve(import.meta.dir, '..', 'public', 'wasm', fileName);
   const bytes = await Bun.file(fullPath).arrayBuffer();
   const mod = new WebAssembly.Module(bytes);
@@ -93,9 +96,9 @@ async function createHarness(fileName: string) {
 
   record(
     fileName,
-    'ABI imports (9 env.*)',
-    sameList(imports, EXPECTED_IMPORTS),
-    `${imports.length} imports${sameList(imports, EXPECTED_IMPORTS) ? '' : ` (got: ${imports.join(', ')})`}`,
+    `ABI imports (${expectedImports.length} env.*)`,
+    sameList(imports, expectedImports),
+    `${imports.length} imports${sameList(imports, expectedImports) ? '' : ` (got: ${imports.join(', ')})`}`,
   );
   record(
     fileName,
@@ -110,10 +113,32 @@ async function createHarness(fileName: string) {
   let drawn = 0;
   const cues: string[] = [];
   const logs: string[] = [];
+  // What the page's compiler was given, and what it answers: '' for a shader that is fine.
+  const shaders: string[] = [];
+  let shaderAnswer = '';
+  let effectWords: number[] = [];
 
   const env: WebAssembly.ModuleImports = {
     gl_upload_atlas: () => {},
     gl_upload_image: () => {},
+    gl_compile_shader: (_slot: number, ptr: number, len: number, logPtr: number, logCap: number) => {
+      shaders.push(decoder.decode(new Uint8Array(exports.memory.buffer, ptr, len)));
+      if (!shaderAnswer) return -1;
+      return encoder.encodeInto(shaderAnswer, new Uint8Array(exports.memory.buffer, logPtr, logCap)).written;
+    },
+    gl_forget_shader: () => {},
+    gl_render_effects: (
+      instPtr: number,
+      instCount: number,
+      batchPtr: number,
+      batchCount: number,
+      wordPtr: number,
+      wordCount: number,
+      ...rest: number[]
+    ) => {
+      effectWords = [...new Uint32Array(exports.memory.buffer, wordPtr, wordCount)];
+      (env.gl_render_frame as (...args: number[]) => void)(instPtr, instCount, batchPtr, batchCount, ...rest);
+    },
     gl_render_frame: (
       instPtr: number,
       instCount: number,
@@ -234,6 +259,11 @@ async function createHarness(fileName: string) {
     click,
     frame,
     drawn: () => drawn,
+    shaders,
+    answerShaders: (text: string) => {
+      shaderAnswer = text;
+    },
+    effectWords: () => effectWords,
     cues,
     logs,
   };
@@ -241,7 +271,7 @@ async function createHarness(fileName: string) {
 
 async function testDemoWasm(): Promise<void> {
   const name = 'zrowui_demo.wasm';
-  const h = await createHarness(name);
+  const h = await createHarness(name, [...EFFECT_IMPORTS, ...EXPECTED_IMPORTS].sort());
   const rc = h.exports.zrowui_wasm_init(960, 560, 1, 1);
   h.tick();
   const f0 = h.frame();
@@ -254,14 +284,14 @@ async function testDemoWasm(): Promise<void> {
 
   const sceneCounts: string[] = [];
   let scenesOk = true;
-  for (let scene = 0; scene < 4; scene++) {
+  for (let scene = 0; scene < 8; scene++) {
     h.exports.zrowui_wasm_command(1, scene);
     h.tick();
     const f = h.frame();
     sceneCounts.push(`s${scene}:${f.instCount}/${f.batchCount}`);
     if (f.instCount <= 0 || f.batchCount <= 0) scenesOk = false;
   }
-  record(name, '4 scenes render (SetScene 0..3)', scenesOk, sceneCounts.join(', '));
+  record(name, '8 scenes render (SetScene 0..7)', scenesOk, sceneCounts.join(', '));
 
   // Theme flip
   h.exports.zrowui_wasm_command(1, 0);
@@ -323,6 +353,30 @@ async function testDemoWasm(): Promise<void> {
     'Scene 3 text insert updates instances',
     s3After !== s3Before,
     `${s3Before} -> ${s3After}`,
+  );
+
+  // The shader lab gives the page one text for each shader it shows, and draws with an effect frame.
+  h.exports.zrowui_wasm_command(1, 4);
+  for (let i = 0; i < 4; i++) h.tick();
+  const words = h.effectWords();
+  record(
+    name,
+    'Scene 4 hands its shader to the page and draws it',
+    h.shaders.some((t) => t.startsWith('#version 300 es')) && words[0] === 1 && words[3] === 1 && words[4] > 0,
+    `${h.shaders.length} shaders, ${words[3]} shades, ${words[4]} steps`,
+  );
+
+  // An edit that does not compile leaves the last good picture: the frame still has its shade.
+  h.answerShaders("ERROR: 0:1: 'oops' : syntax error");
+  const given = h.shaders.length;
+  h.click(800, 200);
+  h.pushText('oops ');
+  for (let i = 0; i < 6; i++) h.tick();
+  record(
+    name,
+    'a broken edit reaches the compiler and keeps the picture',
+    h.shaders.length > given && h.shaders.slice(given).some((t) => t.includes('oops ')) && h.effectWords()[3] === 1,
+    `${h.shaders.length - given} more shaders compiled`,
   );
 }
 

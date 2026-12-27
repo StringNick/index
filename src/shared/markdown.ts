@@ -8,6 +8,7 @@ import { createCopyButton } from './dom';
 function isSafeHref(url: string): boolean {
   const trimmed = url.trim();
   if (!trimmed) return false;
+  if (trimmed.startsWith('//')) return false;
   if (trimmed.startsWith('#') || trimmed.startsWith('/') || trimmed.startsWith('./') || trimmed.startsWith('../')) {
     return true;
   }
@@ -56,7 +57,7 @@ function appendInline(parent: HTMLElement, text: string): void {
           if (isSafeHref(href)) {
             const a = document.createElement('a');
             a.href = href;
-            if (/^https?:\/\//.test(href)) {
+            if (/^(https?:)?\/\//i.test(href.trim())) {
               a.target = '_blank';
               a.rel = 'noopener noreferrer';
             }

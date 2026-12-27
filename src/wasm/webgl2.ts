@@ -3,10 +3,14 @@
 // so vertex and fragment shaders can random-access KIND_EXT rows and clip chains without SSBOs.
 
 import { BATCH_STRIDE_BYTES, INSTANCE_STRIDE_BYTES } from './abi';
+import { readFrameEffects } from './frame-effects';
 import type { ZrowuiRenderer } from './renderer';
+import { EffectDrawer, type Picture } from './webgl2-effects';
 
 const INST_PER_ROW = 256;
 const TEX_WIDTH = INST_PER_ROW * 4; // 1024 texels
+// `CLASS_REPLACE` of the engine: the picture takes the place of what is under it instead of lying over it.
+const CLASS_REPLACE = 256;
 
 const VERT_SRC = `#version 300 es
 precision highp float;
@@ -14,6 +18,9 @@ precision highp int;
 
 uniform sampler2D uInstTex;
 uniform vec2 uFrame;
+// The corner of the target in the frame, and -1 where its first row is the bottom one (the canvas of the page).
+uniform vec2 uOrigin;
+uniform float uUp;
 uniform int uFirstInst;
 
 out vec2 vP;
@@ -75,13 +82,13 @@ void main() {
       dot(vec3(mr.w, mrad.xy), vec3(p, 1.0)),
       dot(vec3(mrad.zw, mcol.x), vec3(p, 1.0))
     );
-    vec2 ndc = (q.xy / max(uFrame * q.z, vec2(1e-5))) * 2.0 - vec2(1.0);
-    gl_Position = vec4(ndc.x, -ndc.y, 0.0, 1.0);
+    vec2 ndc = ((q.xy - uOrigin * q.z) / max(uFrame * q.z, vec2(1e-5))) * 2.0 - vec2(1.0);
+    gl_Position = vec4(ndc.x, uUp * ndc.y, 0.0, 1.0);
     return;
   }
 
-  vec2 ndc = (p / max(uFrame, vec2(1.0))) * 2.0 - vec2(1.0);
-  gl_Position = vec4(ndc.x, -ndc.y, 0.0, 1.0);
+  vec2 ndc = ((p - uOrigin) / max(uFrame, vec2(1.0))) * 2.0 - vec2(1.0);
+  gl_Position = vec4(ndc.x, uUp * ndc.y, 0.0, 1.0);
 }
 `;
 
@@ -95,7 +102,10 @@ uniform sampler2D uColorAtlas;
 uniform sampler2D uImageTex;
 uniform vec2 uMaskSize;
 uniform vec2 uColorSize;
+// 0 no picture, 1 an uploaded one, 2 a layer of this frame with premultiplied colours.
 uniform int uUseImage;
+// Answer how much of the pixel the picture covers, to clear what it replaces.
+uniform bool uCover;
 
 in vec2 vP;
 in vec2 vTex;
@@ -206,6 +216,7 @@ void main() {
 
   vec4 c = vec4(0.0);
   float opacity = 1.0;
+  float covered = 0.0;
 
   if (hasExt) {
     vec4 er, erad, ecol, em;
@@ -343,8 +354,9 @@ void main() {
     } else if (isTemplate) {
       c = premul(vec4(color.rgb, color.a * sampleCol.a * cov));
     } else {
-      c = premul(sampleCol) * cov;
+      c = (uUseImage == 2 ? sampleCol : premul(sampleCol)) * cov;
     }
+    covered = cov;
   } else {
     discard;
   }
@@ -359,13 +371,18 @@ void main() {
       loadInst(r - 1, cr, crad, cc, cm);
       float cf = rectCoverage(vP, cr, crad);
       c *= cf;
-      if (c.a <= 0.001) discard;
+      covered *= cf;
+      if (max(c.a, covered) <= 0.001) discard;
       r = int(floatBitsToUint(cm.w) & 0x3FFFFFFFu);
     }
   }
 
   c *= opacity;
-  if (c.a <= 0.001) discard;
+  if (uCover) {
+    outColor = vec4(covered * opacity);
+    return;
+  }
+  if (c.a <= 0.001 && max(c.r, max(c.g, c.b)) <= 0.001) discard;
   outColor = c;
 }
 `;
@@ -437,7 +454,11 @@ export class ZrowuiWebGL2Renderer implements ZrowuiRenderer {
   private uColorAtlas: WebGLUniformLocation | null;
   private uImageTex: WebGLUniformLocation | null;
   private uFrame: WebGLUniformLocation | null;
+  private uOrigin: WebGLUniformLocation | null;
+  private uUp: WebGLUniformLocation | null;
+  private uCover: WebGLUniformLocation | null;
   private uFirstInst: WebGLUniformLocation | null;
+  private effects: EffectDrawer;
   private uMaskSize: WebGLUniformLocation | null;
   private uColorSize: WebGLUniformLocation | null;
   private uUseImage: WebGLUniformLocation | null;
@@ -492,10 +513,14 @@ export class ZrowuiWebGL2Renderer implements ZrowuiRenderer {
     this.uColorAtlas = gl.getUniformLocation(prog, 'uColorAtlas');
     this.uImageTex = gl.getUniformLocation(prog, 'uImageTex');
     this.uFrame = gl.getUniformLocation(prog, 'uFrame');
+    this.uOrigin = gl.getUniformLocation(prog, 'uOrigin');
+    this.uUp = gl.getUniformLocation(prog, 'uUp');
+    this.uCover = gl.getUniformLocation(prog, 'uCover');
     this.uFirstInst = gl.getUniformLocation(prog, 'uFirstInst');
     this.uMaskSize = gl.getUniformLocation(prog, 'uMaskSize');
     this.uColorSize = gl.getUniformLocation(prog, 'uColorSize');
     this.uUseImage = gl.getUniformLocation(prog, 'uUseImage');
+    this.effects = new EffectDrawer(gl, this.dummyImg);
   }
 
   uploadAtlas(
@@ -607,31 +632,81 @@ export class ZrowuiWebGL2Renderer implements ZrowuiRenderer {
     widthPx: number,
     heightPx: number,
   ): void {
-    const gl = this.gl;
-    gl.viewport(0, 0, widthPx, heightPx);
-    gl.disable(gl.DEPTH_TEST);
-    gl.disable(gl.CULL_FACE);
-    gl.disable(gl.SCISSOR_TEST);
-    gl.clearColor(clearR * clearA, clearG * clearA, clearB * clearA, clearA);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    this.clearCanvas([clearR * clearA, clearG * clearA, clearB * clearA, clearA], widthPx, heightPx);
+    const batches = this.takeFrame(memoryBuffer, instPtr, instCount, batchPtr, batchCount);
+    if (!batches) return;
+    this.drawBatches(batches, 0, batchCount, widthPx, heightPx, 0, 0, -1, (image) => {
+      const entry = this.images.get(image - 1) ?? this.images.get(image);
+      return entry ? { tex: entry.tex, layer: false } : null;
+    });
+  }
 
-    if (instCount <= 0 || batchCount <= 0) return;
-    const instBytes = instCount * INSTANCE_STRIDE_BYTES;
-    const batchBytes = batchCount * BATCH_STRIDE_BYTES;
-    if (instPtr + instBytes > memoryBuffer.byteLength || batchPtr + batchBytes > memoryBuffer.byteLength) {
+  renderEffects(
+    memoryBuffer: ArrayBuffer,
+    instPtr: number,
+    instCount: number,
+    batchPtr: number,
+    batchCount: number,
+    effectPtr: number,
+    effectCount: number,
+    clear: [number, number, number, number],
+    widthPx: number,
+    heightPx: number,
+  ): void {
+    const fx = readFrameEffects(memoryBuffer, effectPtr, effectCount);
+    const colour: [number, number, number, number] = [clear[0] * clear[3], clear[1] * clear[3], clear[2] * clear[3], clear[3]];
+    const batches = this.takeFrame(memoryBuffer, instPtr, instCount, batchPtr, batchCount);
+    if (!fx || !batches || fx.steps.length === 0) {
+      this.clearCanvas(colour, widthPx, heightPx);
+      if (!batches) return;
+      // Pictures without effects, or a plan the engine refused: the batches alone.
+      const pad = fx?.pad ?? 0;
+      this.drawBatches(batches, 0, batchCount, widthPx, heightPx, pad, pad, -1, (image) => {
+        const entry = this.images.get(fx?.pictures[image - 1] ?? 0);
+        return entry ? { tex: entry.tex, layer: false } : null;
+      });
       return;
     }
+    this.effects.run(fx, (id) => this.images.get(id)?.tex ?? null, colour, widthPx, heightPx, (first, end, w, h, x, y, pictures) =>
+      this.drawBatches(batches, first, Math.min(end, batchCount), w, h, x, y, 1, (image) => pictures[image - 1] ?? null),
+    );
+  }
 
-    // Upload instances into RGBA32F data texture (16 floats per instance = 4 texels).
+  compileShader(slot: number, source: string): string | null {
+    return this.effects.compile(slot, source);
+  }
+
+  forgetShader(slot: number): void {
+    this.effects.forget(slot);
+  }
+
+  private clearCanvas(colour: [number, number, number, number], widthPx: number, heightPx: number): void {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, widthPx, heightPx);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.clearColor(...colour);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+
+  /** Uploads the instances of a frame and answers a view of its batches, null when there is nothing to draw. */
+  private takeFrame(memoryBuffer: ArrayBuffer, instPtr: number, instCount: number, batchPtr: number, batchCount: number): DataView | null {
+    const gl = this.gl;
+    if (instCount <= 0 || batchCount <= 0) return null;
+    const instBytes = instCount * INSTANCE_STRIDE_BYTES;
+    const batchBytes = batchCount * BATCH_STRIDE_BYTES;
+    if (instPtr + instBytes > memoryBuffer.byteLength || batchPtr + batchBytes > memoryBuffer.byteLength) return null;
+
+    // RGBA32F data texture: 16 floats per instance = 4 texels.
     const rowsNeeded = Math.max(1, Math.ceil(instCount / INST_PER_ROW));
     const totalFloats = TEX_WIDTH * rowsNeeded * 4;
     if (this.instUploadBuf.length < totalFloats) {
       this.instUploadBuf = new Float32Array(totalFloats);
     }
     // Always construct a fresh view against memoryBuffer to stay safe across memory.grow().
-    const srcFloats = new Float32Array(memoryBuffer, instPtr, instCount * 16);
-    this.instUploadBuf.set(srcFloats, 0);
+    this.instUploadBuf.set(new Float32Array(memoryBuffer, instPtr, instCount * 16), 0);
 
+    gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.instTex);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     const slice = this.instUploadBuf.subarray(0, totalFloats);
@@ -641,9 +716,29 @@ export class ZrowuiWebGL2Renderer implements ZrowuiRenderer {
     } else {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_WIDTH, rowsNeeded, gl.RGBA, gl.FLOAT, slice);
     }
+    return new DataView(memoryBuffer, batchPtr, batchBytes);
+  }
 
+  /**
+   * Draws batches `first..end` into the bound framebuffer of `w` x `h`, whose corner stands at (`x`, `y`) of the frame.
+   * `up` is -1 for the canvas of the page and 1 for a texture whose first row is the top one.
+   */
+  private drawBatches(
+    dv: DataView,
+    from: number,
+    end: number,
+    w: number,
+    h: number,
+    x: number,
+    y: number,
+    up: 1 | -1,
+    picture: (image: number) => Picture | null,
+  ): void {
+    const gl = this.gl;
     gl.useProgram(this.prog);
     gl.bindVertexArray(this.vao);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.enable(gl.SCISSOR_TEST);
@@ -664,57 +759,67 @@ export class ZrowuiWebGL2Renderer implements ZrowuiRenderer {
     gl.bindTexture(gl.TEXTURE_2D, this.dummyImg);
     gl.uniform1i(this.uImageTex, 3);
 
-    gl.uniform2f(this.uFrame, widthPx, heightPx);
+    gl.uniform2f(this.uFrame, w, h);
+    gl.uniform2f(this.uOrigin, x, y);
+    gl.uniform1f(this.uUp, up);
+    gl.uniform1i(this.uCover, 0);
     gl.uniform2f(this.uMaskSize, this.maskAtlas.w, this.maskAtlas.h);
     gl.uniform2f(this.uColorSize, this.colorAtlas.w, this.colorAtlas.h);
 
-    const dv = new DataView(memoryBuffer, batchPtr, batchBytes);
-    for (let b = 0; b < batchCount; b++) {
+    for (let b = from; b < end; b++) {
       const off = b * BATCH_STRIDE_BYTES;
       const first = dv.getUint32(off + 0, true);
       const count = dv.getUint32(off + 4, true);
-      const sx = dv.getUint32(off + 8, true);
-      const sy = dv.getUint32(off + 12, true);
-      const sw = dv.getUint32(off + 16, true);
-      const sh = dv.getUint32(off + 20, true);
-      // pclass at off + 24, levels at off + 32
-      const imageId = dv.getUint32(off + 28, true);
-      if (count === 0 || sw === 0 || sh === 0) continue;
+      const left = Math.max(0, dv.getUint32(off + 8, true) - x);
+      const top = Math.max(0, dv.getUint32(off + 12, true) - y);
+      const right = Math.min(w, dv.getUint32(off + 8, true) + dv.getUint32(off + 16, true) - x);
+      const bottom = Math.min(h, dv.getUint32(off + 12, true) + dv.getUint32(off + 20, true) - y);
+      const pclass = dv.getUint32(off + 24, true);
+      const image = dv.getUint32(off + 28, true);
+      if (count === 0 || right <= left || bottom <= top) continue;
+      gl.scissor(left, up < 0 ? h - bottom : top, right - left, bottom - top);
 
-      const syGl = Math.max(0, heightPx - (sy + sh));
-      gl.scissor(sx, syGl, sw, sh);
-
-      if (imageId > 0) {
-        const entry = this.images.get(imageId - 1) ?? this.images.get(imageId);
-        if (entry) {
-          gl.activeTexture(gl.TEXTURE3);
-          gl.bindTexture(gl.TEXTURE_2D, entry.tex);
-          gl.uniform1i(this.uUseImage, 1);
-        } else {
-          gl.uniform1i(this.uUseImage, 0);
-        }
-      } else {
-        gl.uniform1i(this.uUseImage, 0);
+      const shown = image > 0 ? picture(image) : null;
+      if (shown) {
+        gl.activeTexture(gl.TEXTURE3);
+        gl.bindTexture(gl.TEXTURE_2D, shown.tex);
       }
-
+      gl.uniform1i(this.uUseImage, shown ? (shown.layer ? 2 : 1) : 0);
       gl.uniform1i(this.uFirstInst, first);
+      if (shown?.layer && (pclass & CLASS_REPLACE) !== 0) {
+        // The layer holds what was under it already: take that away where it covers, then add the layer.
+        gl.uniform1i(this.uCover, 1);
+        gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+        gl.uniform1i(this.uCover, 0);
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        continue;
+      }
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
     }
 
+    // A layer drawn here may be drawn into next: nothing stays bound to it.
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, null);
     gl.disable(gl.SCISSOR_TEST);
     gl.disable(gl.BLEND);
   }
 
+  reset(): void {
+    this.effects.dispose();
+    for (const entry of this.images.values()) this.gl.deleteTexture(entry.tex);
+    this.images.clear();
+  }
+
   dispose(): void {
     const gl = this.gl;
+    this.reset();
     gl.deleteTexture(this.instTex);
     gl.deleteTexture(this.maskAtlas.tex);
     gl.deleteTexture(this.colorAtlas.tex);
     gl.deleteTexture(this.dummyImg);
-    for (const entry of this.images.values()) {
-      gl.deleteTexture(entry.tex);
-    }
-    this.images.clear();
     gl.deleteVertexArray(this.vao);
     gl.deleteProgram(this.prog);
   }

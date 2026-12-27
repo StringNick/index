@@ -2,6 +2,7 @@
 // Activates automatically when WebGL2 is unavailable (headless Chromium, VMs, software browsers).
 
 import { BATCH_STRIDE_BYTES, INSTANCE_STRIDE_BYTES } from './abi';
+import { readFrameEffects } from './frame-effects';
 import type { ZrowuiRenderer } from './renderer';
 
 const HAS_EXT_BIT = 0x80000000;
@@ -104,6 +105,9 @@ export class ZrowuiCanvas2DRenderer implements ZrowuiRenderer {
   private tintCanvas: HTMLCanvasElement;
   private tintCtx: CanvasRenderingContext2D;
   private clipStack: number[] = [];
+  /** Where the frame of `renderEffects` begins in its batches, and the ids of its pictures. */
+  private corner = 0;
+  private pictures: Uint32Array | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext('2d', { alpha: false });
@@ -328,6 +332,7 @@ export class ZrowuiCanvas2DRenderer implements ZrowuiRenderer {
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = rgbaCss(clearR, clearG, clearB, clearA);
     ctx.fillRect(0, 0, widthPx, heightPx);
+    ctx.setTransform(1, 0, 0, 1, -this.corner, -this.corner);
 
     if (instCount <= 0 || batchCount <= 0) return;
     const instBytes = instCount * INSTANCE_STRIDE_BYTES;
@@ -352,7 +357,11 @@ export class ZrowuiCanvas2DRenderer implements ZrowuiRenderer {
       const imageId = dv.getUint32(off + 28, true);
       if (count === 0 || sw === 0 || sh === 0) continue;
 
-      const batchImg = imageId > 0 ? this.images.get(imageId - 1) ?? this.images.get(imageId) : undefined;
+      const batchImg = this.pictures
+        ? this.images.get(this.pictures[imageId - 1] ?? 0)
+        : imageId > 0 ? this.images.get(imageId - 1) ?? this.images.get(imageId) : undefined;
+      // A layer of the frame: nothing has drawn it here.
+      if (this.pictures && imageId > 0 && !batchImg) continue;
 
       ctx.save();
       ctx.beginPath();
@@ -698,7 +707,38 @@ export class ZrowuiCanvas2DRenderer implements ZrowuiRenderer {
     }
   }
 
-  dispose(): void {
+  /** Without WebGL there are no shaders: the views of the frame are drawn, its effects are left out. */
+  renderEffects(
+    memoryBuffer: ArrayBuffer,
+    instPtr: number,
+    instCount: number,
+    batchPtr: number,
+    batchCount: number,
+    effectPtr: number,
+    effectCount: number,
+    clear: [number, number, number, number],
+    widthPx: number,
+    heightPx: number,
+  ): void {
+    const fx = readFrameEffects(memoryBuffer, effectPtr, effectCount);
+    this.corner = fx?.pad ?? 0;
+    this.pictures = fx?.pictures ?? null;
+    this.renderFrame(memoryBuffer, instPtr, instCount, batchPtr, batchCount, ...clear, widthPx, heightPx);
+    this.corner = 0;
+    this.pictures = null;
+  }
+
+  compileShader(): string | null {
+    return 'this browser has no WebGL 2, so shaders are not drawn';
+  }
+
+  forgetShader(): void {}
+
+  reset(): void {
     this.images.clear();
+  }
+
+  dispose(): void {
+    this.reset();
   }
 }

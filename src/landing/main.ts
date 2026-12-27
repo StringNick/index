@@ -1,43 +1,22 @@
-import { CosmicEngine } from '../shaders/cosmic-engine';
+import { Landscape } from '../shaders/landscape';
+import { feel } from '../audio/feel';
 import { bindFeelDelegation, createCodeBlock, createCopyButton, createSoundToggle } from '../shared/dom';
-import { BENCH_TABS, QUICKSTART_SNIPPETS, REPO_URL, TARGET_ROWS, VIEW_SNIPPET } from './data';
-import { formatBytes, LIST_SCENE, mountDemoStudio, type DemoStudio } from './demo-studio';
+import { mountClip, type Clip } from './clip';
+import { QUICKSTART_SNIPPETS, REPO_URL, SKILLS_LIST, TARGET_ROWS } from './data';
+import { mountDemoStudio, mountWindow, SHADER_LAB, STUDIO } from './demo-studio';
+import { el, link, section } from './dom';
 import { mountFilm } from './film-player';
-import measured from './measured.json';
-
-type Child = Node | string;
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  cls: string,
-  ...kids: Child[]
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  node.append(...kids);
-  return node;
-}
-
-function link(href: string, text: string, cls = ''): HTMLAnchorElement {
-  const a = el('a', cls, text);
-  a.href = href;
-  return a;
-}
-
-function section(id: string, title: string, ...kids: Child[]): HTMLElement {
-  const h = el('h2', '', title);
-  h.id = `${id}-title`;
-  const s = el('section', `part part-${id}`, h, ...kids);
-  s.id = id;
-  s.setAttribute('aria-labelledby', h.id);
-  return s;
-}
+import HELLO from './hello.blood?raw';
+import { buildSpeed } from './speed';
+import { mountWall } from './wall';
 
 function buildNav(): HTMLElement {
   const nav = el(
     'nav',
     'top-links',
-    link('#demo', 'Demo'),
+    link('#demo', 'Demos'),
+    link('#shaders', 'Shaders'),
+    link('#agents', 'For AI'),
     link('#speed', 'Speed'),
     link('./docs/', 'Docs'),
     link(REPO_URL, 'GitHub'),
@@ -50,176 +29,210 @@ function buildNav(): HTMLElement {
 function buildHero(): HTMLElement {
   const tryIt = link('#demo', 'Try it here', 'btn-primary');
   const docs = link('./docs/#quickstart', 'Read the quickstart', 'hero-docs');
-  return el(
+  const words = el(
     'div',
-    'hero',
+    'hero-words',
     el('h1', '', 'The UI engine for apps that feel instant'),
     el(
       'p',
       'hero-lead',
-      'Build any interface in one language and draw it on the GPU. A whole native app is 4.7 MiB, and it draws nothing while nothing changes.',
+      'Build any interface in one language and draw it on the GPU. A whole native app is 5.4 MiB, and it draws nothing while nothing changes.',
     ),
     el('div', 'hero-actions', tryIt, docs),
   );
+  const hero = el('div', 'hero', words);
+  // The evening goes by while the page is scrolled, as it does from step to step in the first run of zrow3.
+  const scene = new Landscape(hero);
+  const evening = () => {
+    scene.phase = 2 + Math.min(1, Math.max(0, window.scrollY / hero.offsetHeight) * 1.25);
+    scene.refresh();
+  };
+  window.addEventListener('scroll', evening, { passive: true });
+  evening();
+  return hero;
 }
 
-function buildList(studio: DemoStudio): HTMLElement {
-  const open = el('button', 'btn-secondary', 'Scroll the long list');
-  open.type = 'button';
-  open.addEventListener('click', () => studio.showScene(LIST_SCENE));
+/** A live window as wide as the page. */
+function wide(slide: Parameters<typeof mountWindow>[0]): HTMLElement {
+  const win = mountWindow(slide);
+  const stage = el('div', 'lab', win.root);
+  new IntersectionObserver(([e]) => win.setFront(e.isIntersecting), { threshold: 0.2 }).observe(stage);
+  return stage;
+}
 
-  // The whole list as one column, and the window on it. True to its rule, not to its scale: the lit part would be too thin to see.
-  const strip = el('div', 'strip');
-  strip.setAttribute('aria-hidden', 'true');
-  for (let i = 0; i < 64; i++) strip.appendChild(el('i', i >= 27 && i < 37 ? 'is-built' : ''));
-
+function buildStudio(): HTMLElement {
   return section(
-    'lists',
-    'A million rows. The tree holds a few dozen.',
-    el(
-      'div',
-      'split',
-      el(
-        'div',
-        'prose',
-        el(
-          'p',
-          '',
-          'A list builds the rows in sight and a few around them. The rest are a number. That holds for chat, logs, tables and code, with rows of any height.',
-        ),
-        el(
-          'p',
-          '',
-          'zrow3 above has a log of 200,000 lines open beside the session. The long list goes up to a million. Both count the rows they have built while you scroll.',
-        ),
-        open,
-        el(
-          'p',
-          'fine',
-          'Measured in this page on an Apple M1 Pro. A frame of the long list takes 0.5 ms of processor time while it scrolls, with 1,000 rows and with 1,000,000.',
-        ),
-      ),
-      strip,
-    ),
+    'studio',
+    'Make it look like yours',
+    el('p', 'part-lead', 'Corners, room, colour and motion are values of a style, not a theme to fight. Pick a look, move the sliders, turn the pages. The Blood code goes along.'),
+    wide(STUDIO),
   );
 }
 
-interface Pair {
-  what: string;
-  ours: number;
-  theirs: number;
-  unit: string;
+function buildMotion(): HTMLElement {
+  return section(
+    'motion',
+    'Everything can move',
+    el('p', 'part-lead', 'Springs, loops, panels that open, things that travel to another place. A motion that is turned round halfway keeps its speed. Press a tile.'),
+    mountWall(),
+    el('p', 'fine', 'All seven tiles are one zrowui view, drawn live. The line under each name is the call that makes it move.'),
+  );
 }
 
-// Mode 2 against Mode 0 of BENCHMARKS_ZIG_VS_BLOOD.md, section D. The frame is the slower end of the range that is recorded there.
-const AGAINST: Pair[] = [
-  { what: 'First frame', ours: 35.73, theirs: 73.16, unit: 'ms' },
-  { what: 'Every frame after', ours: 0.393, theirs: 0.646, unit: 'ms' },
-  { what: 'Peak memory', ours: 30.4, theirs: 67.3, unit: 'MiB' },
-];
-
-function buildSpeed(): HTMLElement {
-  const table = el('table', 'pairs');
-  table.innerHTML =
-    '<caption class="sr-only">The same counter app, lower is better</caption><thead><tr><th scope="col">The same counter app</th><th scope="col">zrowui</th><th scope="col">Zig engine with Bun</th></tr></thead>';
-  const body = el('tbody', '');
-  for (const p of AGAINST) {
-    const cell = (v: number, cls: string) => {
-      const bar = el('i', `bar ${cls}`);
-      bar.style.width = `${(v / p.theirs) * 100}%`;
-      return el('td', '', el('span', '', `${v} ${p.unit}`), bar);
-    };
-    const head = el('th', '', p.what);
-    head.scope = 'row';
-    body.append(el('tr', '', head, cell(p.ours, 'bar-ours'), cell(p.theirs, 'bar-theirs')));
-  }
-  table.append(body);
-
-  const more = el('details', 'more', el('summary', '', 'All measurements'));
-  for (const tab of BENCH_TABS) {
-    const t = el('table', 'bench');
-    t.append(el('caption', '', tab.label));
-    const hr = el('tr', '');
-    for (const h of tab.headers) {
-      const th = el('th', h.num ? 'num' : '', h.text);
-      th.scope = 'col';
-      hr.append(th);
-    }
-    const tb = el('tbody', '');
-    for (const r of tab.rows) {
-      tb.append(el('tr', '', ...r.cells.map((c, i) => el('td', tab.headers[i]?.num ? 'num' : '', c))));
-    }
-    t.append(el('thead', '', hr), tb);
-    const wrap = el('div', 'bench-wrap', t);
-    wrap.tabIndex = 0;
-    wrap.setAttribute('role', 'region');
-    wrap.setAttribute('aria-label', tab.label);
-    more.append(wrap, el('p', 'fine', tab.note));
-  }
-
+function buildShaders(): HTMLElement {
   return section(
-    'speed',
-    'Half the wait, half the memory',
+    'shaders',
+    'Shaders that know where your hand is',
     el(
       'p',
       'part-lead',
-      'The engine began in Zig, driven from JavaScript. This is the same app before and after it moved to pure Blood.',
+      'In zrowui a shader is part of a view. The engine gives it a size, a clock, the pointer and what lies under it. Change the code and watch.',
     ),
-    table,
+    wide(SHADER_LAB),
     el(
       'p',
       'fine',
-      'Apple M1 Pro, macOS 27.0, Metal, 480 by 320 points. 20 warm-up frames, then the median of 50; the Zig row has 50 and 200. Blood 0.0.19 against Zig 0.17.1 with Bun 1.5.0.',
-    ),
-    more,
-  );
-}
-
-function buildWeight(): HTMLElement {
-  const row = (name: string, size: string, what: string) => el('div', '', el('dt', '', name), el('dd', 'weight-size', size), el('dd', 'weight-what', what));
-  return section(
-    'weight',
-    'Small enough to send in a message',
-    el(
-      'dl',
-      'weights',
-      row('A native Mac app', '4.7 MiB', 'The whole program. It needs no browser, no JavaScript and no runtime beside it.'),
-      row('zrow3 in this page', formatBytes(measured.wasm.zrow3.brotli), 'The workbench above, with its transcript, editor colours and panes. Size with Brotli.'),
-      row('The component scenes', formatBytes(measured.wasm.gallery.brotli), 'The engine with layout, text, springs and lists. Size with Brotli.'),
+      'A Blood app draws all five in this page. The same shader text runs on Metal on a Mac. Windows takes its own HLSL text, and Linux and Android do not draw app shaders yet.',
     ),
   );
 }
 
-function buildAnything(): HTMLElement {
-  const film = el('div', 'film');
-  mountFilm(film);
+/** What an agent asks, and the command or call that answers. All of them run without a window. */
+const AGENT_TOOLS: [string, string, string][] = [
+  ['See it', 'zrowui-cli shot', 'A picture of the interface, with its tree as JSON beside it.'],
+  ['Watch it move', 'zrowui-cli record', 'A sheet of frames on a fixed clock.'],
+  ['Use it', 'sess.click_test_id("save")', 'Presses, keys, drags and text, inside the test.'],
+  ['Judge it', 'zrowui-cli audit', 'Contrast, missing labels, cut text, targets that overlap.'],
+  ['Repeat a bug', 'zrowui-cli replay', 'A recorded session gives the same bytes on every run.'],
+  ['Learn it', 'llms.txt', `${SKILLS_LIST.length} skills for a model that has never seen the framework.`],
+];
+
+function command(cmd: string): HTMLElement {
+  return el('div', 'command', el('code', '', cmd), createCopyButton(cmd));
+}
+
+function buildAgents(): HTMLElement {
+  const list = el('dl', 'tools');
+  for (const [what, call, why] of AGENT_TOOLS) list.append(el('div', '', el('dt', '', what), el('dd', '', why), el('dd', 'tools-call', el('code', '', call))));
   return section(
-    'anything',
-    'If you can picture it, you can draw it',
+    'agents',
+    'Your agent checks its own work',
     el(
       'p',
       'part-lead',
-      'Code editors, terminals, chats, phone apps, menu bar windows. This film is a zrowui interface too: Blood code placed every title, cut and note of its sound.',
+      'A coding agent is only as good as what it can check. Here it sees what it drew, presses it and reads what is wrong, with no window open and no screen recorded.',
     ),
-    film,
+    el('div', 'agent-start', command('zrowui-cli install-skills'), link('./llms.txt', 'Read llms.txt')),
+    mountClip({
+      name: 'agent',
+      width: 1240,
+      height: 700,
+      tall: [720, 972],
+      says: 'An agent adds a sound page to a player. The test finds a pale button and a switch without a name, the agent fixes both, and the next run gives no errors and a strip of frames.',
+    }),
+    el('p', 'fine', 'A staged story. The two findings are what the audit says about such a page.'),
+    list,
+  );
+}
+
+/** Names of a few cues, as a hand would meet them. The same ones play in a native app. */
+const CUES: [string, string][] = [
+  ['press', 'Press'],
+  ['switch-on', 'Switch on'],
+  ['switch-off', 'Switch off'],
+  ['unfold', 'Unfold'],
+  ['drop', 'Put down'],
+  ['send', 'Send'],
+  ['copied', 'Copied'],
+  ['finished', 'Finished'],
+  ['failure', 'Failed'],
+];
+
+function job(cls: string, title: string, text: string, media: HTMLElement): HTMLElement {
+  return el('article', `card ${cls}`, el('h3', '', title), el('p', '', text), media);
+}
+
+function buildJobs(): HTMLElement {
+  const clip = (c: Clip) => mountClip(c);
+  const pads = el('div', 'pads');
+  for (const [cue, label] of CUES) {
+    const b = el('button', 'try-btn', label);
+    b.type = 'button';
+    b.setAttribute('data-cue', 'none');
+    b.addEventListener('click', (ev) => feel.play(cue, feel.panFromEvent(ev)));
+    pads.append(b);
+  }
+  return section(
+    'jobs',
+    'And the rest of the job',
+    el(
+      'div',
+      'cards cards-jobs',
+      job(
+        'card-update',
+        'An update is a difference',
+        'The packager signs the app and cuts a patch against the last release. Two distances changed here, and 24 KB travel instead of 3.8 MB. A new button took 1.5 MB.',
+        clip({ name: 'update', width: 1120, height: 560, says: 'A counter app is drawn as 155 squares. One of them changed. It flies into the window, which opens again as version 1.5.1.' }),
+      ),
+      job(
+        'card-measure',
+        'Know what a frame costs',
+        'Give the bench a component and data of several sizes. It splits the frame into its parts.',
+        clip({ name: 'measure', width: 720, height: 560, says: 'A bench of a list of 10,000 rows. The 95th percentile of a whole frame is 0.86 of 8.33 milliseconds.' }),
+      ),
+      job(
+        'card-phone',
+        'The same view in a pocket',
+        'The player from the studio above, in a window 390 points wide. Layout asks for the room there is.',
+        clip({ name: 'phone', width: 720, height: 760, says: 'A music player on a phone. A finger changes the track and pauses it.' }),
+      ),
+      job(
+        'card-fuzz',
+        'Nine presses, two of them guilty',
+        'The fuzzer finds the buttons by itself and presses them in any order. When something breaks, it drops every step that was not needed.',
+        clip({ name: 'fuzz', width: 1140, height: 560, tall: [720, 820], says: 'A fuzzer presses buttons of a basket nine times until one loses its label. Seven of the steps fall away: coupon, then remove, is enough.' }),
+      ),
+      el(
+        'article',
+        'card card-feel',
+        el('div', '', el('h3', '', 'It can be heard'), el('p', '', 'Buttons, switches and panels come with quiet sounds, made from notes in Blood. On a trackpad they can be felt. Every cue can be changed or turned off.')),
+        pads,
+      ),
+    ),
+    el('p', 'fine', 'The clips are made with zrowui too. The sizes, the bench and the fuzzer output are of real runs on an Apple M1 Pro, shortened to fit.'),
   );
 }
 
 function buildCode(): HTMLElement {
+  const lines = HELLO.trim().split('\n').length;
   return section(
     'code',
-    'One function for the state, one for the view',
+    `${lines} lines, and that is the whole app`,
     el(
-      'div',
-      'split split-code',
-      el(
-        'div',
-        'prose',
-        el('p', '', 'A view is a value. Write what the window looks like for a state, and the engine finds what changed.'),
-        el('p', '', 'Messages are an enum, so the compiler knows every way the app can change. Slow work goes to a worker, and the window stays free.'),
-      ),
-      createCodeBlock('counter.blood', VIEW_SNIPPET, 'blood'),
+      'p',
+      'part-lead',
+      'One function for the state, one for the view. No markup, no style sheet, no build script. A message the app does not handle is an error of the compiler.',
     ),
+    mountClip({
+      name: 'code',
+      width: 1320,
+      height: 820,
+      tall: [720, 1040],
+      says: 'The file of a counter app beside its window. The size and the colour of the number change in the code, then in the window, and the count stays at three.',
+    }),
+    el('p', 'fine', 'Hot reload swaps the view in under 100 ms and keeps the state. It needs the view built as a library and a state that can be written as JSON.'),
+    el('details', 'more', el('summary', '', 'Read the file'), createCodeBlock('main.blood', HELLO.trim(), 'blood')),
+  );
+}
+
+function buildFilm(): HTMLElement {
+  const film = el('div', 'film');
+  mountFilm(film);
+  return section(
+    'film',
+    'This film is an interface as well',
+    el('p', 'part-lead', 'Blood code placed every title and cut, moved the pointer and wrote the tune. Change a line and render your release video again.'),
+    film,
   );
 }
 
@@ -252,49 +265,29 @@ function buildStart(): HTMLElement {
 
 function boot(): void {
   const app = document.getElementById('app');
-  const canvas = document.getElementById('cosmic-canvas') as HTMLCanvasElement | null;
-  if (!app || !canvas) return;
-
-  const engine = new CosmicEngine(canvas);
+  if (!app) return;
 
   const demo = el('section', 'demo');
   demo.id = 'demo';
-  demo.setAttribute('aria-label', 'Live demo');
-  const hero = buildHero();
-  app.append(buildNav(), el('main', '', hero, demo));
+  demo.setAttribute('aria-label', 'Live demos');
+  const main = el('main', '', buildHero(), demo);
+  app.append(buildNav(), main);
   const studio = mountDemoStudio(demo);
-  app.querySelector('main')?.append(
-    buildList(studio),
-    buildSpeed(),
-    buildWeight(),
-    buildAnything(),
+  main.append(
+    buildStudio(),
+    buildMotion(),
+    buildAgents(),
+    buildShaders(),
     buildCode(),
+    buildJobs(),
+    buildSpeed(studio),
+    buildFilm(),
     buildPlatforms(),
     buildStart(),
   );
-
   app.append(el('footer', 'foot', 'zrowui is written in Blood 0.0.23.'));
 
   bindFeelDelegation(document.body);
-
-  // The light belongs to the first screen. It dims on the way down, and past the first screen it stops.
-  let queued = false;
-  const dim = () => {
-    queued = false;
-    const past = Math.min(1, window.scrollY / (window.innerHeight * 0.9));
-    engine.setIntensity(past >= 1 ? 0 : 1 - past * 0.75);
-    document.body.style.setProperty('--past', past.toFixed(3));
-  };
-  window.addEventListener(
-    'scroll',
-    () => {
-      if (queued) return;
-      queued = true;
-      requestAnimationFrame(dim);
-    },
-    { passive: true },
-  );
-  void engine.start().then(dim);
 }
 
 boot();

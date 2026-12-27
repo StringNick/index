@@ -25,5 +25,23 @@ export interface ZrowuiRenderer {
     widthPx: number,
     heightPx: number,
   ): void;
+  /** A frame with pictures or effects; `effectPtr` points at `effectCount` words, see `frame-effects.ts`. */
+  renderEffects(
+    memoryBuffer: ArrayBuffer,
+    instPtr: number,
+    instCount: number,
+    batchPtr: number,
+    batchCount: number,
+    effectPtr: number,
+    effectCount: number,
+    clear: [number, number, number, number],
+    widthPx: number,
+    heightPx: number,
+  ): void;
+  /** Null when the shader is ready to draw, else what the compiler said. */
+  compileShader(slot: number, source: string): string | null;
+  forgetShader(slot: number): void;
+  /** Lets go of the pictures and shaders of the module that was drawn, for another one to come. */
+  reset(): void;
   dispose(): void;
 }

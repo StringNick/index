@@ -4,33 +4,37 @@ import { feel } from '../audio/feel';
 import { icons } from '../shared/icons';
 import measured from './measured.json';
 
-type AppId = 'zrow3' | 'gallery';
-
-interface DemoApp {
-  label: string;
+/** A window with an app in it. */
+interface Slide {
+  name: string;
+  /** What is in the window, for the words of the window itself. */
+  app: string;
   url: string;
   /** Bytes a visitor downloads when the server compresses with Brotli. */
   packed: number;
-  note: string;
+  /** The scene of the gallery module; zrow3 has none. */
+  scene?: number;
+  note?: string;
 }
 
-const APPS: Record<AppId, DemoApp> = {
-  zrow3: {
-    label: 'zrow3',
-    url: './wasm/zrow3_workbench.wasm',
-    packed: measured.wasm.zrow3.brotli,
-    note: 'zrow3 is a desktop workbench for coding agents. This window runs its interface packages with sample sessions held in memory.',
-  },
-  gallery: {
-    label: 'Components',
-    url: './wasm/zrowui_demo.wasm',
-    packed: measured.wasm.gallery.brotli,
-    note: 'Controls, layout, a long list and text input, written with the engine alone.',
-  },
-};
+const GALLERY = { url: './wasm/zrowui_demo.wasm', packed: measured.wasm.gallery.brotli };
 
-const SCENE_COUNT = 4;
-export const LIST_SCENE = 2;
+const SLIDES: Slide[] = [
+  { name: 'Workbench', app: 'zrow3', url: './wasm/zrow3_workbench.wasm', packed: measured.wasm.zrow3.brotli },
+  { name: 'Million rows', app: 'Long list', ...GALLERY, scene: 2, note: 'Press 1M, then End, and scroll. The header counts the rows that exist.' },
+  {
+    name: 'Any look',
+    app: 'Five UI kits',
+    ...GALLERY,
+    scene: 5,
+    note: 'Five controls in the look of five popular kits. Touch one to read its Blood code, then change the kit.',
+  },
+];
+export const SHADER_LAB: Slide = { name: 'Shader demos', app: 'Shader demos', ...GALLERY, scene: 4 };
+export const STUDIO: Slide = { name: 'Studio', app: 'One view, four pages', ...GALLERY, scene: 6 };
+/** The gallery module and its scene of tiles, for `mountWall`. */
+export const WALL = { ...GALLERY, scene: 7 };
+const LIST = 1;
 
 interface Shortcut {
   label: string;
@@ -67,7 +71,7 @@ const ACTIVITY_TEXT: Record<HostActivity, string> = {
 };
 
 const MIN_W = 320;
-const MIN_H = 380;
+const MIN_H = 240;
 const SIZES: { label: string; w: number }[] = [
   { label: 'Phone', w: 390 },
   { label: 'Tablet', w: 820 },
@@ -91,27 +95,21 @@ function div(cls: string, ...kids: Node[]): HTMLDivElement {
   return el;
 }
 
-export interface DemoStudio {
-  /** Brings a scene of the gallery to the window and scrolls to it. */
-  showScene(scene: number): void;
+export interface DemoWindow {
+  root: HTMLElement;
+  /** Only the window in front of the visitor runs. The others keep their state and rest. */
+  setFront(front: boolean): void;
+  run(): void;
 }
 
-/**
- * The window with a live app in it. One module at a time: the one that is left is freed, and nothing runs while the window is out of
- * sight, paused or stopped.
- */
-export function mountDemoStudio(container: HTMLElement): DemoStudio {
-  const params = new URLSearchParams(window.location.search);
-  let app: AppId = params.has('scene') || params.get('demo') === 'gallery' ? 'gallery' : 'zrow3';
-  let scene = Math.min(SCENE_COUNT - 1, Math.max(0, Number.parseInt(params.get('scene') ?? '0', 10) || 0));
+export function mountWindow(slide: Slide): DemoWindow {
+  const zrow3 = slide.scene === undefined;
   let dark = true;
-  /** The visitor wants it to run; false after Stop. */
+  /** The visitor wants it to run; false after Stop. On a phone it waits for a press. */
   let wanted = !window.matchMedia('(max-width: 720px)').matches;
   let started = false;
 
-  // The window.
   const win = div('app-window');
-  const lights = div('lights');
   const stopLight = button('light light-stop', '', () => stop());
   const pauseLight = button('light light-pause', '', () => togglePause());
   const wideLight = button('light light-wide', '', () => setWidth(win.offsetWidth >= maxWidth() - 1 ? 820 : Infinity));
@@ -119,31 +117,21 @@ export function mountDemoStudio(container: HTMLElement): DemoStudio {
   pauseLight.setAttribute('aria-label', 'Pause the demo');
   wideLight.setAttribute('aria-label', 'Switch between full width and a smaller window');
   for (const l of [stopLight, pauseLight, wideLight]) l.title = l.getAttribute('aria-label') ?? '';
-  lights.append(stopLight, pauseLight, wideLight);
 
-  const tabs = div('app-tabs');
-  tabs.setAttribute('role', 'group');
-  tabs.setAttribute('aria-label', 'App in the window');
-  const tabOf = new Map<AppId, HTMLButtonElement>();
-  for (const id of Object.keys(APPS) as AppId[]) {
-    const b = button('app-tab', APPS[id].label, (ev) => {
-      feel.play('pick', feel.panFromEvent(ev));
-      open(id);
-    });
-    tabOf.set(id, b);
-    tabs.appendChild(b);
-  }
-
+  const title = document.createElement('p');
+  title.className = 'app-title';
+  title.textContent = slide.app;
   const themeBtn = button('quiet-btn', '', (ev) => {
     dark = !dark;
     feel.play(dark ? 'switch-off' : 'switch-on', feel.panFromEvent(ev));
     host?.sendCommand(WasmCommand.SetTheme, dark ? 0 : 1);
     sync();
   });
-  const head = div('app-head', lights, tabs, themeBtn);
+  const head = div('app-head', div('lights', stopLight, pauseLight, wideLight), title, themeBtn);
 
   const canvas = document.createElement('canvas');
   canvas.className = 'app-canvas';
+  canvas.setAttribute('aria-label', `${slide.app}, a live app drawn by zrowui. Escape, then Tab leaves it.`);
   const ime = document.createElement('input');
   ime.type = 'text';
   ime.className = 'app-ime';
@@ -168,14 +156,14 @@ export function mountDemoStudio(container: HTMLElement): DemoStudio {
         if (!step) return;
         e.preventDefault();
         if (side === 'right') setWidth(win.offsetWidth + step);
-        else setHeight(stage.offsetHeight + step);
+        else setHeight(win.offsetHeight + step);
       });
     }
     g.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
       g.setPointerCapture(e.pointerId);
-      const from = { x: e.clientX, y: e.clientY, w: win.offsetWidth, h: stage.offsetHeight };
+      const from = { x: e.clientX, y: e.clientY, w: win.offsetWidth, h: win.offsetHeight };
       win.classList.add('is-sizing');
       const move = (m: PointerEvent) => {
         // The window is centred: both sides move, so the side under the hand moves half as far.
@@ -196,9 +184,9 @@ export function mountDemoStudio(container: HTMLElement): DemoStudio {
     return g;
   });
   win.append(head, stage, ...grips);
+  const room = div('app-room', win);
 
-  // What can be done with it, and what it costs right now.
-  const actions = div('app-actions');
+  // What it costs right now, and what can be done with it.
   const readout = document.createElement('p');
   readout.className = 'app-readout';
   const pauseBtn = button('quiet-btn', '', () => togglePause());
@@ -213,12 +201,29 @@ export function mountDemoStudio(container: HTMLElement): DemoStudio {
     return b;
   });
   const foot = div('app-foot', readout, div('app-controls', sizes, pauseBtn, stopBtn));
-  const note = document.createElement('p');
-  note.className = 'app-note';
-  container.append(win, foot, actions, note);
+
+  const actions = div('app-actions');
+  if (zrow3) {
+    for (const s of SHORTCUTS) {
+      actions.append(
+        button('try-btn', `${s.label} <kbd>${keyCaps(s)}</kbd>`, (ev) => {
+          feel.play('pick', feel.panFromEvent(ev));
+          if (!wanted || !started) run();
+          else if (host?.isHeldBy('visitor')) togglePause();
+          canvas.focus({ preventScroll: true });
+          host?.pressKey(s.code, s.mods);
+        }),
+      );
+    }
+  } else if (slide.note) {
+    const p = document.createElement('p');
+    p.textContent = slide.note;
+    actions.append(p);
+  }
+  const root = div('slide', room, foot, ...(actions.childNodes.length ? [actions] : []));
 
   function maxWidth(): number {
-    return container.clientWidth;
+    return room.clientWidth;
   }
   function setWidth(w: number): void {
     const next = Math.max(Math.min(MIN_W, maxWidth()), Math.min(maxWidth(), w));
@@ -226,7 +231,8 @@ export function mountDemoStudio(container: HTMLElement): DemoStudio {
     syncSizes();
   }
   function setHeight(h: number): void {
-    stage.style.height = `${Math.round(Math.max(MIN_H, Math.min(window.innerHeight * 1.2, h)))}px`;
+    const next = Math.max(MIN_H, h);
+    win.style.height = next >= room.clientHeight - 1 ? '100%' : `${Math.round(next)}px`;
   }
   function syncSizes(): void {
     const w = win.offsetWidth;
@@ -236,7 +242,7 @@ export function mountDemoStudio(container: HTMLElement): DemoStudio {
   let last: WasmTelemetry | null = null;
   function syncReadout(): void {
     const activity = last?.activity ?? 'empty';
-    win.dataset.activity = activity;
+    root.dataset.activity = activity;
     if (last && activity !== 'held' && last.fps > 0) {
       const each = last.frameMs > 0 ? `, ${last.frameMs.toFixed(1)} ms each` : '';
       readout.textContent = `${last.fps} ${last.fps === 1 ? 'frame' : 'frames'} in the last second${each}`;
@@ -246,32 +252,13 @@ export function mountDemoStudio(container: HTMLElement): DemoStudio {
   }
 
   function sync(): void {
-    for (const [id, b] of tabOf) b.setAttribute('aria-pressed', String(id === app));
-    canvas.setAttribute('aria-label', `${APPS[app].label}, a live app drawn by zrowui. Escape, then Tab leaves it.`);
     themeBtn.innerHTML = dark ? icons.moon() : icons.sun();
     themeBtn.setAttribute('aria-label', dark ? 'Light theme' : 'Dark theme');
     themeBtn.title = themeBtn.getAttribute('aria-label') ?? '';
-    const paused = host?.isHeldBy('visitor') ?? false;
-    pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+    pauseBtn.textContent = host?.isHeldBy('visitor') ? 'Resume' : 'Pause';
     pauseBtn.disabled = !wanted;
     pauseLight.disabled = !wanted;
     stopBtn.textContent = wanted ? 'Stop' : 'Start';
-    note.textContent = APPS[app].note;
-
-    actions.textContent = '';
-    // The scenes have their own tabs inside the window.
-    actions.hidden = app === 'gallery';
-    if (app === 'zrow3') {
-      for (const s of SHORTCUTS) {
-        const b = button('try-btn', `${s.label} <kbd>${keyCaps(s)}</kbd>`, (ev) => {
-          feel.play('pick', feel.panFromEvent(ev));
-          ensureRunning();
-          canvas.focus({ preventScroll: true });
-          host?.pressKey(s.code, s.mods);
-        });
-        actions.appendChild(b);
-      }
-    }
     syncSizes();
     syncReadout();
   }
@@ -280,9 +267,9 @@ export function mountDemoStudio(container: HTMLElement): DemoStudio {
     veil.hidden = s.state === 'ready';
     veilBtn.hidden = s.state === 'loading';
     if (s.state === 'loading') {
-      veilText.textContent = `Loading ${APPS[app].label}, ${formatBytes(APPS[app].packed)}`;
+      veilText.textContent = `Loading ${slide.app}, ${formatBytes(slide.packed)}`;
     } else if (s.state === 'missing') {
-      veilText.textContent = `The module of ${APPS[app].label} is not on this server.`;
+      veilText.textContent = `The module of ${slide.app} is not on this server.`;
       veilBtn.textContent = 'Try again';
     } else if (s.state === 'error') {
       veilText.textContent = `The demo stopped: ${s.message}`;
@@ -307,18 +294,17 @@ export function mountDemoStudio(container: HTMLElement): DemoStudio {
   function showStart(): void {
     veil.hidden = false;
     veilBtn.hidden = false;
-    veilText.textContent = `${APPS[app].label} is stopped. It is ${formatBytes(APPS[app].packed)} to load, once.`;
-    veilBtn.textContent = `Start ${APPS[app].label}`;
+    veilText.textContent = `Stopped. ${formatBytes(slide.packed)} to load, once.`;
+    veilBtn.textContent = 'Start the demo';
   }
 
   async function start(): Promise<void> {
     if (!host) return;
     started = true;
-    const ok = await host.load(APPS[app].url, dark, app === 'zrow3');
-    if (ok && app === 'gallery') host.sendCommand(WasmCommand.SetScene, scene);
+    const ok = await host.load(slide.url, dark, zrow3);
+    if (ok && slide.scene !== undefined) host.sendCommand(WasmCommand.SetScene, slide.scene);
     sync();
   }
-
   function run(): void {
     wanted = true;
     host?.release('visitor');
@@ -339,50 +325,102 @@ export function mountDemoStudio(container: HTMLElement): DemoStudio {
     else host.hold('visitor');
     sync();
   }
-  function ensureRunning(): void {
-    if (!wanted || !started) run();
-    else if (host?.isHeldBy('visitor')) togglePause();
-  }
-  function open(id: AppId): void {
-    if (id === app) return;
-    app = id;
-    run();
-  }
 
-  // Loads when the window is near, runs only while it is seen.
   host?.hold('away');
-  new IntersectionObserver(
-    ([entry]) => {
-      if (entry.isIntersecting) {
-        if (wanted && !started) void start();
-        host?.release('away');
-      } else {
-        host?.hold('away');
-      }
-    },
-    { rootMargin: '80px' },
-  ).observe(win);
   const onVisibility = () => (document.hidden ? host?.hold('hidden') : host?.release('hidden'));
   document.addEventListener('visibilitychange', onVisibility);
   onVisibility();
-  new ResizeObserver(syncSizes).observe(container);
-
-  if (!wanted) showStart();
-  else veil.hidden = true;
+  new ResizeObserver(syncSizes).observe(room);
+  if (wanted) {
+    // Its turn has not come: an empty window, without a word about loading.
+    veilBtn.hidden = true;
+  } else {
+    showStart();
+  }
   sync();
 
+  let settle = 0;
   return {
-    showScene(next: number): void {
-      scene = next;
-      container.scrollIntoView({ block: 'start' });
-      if (app === 'gallery' && started) {
-        ensureRunning();
-        host?.sendCommand(WasmCommand.SetScene, next);
-        sync();
-      } else {
-        app = 'gallery';
-        run();
+    root,
+    run,
+    setFront(front) {
+      window.clearTimeout(settle);
+      if (!front) {
+        if (root.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+        host?.hold('away');
+        return;
       }
+      host?.release('away');
+      // Who only passes by on the way down downloads nothing.
+      if (wanted && !started) settle = window.setTimeout(() => void start(), 180);
     },
   };
+}
+
+export interface DemoStudio {
+  /** Scrolls to the long list. */
+  showList(): void;
+}
+
+/**
+ * The slider of live apps. The section is taller than the screen and its content stays in place, so scrolling the page turns the slides.
+ * The names above are links to their places.
+ */
+export function mountDemoStudio(section: HTMLElement): DemoStudio {
+  const windows = SLIDES.map(mountWindow);
+  const track = div('track', ...windows.map((w) => w.root));
+  const names = SLIDES.map((s, i) =>
+    button('slide-name', `<span>${s.name}</span><i></i>`, (ev) => {
+      feel.play('pick', feel.panFromEvent(ev));
+      goTo(i);
+    }),
+  );
+  const nav = div('slide-names', ...names);
+  nav.setAttribute('role', 'group');
+  nav.setAttribute('aria-label', 'Live demos');
+  section.append(div('pin', nav, div('track-view', track)));
+  section.style.setProperty('--slides', String(SLIDES.length));
+
+  /** How far one slide lasts, in pixels of scrolling. */
+  const span = () => (section.offsetHeight - window.innerHeight) / SLIDES.length;
+  const top = () => section.getBoundingClientRect().top + window.scrollY;
+  function goTo(i: number, behavior: ScrollBehavior = 'auto'): void {
+    // A little into the slide, so that a touch of the wheel does not turn it back.
+    window.scrollTo({ top: Math.round(top() + span() * (i === 0 ? 0 : i + 0.25)), behavior });
+  }
+
+  let at = -1;
+  let near = false;
+  function place(): void {
+    const s = Math.max(0, (window.scrollY - top()) / Math.max(1, span()));
+    const next = Math.min(SLIDES.length - 1, Math.floor(s));
+    names[next].style.setProperty('--gone', Math.min(1, s - next).toFixed(3));
+    if (next === at) return;
+    at = next;
+    track.style.transform = `translateX(${-100 * at}%)`;
+    names.forEach((n, i) => (i === at ? n.setAttribute('aria-current', 'true') : n.removeAttribute('aria-current')));
+    windows.forEach((w, i) => {
+      w.root.inert = i !== at;
+      w.setFront(near && i === at);
+    });
+  }
+  let queued = false;
+  const later = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      place();
+    });
+  };
+  window.addEventListener('scroll', later, { passive: true });
+  window.addEventListener('resize', later);
+  place();
+  new IntersectionObserver(([e]) => {
+    near = e.isIntersecting;
+    windows[at].setFront(near);
+  }).observe(section);
+
+  if (new URLSearchParams(window.location.search).get('demo') === 'list') requestAnimationFrame(() => goTo(LIST, 'instant'));
+  return { showList: () => goTo(LIST) };
 }

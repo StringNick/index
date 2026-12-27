@@ -4,11 +4,17 @@ Landing page, interactive WebAssembly studio, and auto-generated API documentati
 
 ## Structure
 
-- `/` (`index.html`, `src/landing/`): one page that sells `zrowui`. The background is `src/shaders/`. The window under the headline (`demo-studio.ts`) runs one WASM module at a time. `?demo=gallery` or `?scene=0..3` opens the component scenes instead of zrow3.
+- `/` (`index.html`, `src/landing/`): one page that sells `zrowui`, one side of it per block, each with a demo. `main.ts` holds the order. The first screen is the evening of zrow3's first run (`src/shaders/landscape.ts`).
+  - `demo-studio.ts`: a window with a live module in it. Below the first screen it pins a slider that scrolling turns (zrow3, the long list, five UI kits); the style studio and the shader demos have a window of their own. Only the window in sight runs.
+  - `wall.ts`: the wall of seven motions, a live scene without a window.
+  - `clip.ts`: a clip of `public/media/`. It loads near the screen, plays once and stays on its last frame. With reduced motion it is a picture until someone presses play.
+  - `speed.ts`: the measured numbers. `hello.blood` is a copy of `zrowui-blood/app/hello_demo/main.blood`.
+- `src/wasm/webgl2-effects.ts`, `frame-effects.ts`: effects, pictures and shaders of the application on the web. The frame comes as words packed by `zrowui-blood/pkg/wasm_runtime/frame_effects.blood`; change both and their version together.
 - `src/wasm/host.ts`: the host of a module. It asks for a frame only when the module wants one, sleeps otherwise, and holds everything while the window is out of sight, the tab is hidden or the visitor paused it. `unload()` frees the instance.
 - `src/landing/measured.json`: download sizes shown on the page, written by `bun run measure:wasm`. Native numbers come from `zrowui-blood/docs/BENCHMARKS_ZIG_VS_BLOOD.md`.
 - `/docs/` (`docs/index.html`, `src/docs/`): Clean, shader-free documentation reader backed by `public/docs/docs.json` generated directly from `zrowui-blood` Blood sources.
-- `public/wasm/zrowui_demo.wasm`: Four-scene pure-Blood `zrowui_ui` demo (`Controls`, `Flex layout`, `Virtual list` with up to 1,000,000 rows, `Input & vectors`) built from `zrowui-blood/app/web_demo`.
+- `public/wasm/zrowui_demo.wasm`: eight scenes in pure Blood, built from `zrowui-blood/app/web_demo`, the scenes themselves are in `app/showcase`: controls, flex layout, a list of up to 1,000,000 rows, input and vectors, the shader lab (4), the UI kits (5), the style studio (6) and the wall of motions (7). The code beside a kit is the code that runs, copied by `tools/gen_kit_code.py` there.
+- `public/media/`: the promo and the short clips, each as webm, mp4 and a poster. All of them are rendered by `zrowui-blood/app/promo_film` with `pkg/film`. A clip with a `-tall` twin shows that one on a phone.
 - `public/wasm/zrow3_workbench.wasm`: Pure-memory mock desktop workbench built from `zrow3` branch `wasm-demo` (`app/web_demo_wasm`).
 
 ## Commands
@@ -58,12 +64,17 @@ export BLOOD_WASM_LD="$(pwd)/scripts/wasm-ld.sh"
 SITE="$PWD"; (cd "$ZROW3" && blood build app/web_demo_wasm --target wasm32-unknown-unknown --emit cdylib --opt z -o "$SITE/public/wasm/zrow3_workbench.wasm")
 ```
 
-Re-render the `pkg/film` promo clip from `zrowui-blood`:
+Re-render the promo and the clips from `zrowui-blood` (macOS, Metal). The film shows the scenes of `app/showcase` through a program of its own, `app/showcase_reel`:
 
 ```sh
-export PATH="$HOME/.blood/bin:$PATH"
-(cd ../zrowui-blood && blood run app/promo_film -- --social --scale 1 --fps 30 --out ../zrowui-web/public/media/promo.mp4 --out ../zrowui-web/public/media/promo.webm)
+export PATH="$HOME/.blood/bin:$PATH"; MEDIA="$PWD/public/media"
+cd ../zrowui-blood
+blood build app/showcase_reel -o /tmp/reel && blood build app/promo_film -o /tmp/film
+/tmp/film --reel /tmp/reel --social --scale 1 --out "$MEDIA/promo.mp4" --out "$MEDIA/promo.webm"
+/tmp/film --film agent --reel /tmp/reel --scale 1.5 --fps 60 --out "$MEDIA/agent.mp4" --out "$MEDIA/agent.webm"
 ```
+
+The other clips are `agent-tall`, `update`, `measure`, `phone`, `fuzz`, `fuzz-tall`, `code` and `code-tall`. Keep `--scale` at 1.5: the sky of a clip is a shader, and the engine leaves a shader out above 4,194,304 pixels.
 
 Update the `web/` subtree inside `zrowui-blood`:
 

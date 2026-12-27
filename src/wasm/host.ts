@@ -156,6 +156,7 @@ export class ZrowuiWasmHost {
   private holds = new Set<string>();
   private activity: HostActivity = 'empty';
   private leaves = false;
+  private pageScrolls = false;
   private controlIsCommand = false;
   private touch: { id: number; x: number; y: number; moved: boolean } | null = null;
 
@@ -168,12 +169,15 @@ export class ZrowuiWasmHost {
     opts?: {
       onTelemetry?: (t: WasmTelemetry) => void;
       onStatus?: (s: HostStatus) => void;
+      /** Nothing in the demo scrolls: the wheel and a finger always move the page. */
+      pageScrolls?: boolean;
     },
   ) {
     this.canvas = canvas;
     this.imeInput = imeInput;
     this.onTelemetry = opts?.onTelemetry;
     this.onStatus = opts?.onStatus;
+    this.pageScrolls = opts?.pageScrolls ?? false;
     try {
       this.renderer = new ZrowuiWebGL2Renderer(canvas);
     } catch {
@@ -249,6 +253,23 @@ export class ZrowuiWasmHost {
         this.drew = true;
         this.dpr = dpr || this.dpr;
       },
+      gl_render_effects: (instPtr, instCount, batchPtr, batchCount, effectPtr, effectCount, r, g, b, a, widthPx, heightPx, dpr) => {
+        if (!this.exports) return;
+        this.renderer.renderEffects(
+          this.exports.memory.buffer, instPtr, instCount, batchPtr, batchCount, effectPtr, effectCount, [r, g, b, a], widthPx, heightPx,
+        );
+        this.lastInstances = instCount;
+        this.lastBatches = batchCount;
+        this.drew = true;
+        this.dpr = dpr || this.dpr;
+      },
+      gl_compile_shader: (slot, ptr, len, logPtr, logCap) => {
+        const said = this.renderer.compileShader(slot, this.readUtf8(ptr, len));
+        if (said === null) return -1;
+        if (!this.exports || logCap <= 0 || logPtr + logCap > this.exports.memory.buffer.byteLength) return 0;
+        return new TextEncoder().encodeInto(said, new Uint8Array(this.exports.memory.buffer, logPtr, logCap)).written;
+      },
+      gl_forget_shader: (slot) => this.renderer.forgetShader(slot),
       text_measure: (fontId, sizePx, weight, ptr, len, outPtr) => {
         if (!this.exports || outPtr <= 0) return;
         const text = this.readUtf8(ptr, len);
@@ -393,6 +414,7 @@ export class ZrowuiWasmHost {
     this.loadId++;
     this.stopLoop();
     this.exports = null;
+    this.renderer.reset();
     this.frameTimes = [];
     this.frameStamps = [];
     this.lastInstances = 0;
@@ -600,7 +622,7 @@ export class ZrowuiWasmHost {
   private onWheel = (e: WheelEvent): void => {
     const wasm = this.live();
     // Until the visitor has pressed something in the demo, the wheel over it scrolls the page.
-    if (!wasm || document.activeElement !== this.canvas) return;
+    if (!wasm || this.pageScrolls || document.activeElement !== this.canvas) return;
     e.preventDefault();
     const unit = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 20 : 1;
     const [x, y] = this.pointerCoords(e);

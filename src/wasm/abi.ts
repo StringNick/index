@@ -77,6 +77,25 @@ export interface ZrowuiWasmEnvImports {
     heightPx: number,
     dpr: number,
   ) => void;
+  /** Asked for by modules with app shaders or pictures. `effectCount` counts words. */
+  gl_render_effects: (
+    instPtr: number,
+    instCount: number,
+    batchPtr: number,
+    batchCount: number,
+    effectPtr: number,
+    effectCount: number,
+    clearR: number,
+    clearG: number,
+    clearB: number,
+    clearA: number,
+    widthPx: number,
+    heightPx: number,
+    dpr: number,
+  ) => void;
+  /** -1 when the shader is ready, else the bytes of the compiler's message written at `logPtr`. */
+  gl_compile_shader: (slot: number, ptr: number, len: number, logPtr: number, logCap: number) => number;
+  gl_forget_shader: (slot: number) => void;
   text_measure: (
     fontId: number,
     sizePx: number,
