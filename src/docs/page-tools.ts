@@ -16,11 +16,15 @@ export function guideInfo(g: DocGuide): { name: string; about: string } {
   return { name: g.title.replace(/`/g, ''), about: about.join(' ') };
 }
 
+/** What the page of a guide says, without its title. */
+export const guideText = (g: DocGuide): string => g.text || g.markdown.replace(/^\s*# .*\n/, '');
+
 export function renderGuide(page: Page, g: DocGuide): void {
   const { name, about } = guideInfo(g);
   page.title(name, about);
-  page.article.append(markdown(g.markdown.replace(/^\s*# .*\n/, ''), page.symbols));
-  page.article.append(el('p', 'note', 'Agents load this guide as the skill ', el('code', '', g.id), '. Its text is ', sourceLink(page.docs, { file: g.sourceFile }), ' in the repository.'));
+  page.article.append(markdown(guideText(g), page.symbols));
+  const agents = link(`/${g.sourceFile}`, g.text ? 'The version for coding agents' : 'The same text as a file');
+  page.article.append(el('p', 'note', agents, g.text ? ' is shorter, denser and has every detail. They load it as the skill ' : ' is what agents load as the skill ', el('code', '', g.id), '.'));
 }
 
 /** Usage with a line for each option, as it would be typed over several lines. */

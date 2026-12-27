@@ -1,6 +1,6 @@
 import { FIRST_FUNCTIONS, FIRST_TYPES, GUIDE_GROUPS, TOOL_PAGES } from './content';
 import { about } from './page-reference';
-import { guideInfo } from './page-tools';
+import { guideInfo, guideText } from './page-tools';
 import { href, pageHref, slug } from './route';
 import type { Docs } from './types';
 
@@ -37,7 +37,7 @@ export function buildIndex(docs: Docs): Entry[] {
   for (const g of docs.guides) {
     const { name, about: line } = guideInfo(g);
     const to = href('guide', g.id);
-    const body = g.markdown.replace(/^\s*# .*\n/, '');
+    const body = guideText(g);
     add('Guides', name, '', line, to, 26, `${g.id} ${g.description} ${body}`);
     const seen = new Set<string>();
     for (const [, title] of body.replace(/^```[\s\S]*?^```/gm, '').matchAll(/^#{2,3} (.*)$/gm)) {

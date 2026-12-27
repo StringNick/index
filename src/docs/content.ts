@@ -1,5 +1,6 @@
 // What the reader sees around the generated text: the order of the pages, their short names and a line about each.
-// A guide in docs.json is a skill for coding agents. Its description says when an agent should load it, so a page has a line of its own here.
+// A guide in docs.json has a text for people and a skill for coding agents. The description of a skill says when an agent should load it, so a page
+// has a line of its own here.
 
 export interface PageInfo {
   /** The route without `#`. */
@@ -24,7 +25,7 @@ export const GUIDE_GROUPS: PageGroup[] = [
       guide(
         'zrowui-blood',
         'App and views',
-        'An app is a state, a function that changes it and a function that draws it. This guide goes through the pieces around them: the builders of a view, the session that runs it, hot reload, and the engine below.',
+        'How an app is put together, shown on a small task list.',
       ),
     ],
   },
@@ -51,7 +52,7 @@ export const GUIDE_GROUPS: PageGroup[] = [
     name: 'Test it',
     pages: [
       guide('zrowui-ui-testing', 'Headless testing', 'Press, type, look and compare without opening a window. A test runs the same view and update functions as the app.'),
-      guide('zrowui-ai-devtools', 'Developer tools', 'The parts of zrowui beyond pictures: generated bindings, plugins, the benchmark of the built-in scenes, and every flag.'),
+      guide('zrowui-ai-devtools', 'Developer tools', 'Pictures, help for coding agents, plugins and bindings, all from one command.'),
     ],
   },
   {

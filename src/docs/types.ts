@@ -46,7 +46,10 @@ export interface DocGuide {
   title: string;
   description: string;
   sourceFile: string;
+  /** The skill, written for agents. */
   markdown: string;
+  /** The guide, written for people. Empty when only agents have one. */
+  text: string;
 }
 
 export interface DocCommand extends Source {

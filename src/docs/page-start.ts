@@ -69,7 +69,7 @@ export function renderOverview(article: HTMLElement): void {
   const look = el('p', '');
   look.append('If you know the name of a call, press ', el('kbd', '', '/'), ' and type it. The ', link(href('packages'), 'reference'), ' has a page for every public type, and ', link(href('cli'), 'zrowui'), ' has its own.');
   const agents = el('p', '');
-  agents.append('Every guide here is also a skill that a coding agent can load. ', link(href('quickstart', 'teach-your-agent'), 'Install them into your project'), ', or give a model ', link('/llms.txt', 'llms.txt'), ' to read.');
+  agents.append('Every guide here has a twin for coding agents, a skill with all the details. ', link(href('quickstart', 'teach-your-agent'), 'Install them into your project'), ', or give a model ', link('/llms.txt', 'llms.txt'), ' to read.');
   article.append(list, el('h2', '', 'Look something up'), look, el('h2', '', 'Work with an agent'), agents);
 }
 
@@ -93,7 +93,7 @@ export function renderQuickstart(article: HTMLElement, symbols?: Symbols): void 
     `Everything comes from \`zrowui_ui\`. ${FIRST_FUNCTIONS.zrowui_ui
       .slice(1, 4)
       .map((n) => `\`${n}\``)
-      .join(', ')} build the tree, a \`Style\` says how a node looks, and \`run\` opens the window. The guide \`zrowui-blood\` goes through them one by one.`,
+      .join(', ')} build the tree, a \`Style\` says how a node looks, and \`run\` opens the window. The guide \`zrowui-blood\` builds a larger app step by step.`,
   );
 
   h('Change it and look');
