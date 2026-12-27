@@ -86,7 +86,7 @@ function buildShaders(): HTMLElement {
     el(
       'p',
       'part-lead',
-      'In zrowui a shader is part of a view. The engine gives it a size, a clock, the pointer and what lies under it. Change the code and watch.',
+      'In zrowui a shader is part of a view. The engine gives it a size, a clock, the pointer and what lies under it. Move a slider or change the code, and watch.',
     ),
     wide(SHADER_LAB),
     el(

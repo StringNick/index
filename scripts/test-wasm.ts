@@ -371,9 +371,14 @@ async function testDemoWasm(): Promise<void> {
   );
 
   // An edit that does not compile leaves the last good picture: the frame still has its shade.
-  h.answerShaders("ERROR: 0:1: 'oops' : syntax error");
   const given = h.shaders.length;
-  h.click(800, 200);
+  // The first slider at the end of its way: the number is in the code, and nothing was compiled for it.
+  h.click(900, 100);
+  for (let i = 0; i < 4; i++) h.tick();
+  record(name, 'a slider changes the picture without a compilation', h.shaders.length === given && h.effectWords()[3] === 1, `${h.shaders.length - given} more shaders compiled`);
+
+  h.answerShaders("ERROR: 0:1: 'oops' : syntax error");
+  h.click(800, 420);
   h.pushText('oops ');
   for (let i = 0; i < 6; i++) h.tick();
   record(
