@@ -1,5 +1,12 @@
 [
  {
+  "version": "v0.2.5",
+  "url": "https://github.com/StringNick/zrowui/releases/tag/v0.2.5",
+  "at": "2026-12-28T21:44:36Z",
+  "early": false,
+  "notes": "A small one that makes installing simpler. The engine is the one of 0.2.4.\n\n### New\n\n- **The tag `latest`.** `blood pkg add github:StringNick/zrowui@latest` takes the newest release. Your `package.lock` keeps its commit until you run `blood pkg update`.\n- **`zrowui new` follows `latest`.** So [`zrowui-material`](https://github.com/StringNick/zrowui-material) can be added to a new app with one command.\n\n### Coming from 0.2.4\n\nNothing has to change. If you want to follow the releases, write `latest` for every package of zrowui and for zrowui-material alike: Blood refuses one package under two names. The steps are in [the upgrade guide](https://github.com/StringNick/zrowui/blob/main/upgrades/v0.2.5.txt)."
+ },
+ {
   "version": "v0.2.4",
   "url": "https://github.com/StringNick/zrowui/releases/tag/v0.2.4",
   "at": "2026-12-28T21:11:14Z",
