@@ -35,9 +35,10 @@ const FRAME_ABOUT = [
 ];
 
 const HOW = [
+  `zrowui is ${results.versions.zrowui}: a commit after version 0.2.1 that is not released yet.`,
   'Rune, NSH and MyGo run the apps that the author of MyGo wrote for their own comparison. We changed only what the newest versions of the three needed to build. We wrote the zrowui app after the same description, with the same words, sizes and colours.',
-  'The runner comes from there as well. It starts one app at a time, takes turns between the engines, and reads the time, the memory and the instructions of the whole process from macOS. We added the count of instructions and the wait for a calmer Mac.',
-  'The starts were measured twice, because other programs were very busy during the first round. The table has the second. In the first, Rune was ahead as well, and NSH came before zrowui.',
+  'The runner comes from there as well. It starts one app at a time, takes turns between the engines, and reads the time, the memory and the instructions of the whole process from macOS. We added the count of instructions. It can also wait for a calmer Mac, but this time it did not.',
+  'Three runs of the MyGo list were repeated. One did not finish, and in two the window changed its size.',
   'Every number is the median of the runs, with the lowest and the highest beside it.',
   'The apps are built as their projects advise, for speed: Rust with full link time optimisation, Go as `mygo build` does it, Blood with `--release`.',
 ];
@@ -49,7 +50,7 @@ const UNEQUAL = [
 ];
 
 const CHOOSE: [string, string][] = [
-  ['Rune', 'You write Rust and want one language down to the shaders, or every millisecond of the start counts.'],
+  ['Rune', 'You write Rust and want one language down to the shaders.'],
   ['NSH', 'You want the real controls of each system, or you know React and want to stay with TSX.'],
   ['MyGo', 'You write Go, or want web pages and native views in one window.'],
   ['zrowui', 'You want one view tree for six platforms, a small program, and tools with which an agent checks its own work.'],
