@@ -9,6 +9,32 @@ import { subject } from './write';
 
 const DOCS_PAGE = PAGES.find((p) => p.path === '/docs/')!;
 
+/** What a page is called in a search, where nobody knows yet that it is a page of zrowui. */
+const SEARCH: Record<string, string> = {
+  quickstart: 'Quickstart, a first native app in Blood with zrowui',
+  'guide/zrowui': 'App and views, how a native Blood app is built, zrowui',
+  'guide/zrowui-style': 'Style and layout, flexbox for native apps in Blood, zrowui',
+  'guide/zrowui-input': 'Input, scrolling, drag and drop, and menus, zrowui docs',
+  'guide/zrowui-motion': 'Motion, springs and shared elements in native UI, zrowui',
+  'guide/zrowui-lists': 'Long lists, a virtual list of a million rows, zrowui docs',
+  'guide/zrowui-feel': 'Sound and haptics in a native app, zrowui docs',
+  'guide/zrowui-tray': 'Tray icon, menu bar window and app badges, zrowui docs',
+  'guide/zrowui-lane': 'Slow work off the main thread, zrowui docs',
+  'guide/zrowui-measure': 'Measuring, UI benchmarks frame by frame, zrowui docs',
+  'guide/zrowui-diagnose': 'Diagnosing a UI that jerks or freezes, zrowui docs',
+  'guide/zrowui-ui-testing': 'Headless UI testing and screenshots, zrowui docs',
+  'guide/zrowui-ai-devtools': 'Developer tools for coding agents, zrowui docs',
+  'guide/zrowui-phone': 'Phone apps, iOS and Android from one Blood app, zrowui',
+  'guide/zrowui-abilities': 'Permissions, camera, microphone and location, zrowui docs',
+  'guide/zrowui-glance': 'Widgets, live activities, the Dynamic Island, zrowui docs',
+  'guide/zrowui-sensors': 'Motion sensors, compass and steps of a phone, zrowui docs',
+  'guide/zrowui-bluetooth': 'Bluetooth Low Energy from a Blood app, zrowui docs',
+  'guide/zrowui-nfc': 'NFC tags, read and write from a Blood app, zrowui docs',
+  'guide/zrowui-calendar': 'Calendar events of a phone from Blood, zrowui docs',
+  'guide/zrowui-contacts': 'Contacts of a phone from Blood, zrowui docs',
+  'guide/zrowui-release': 'App releases, sign, publish and self-update, zrowui docs',
+};
+
 /** Text without marks, cut after a sentence or a word where a search result has no more room. */
 function plain(text: string, room = 158): string {
   const whole = text.replace(/`/g, '').replace(/\s+/g, ' ').trim();
@@ -25,8 +51,9 @@ export function aboutPage(route: Route, docs: Docs | null): PageMeta {
   const path = pageHref(route.page);
   const page = (name: string, description: string, more: Partial<PageMeta> = {}): PageMeta => ({
     path,
-    title: `${name}, zrowui docs`,
-    description: plain(description),
+    title: SEARCH[route.page] ?? `${name}, zrowui docs`,
+    // A short line leaves room to say what zrowui is.
+    description: plain(route.page in SEARCH && description.length < 100 ? `${description} A guide of zrowui, the native UI library for Blood.` : description),
     ...SHARE.docs,
     crumbs: [['Docs', '/docs/'], [name, path]],
     ...more,

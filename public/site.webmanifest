@@ -1,7 +1,7 @@
 {
   "name": "zrowui",
   "short_name": "zrowui",
-  "description": "A native GPU UI engine written in pure Blood.",
+  "description": "An open source native UI library for Blood, drawn on the GPU.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#070912",

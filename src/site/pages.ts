@@ -15,6 +15,8 @@ export interface PageMeta {
   shareAlt: string;
   /** The way to the page: names and paths, the page itself last. The front page has none. */
   crumbs?: [string, string][];
+  /** The page works, but does not belong in search results. */
+  noindex?: boolean;
 }
 
 export const SHARE = {
@@ -23,48 +25,51 @@ export const SHARE = {
   reference: { share: 'reference', shareAlt: 'zrowui reference: Every package, type and command.' },
   compare: { share: 'compare', shareAlt: 'zrowui next to Rune, NSH and MyGo: four engines, the same seven scenes, one Mac.' },
   changelog: { share: 'changelog', shareAlt: 'zrowui changelog: What is new in zrowui.' },
+  material: { share: 'material', shareAlt: 'zrowui: Material 3, live in the page.' },
 };
 
 export const PAGES: PageMeta[] = [
   {
     path: '/',
-    title: 'zrowui, the UI engine for apps that feel instant',
-    description: 'A GPU UI engine in pure Blood. One view tree for macOS, Linux, Windows, iOS, Android and the web. Try a full desktop app live in the page.',
+    title: 'zrowui, open source native UI library for Blood',
+    description: 'Build native apps in Blood with one view tree for macOS, Windows, Linux, iOS, Android and the web, drawn on the GPU. MIT. Try a desktop app live in the page.',
     ...SHARE.home,
   },
   {
     path: '/docs/',
-    title: 'zrowui docs',
+    title: 'zrowui docs, build a native app in Blood',
     description: 'How to build an app with zrowui: a quickstart, guides from the first view to a release, and a page for every public type, function and command.',
     ...SHARE.docs,
     crumbs: [['Docs', '/docs/']],
   },
   {
     path: '/compare/',
-    title: 'zrowui compared with Rune, NSH and MyGo',
-    description: 'Start, memory and the cost of a frame of four engines for native apps, measured with the same scenes on one Mac. All numbers, also the ones we lose.',
+    title: 'Native UI engines compared: zrowui, Rune, NSH and MyGo',
+    description: 'Benchmarks of four native UI engines in Blood, Rust and Go: start, memory and the cost of a frame, same scenes, one Mac. All numbers, also the ones we lose.',
     ...SHARE.compare,
     crumbs: [['Comparison', '/compare/']],
   },
   {
     path: '/changelog/',
-    title: 'zrowui changelog',
-    description: 'What is new in zrowui, what got faster and what to check before you update.',
+    title: 'zrowui changelog, releases and what is new',
+    description: 'Every release of zrowui, the native UI library for Blood: what is new, what got faster and what to check before you update.',
     ...SHARE.changelog,
     crumbs: [['Changelog', '/changelog/']],
   },
   {
     path: '/material/',
-    title: 'Material 3 gallery, built with zrowui',
-    description: 'The Material 3 components of Material Components for Android, ported to zrowui and run in the page as WebAssembly. A live gallery of 38 demos.',
-    ...SHARE.home,
+    title: 'Material 3 components in Blood, a live gallery',
+    description: 'Material Design 3 for native apps in Blood: 38 components ported from Material Components for Android to zrowui, live in the page as WebAssembly.',
+    ...SHARE.material,
     crumbs: [['Material 3 gallery', '/material/']],
   },
   {
     path: '/material/full/',
     title: 'Material 3 gallery, full screen',
     description: 'The Material 3 gallery of zrowui across the whole window, run as WebAssembly. It follows the size of the window and works on a phone.',
-    ...SHARE.home,
+    ...SHARE.material,
+    // Nothing but a canvas. The page before it has the words.
+    noindex: true,
     crumbs: [['Material 3 gallery', '/material/'], ['Full screen', '/material/full/']],
   },
 ];

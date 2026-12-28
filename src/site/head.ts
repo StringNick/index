@@ -18,6 +18,8 @@ function structured(p: PageMeta, kind?: 'TechArticle' | 'APIReference'): object[
       description: p.description,
       url: `${SITE}/`,
       codeRepository: REPO_URL,
+      license: 'https://opensource.org/license/mit',
+      isAccessibleForFree: true,
       programmingLanguage: { '@type': 'ComputerLanguage', name: 'Blood' },
       targetProduct: { '@type': 'SoftwareApplication', name: 'zrowui', applicationCategory: 'DeveloperApplication', operatingSystem: 'macOS, Linux, Windows, iOS, Android' },
     });
@@ -50,7 +52,7 @@ export interface HeadOptions {
 }
 
 /** The tags of a page. Comments stand around them, so that a page made from another one can put its own in their place. */
-export function headTags(p: PageMeta, { kind, noindex, markdown }: HeadOptions = {}): string {
+export function headTags(p: PageMeta, { kind, noindex = p.noindex, markdown }: HeadOptions = {}): string {
   const image = `${SITE}/share/${p.share}.jpg`;
   const meta = (key: 'name' | 'property', name: string, content: string) => `<meta ${key}="${name}" content="${escapeHtml(content)}" />`;
   const fonts = ['schibsted-grotesk-latin', ...(p.path.startsWith('/docs/') ? ['martian-mono-latin'] : [])];

@@ -82,7 +82,7 @@ try {
   // Only the overview had the old addresses.
   const other = template.replace(/\s*<script data-old-links>[\s\S]*?<\/script>/, '');
   const fill = (html: string, text: string) => html.replace('<div id="docs-app"></div>', () => `<div id="docs-app">${text}</div>`);
-  const found = PAGES.map((p) => p.path);
+  const found = PAGES.filter((p) => !p.noindex).map((p) => p.path);
 
   window.document.body.innerHTML = '';
   const { docsPages } = (await import(join(out, 'docs.mjs'))) as { docsPages: (docs: Docs) => Generator<Written> };

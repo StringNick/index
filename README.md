@@ -34,7 +34,7 @@ Landing page and documentation of `zrowui`. The engine itself is in the reposito
 - A type without a word of documentation and without a method has a page for the links to it, but it is marked `noindex` and is not in the sitemap.
 - `src/site/head.ts` writes the tags and the structured data.
 - `scripts/check-site.ts` (`bun run check:site`, part of `ci`) reads `dist` without scripts. It fails when a page has no title, description, canonical address, preview picture or `h1`, when two pages share a title or a description, and when a link inside the site leads nowhere.
-- `public/share/*.jpg` are the pictures of link previews. To take one again, run `bun run dev`, open `/scripts/share-card.html?card=home` in a window of 1200 by 630 with reduced motion, and save a picture of it as JPEG. The cards are `home`, `docs`, `reference`, `compare` and `changelog`.
+- `public/share/*.jpg` are the pictures of link previews. To take one again, run `bun run dev`, open `/scripts/share-card.html?card=home` in a window of 1200 by 630 with reduced motion, and save a picture of it as JPEG. The cards are `home`, `docs`, `reference`, `compare`, `material` and `changelog`.
 
 ## Deployment
 
