@@ -194,7 +194,7 @@ export const SKILL_GROUPS: SkillGroup[] = [
 /** The newest release, as a tag. */
 export const VERSION = releases[0].version;
 
-export const REMOTE_PKG_CLI = `blood pkg add github:zrowdev/zrowui@${VERSION} --name zrowui_ui --path pkg/zrowui_ui --allow-ffi
+export const REMOTE_PKG_CLI = `blood pkg add github:zrowdev/zrowui@${VERSION} --name zrowui_ui --path pkg/zrowui_ui --caps Clock,Env,Fs,Random,Scheduler,Stdio --allow-ffi
 blood pkg lock`;
 
 export const REMOTE_DEP_MANIFEST = `Dep {
@@ -204,7 +204,7 @@ export const REMOTE_DEP_MANIFEST = `Dep {
         tag: "${VERSION}"
         path: "pkg/zrowui_ui"
     }
-    caps: [.Env]
+    caps: [.Clock, .Env, .Fs, .Random, .Scheduler, .Stdio]
     allow_ffi: true
 }`;
 

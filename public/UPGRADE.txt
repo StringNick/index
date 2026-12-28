@@ -16,7 +16,7 @@ Moving cards and text that changes its size cost half the instructions they did.
 without a title bar get their clicks. No change of the API is needed, but on Windows such a window is now dragged by the app.
 
 Quick Remote Install (Blood 0.0.25):
-  blood pkg add github:zrowdev/zrowui@v0.2.3 --name zrowui_ui --path pkg/zrowui_ui --allow-ffi
+  blood pkg add github:zrowdev/zrowui@v0.2.3 --name zrowui_ui --path pkg/zrowui_ui --caps Clock,Env,Fs,Random,Scheduler,Stdio --allow-ffi
   blood pkg lock
 
 Agent Skills & Docs:
@@ -24,8 +24,8 @@ Agent Skills & Docs:
   zrowui llms --full --out llms-full.txt
 
 Notes:
-- Place transitive `Grant` entries (caps and `allow_ffi: true`) printed by
-  `blood pkg add` into your consumer `workspace.blood` (or `package.blood` if
+- `blood pkg add` stops once and prints transitive `Grant` entries (caps and
+  `allow_ffi: true`). Run it again after you put them into your consumer `workspace.blood` (or `package.blood` if
   there is no workspace). Fetched packages' own `grants` do not count, and a
   direct `Dep` cannot also have a `Grant`.
 - For cutting a new `zrowui` library release, follow `skills/zrowui-lib-release/SKILL.md`.

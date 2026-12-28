@@ -117,6 +117,6 @@ export function renderQuickstart(article: HTMLElement, symbols?: Symbols): void 
   text('The dependency in your `package.blood` looks like this:');
   article.append(codeBlock(REMOTE_DEP_MANIFEST, 'blood', 'package.blood'));
   text(
-    '`blood pkg add` also prints `Grant` lines for the packages that zrowui needs itself. Copy them into your `workspace.blood`, or into `package.blood` if you have no workspace. Grants of a fetched package do not count, and a package that you depend on directly takes no `Grant`.\n\nOther packages are added the same way. Pass `--name` when the folder has another name than the package: `pkg/lane` is `zrowui_lane`, and `pkg/feel` is `zrowui_feel`.',
+    'The first time, `blood pkg add` stops and prints `Grant` lines for the packages that zrowui needs itself. Copy them into your `workspace.blood`, or into `package.blood` if you have no workspace, and run it again. An app made with `zrowui new` has them already. Grants of a fetched package do not count, and a package that you depend on directly takes no `Grant`.\n\nOther packages are added the same way. Pass `--name` when the folder has another name than the package: `pkg/lane` is `zrowui_lane`, and `pkg/feel` is `zrowui_feel`.',
   );
 }
