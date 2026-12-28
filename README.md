@@ -24,7 +24,7 @@ Landing page and documentation of `zrowui`. The engine itself is in the reposito
 - `public/wasm/zrow3_workbench.wasm`: Pure-memory mock desktop workbench built from `zrow3` branch `wasm-demo` (`app/web_demo_wasm`).
 - `public/wasm/zrowui_material.wasm`: the Material 3 gallery of `zrowui-material` (`app/material_web`, the views are in `pkg/material_gallery_views`, the same ones as the native app). It runs on `/material/` in a window and on `/material/full/` in all of the window. Its notices are in `public/material/LICENSES.txt`. The browser draws its text with the page's own font, not Roboto.
 
-- `/changelog/` (`src/changelog/`): the releases of `zrowdev/zrowui` on GitHub. `bun run gen:releases` writes them into `src/releases.json`, and the version in every example comes from there too: run it after a release. Once the repository is public (`REPO_IS_PUBLIC`), the page also asks GitHub itself, so a release shows without a new build. `next.md` holds notes of a version that is not out yet, and nothing is shown while it is empty.
+- `/changelog/` (`src/changelog/`): the releases of `StringNick/zrowui` on GitHub. `bun run gen:releases` writes them into `src/releases.json`: run it after a release. The page also asks GitHub itself, so a release shows without a new build. The upgrade notes do the same and take the guide of a new release from the repository. `next.md` holds notes of a version that is not out yet, and nothing is shown while it is empty.
 - Files of `public/wasm` and `public/media` get a hash in their names in the build. Code asks for them with `asset('wasm/x.wasm')` from `src/shared/asset.ts`; a name that is not there fails the build.
 
 ## Text for search engines and link previews
@@ -77,7 +77,6 @@ bun run measure:wasm
 Rebuild `zrowui_demo.wasm` from `zrowui`:
 
 ```sh
-export PATH="$HOME/.blood/bin:$PATH"
 export BLOOD_WASM_LD="$(pwd)/scripts/wasm-ld.sh"
 (cd ../zrowui && blood build app/web_demo --target wasm32-unknown-unknown --emit cdylib --opt z -o ../zrowui-web/public/wasm/zrowui_demo.wasm)
 ```
@@ -98,7 +97,7 @@ SITE="$PWD"; (cd "$ZROW3" && blood build app/web_demo_wasm --target wasm32-unkno
 Re-render the promo and the clips from `zrowui` (macOS, Metal). The film shows the scenes of `app/showcase` through a program of its own, `app/showcase_reel`:
 
 ```sh
-export PATH="$HOME/.blood/bin:$PATH"; MEDIA="$PWD/public/media"
+MEDIA="$PWD/public/media"
 cd ../zrowui
 blood build app/showcase_reel -o /tmp/reel && blood build app/promo_film -o /tmp/film
 /tmp/film --reel /tmp/reel --social --scale 1 --fps 30 --out "$MEDIA/promo.mp4" --out "$MEDIA/promo.webm"

@@ -1,10 +1,9 @@
 // Facts about zrowui that the landing and the docs share. The tables of the comparison are in src/compare/results.json.
-import releases from '../releases.json';
 
-export const REPO_URL = 'https://github.com/zrowdev/zrowui';
+export const REPO_URL = 'https://github.com/StringNick/zrowui';
 
-/** Turn it on when the repository is public: the first screen then shows the install command, and the notes about access go away. */
-export const REPO_IS_PUBLIC: boolean = false;
+/** Off, the first screen hides the install command, the notes about access come back, and nothing is asked of GitHub. */
+export const REPO_IS_PUBLIC: boolean = true;
 
 export const NOT_PUBLIC = 'The repository is not public yet. Until it is, the install works only for people who have access to it, with the GitHub CLI signed in and gh auth setup-git run once.';
 
@@ -191,17 +190,15 @@ export const SKILL_GROUPS: SkillGroup[] = [
   },
 ];
 
-/** The newest release, as a tag. */
-export const VERSION = releases[0].version;
-
-export const REMOTE_PKG_CLI = `blood pkg add github:zrowdev/zrowui@${VERSION} --name zrowui_ui --path pkg/zrowui_ui --caps Clock,Env,Fs,Random,Scheduler,Stdio --allow-ffi
+/** The tag `latest` moves with every release. `package.lock` of an app keeps its commit. */
+export const REMOTE_PKG_CLI = `blood pkg add github:StringNick/zrowui@latest --name zrowui_ui --path pkg/zrowui_ui --caps Clock,Env,Fs,Random,Scheduler,Stdio --allow-ffi
 blood pkg lock`;
 
 export const REMOTE_DEP_MANIFEST = `Dep {
     name: "zrowui_ui"
     source: .Git {
-        url: "https://github.com/zrowdev/zrowui.git"
-        tag: "${VERSION}"
+        url: "https://github.com/StringNick/zrowui.git"
+        tag: "latest"
         path: "pkg/zrowui_ui"
     }
     caps: [.Clock, .Env, .Fs, .Random, .Scheduler, .Stdio]

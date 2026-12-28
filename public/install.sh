@@ -13,7 +13,7 @@
 #   ZROWUI_ARCHIVE=FILE    install this file, with FILE.sha256 beside it, and download nothing
 set -eu
 
-REPO=zrowdev/zrowui
+REPO=StringNick/zrowui
 BLOOD_WANTED=0.0.25
 BLOOD_INSTALLER=https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.sh
 

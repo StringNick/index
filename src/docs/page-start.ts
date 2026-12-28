@@ -112,7 +112,7 @@ export function renderQuickstart(article: HTMLElement, symbols?: Symbols): void 
   article.append(files);
 
   h('Add zrowui to a package you have');
-  text('There is no central registry. A dependency is a Git address and a tag, and `package.lock` pins it. In the folder of your package:');
+  text('There is no central registry. A dependency is a Git address and a tag. `latest` is the newest release, and a version like `v0.2.4` works too. `package.lock` keeps the commit you have until you run `blood pkg update`. In the folder of your package:');
   article.append(shell(REMOTE_PKG_CLI));
   text('The dependency in your `package.blood` looks like this:');
   article.append(codeBlock(REMOTE_DEP_MANIFEST, 'blood', 'package.blood'));

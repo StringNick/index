@@ -1,4 +1,5 @@
 import { feel } from '../audio/feel';
+import { loadGuides, newReleases } from '../changelog/releases';
 import { el, link } from '../landing/dom';
 import { bindFeelDelegation } from '../shared/dom';
 import { SITE } from '../site/pages';
@@ -90,6 +91,16 @@ function writePage(route: Route): void {
   document.title = title;
   document.querySelector('meta[name="description"]')?.setAttribute('content', description);
   document.querySelector('link[rel="canonical"]')?.setAttribute('href', SITE + path);
+}
+
+/** Puts the guides of releases that came out after the build into the upgrade notes. */
+async function catchUp(): Promise<void> {
+  const list = await newReleases();
+  if (!list.length) return;
+  const [guides] = await Promise.all([loadGuides(list), load()]);
+  if (!docs || !guides.length) return;
+  docs.upgrades.unshift(...guides);
+  if (shown === 'upgrade') writePage(parseRoute(window.location));
 }
 
 function goTo(at: string): boolean {
@@ -199,6 +210,7 @@ function boot(): void {
     else void load().then(() => show(true));
   });
   bindFeelDelegation(document.body);
+  void catchUp();
 }
 
 boot();

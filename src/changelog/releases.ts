@@ -65,3 +65,25 @@ export async function loadReleases(): Promise<Release[]> {
     return RELEASES;
   }
 }
+
+/** What came out after this site was built, the newest first. */
+export async function newReleases(): Promise<Release[]> {
+  const list = await loadReleases();
+  return list.filter((r) => r.at > RELEASES[0].at && r.version !== RELEASES[0].version);
+}
+
+/** The upgrade guides of these releases, from the repository. A release without one is left out. */
+export async function loadGuides(list: Release[]): Promise<{ version: string; file: string; content: string }[]> {
+  const all = await Promise.all(
+    list.map(async ({ version }) => {
+      const file = `upgrades/${version}.txt`;
+      try {
+        const answer = await fetch(`https://raw.githubusercontent.com${new URL(REPO_URL).pathname}/${version}/${file}`, { signal: AbortSignal.timeout(8000) });
+        return answer.ok ? [{ version, file, content: await answer.text() }] : [];
+      } catch {
+        return [];
+      }
+    }),
+  );
+  return all.flat();
+}
