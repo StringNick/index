@@ -212,7 +212,8 @@
 .track-view {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  /* The mark of a window stands above it. */
+  overflow-x: clip;
 }
 
 .track {
@@ -1057,6 +1058,7 @@ table {
   }
 
   .ways { grid-template-columns: minmax(0, 1fr); }
+  .hero-actions,
   .command { max-width: 100%; }
   .command code { overflow-x: auto; font-size: 12.5px; white-space: nowrap; scrollbar-width: none; }
   .tools { grid-template-columns: minmax(0, 1fr); gap: 24px; }

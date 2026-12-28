@@ -3,6 +3,7 @@ import { ZrowuiWasmHost, type HostActivity, type HostStatus, type WasmTelemetry 
 import { feel } from '../audio/feel';
 import { asset } from '../shared/asset';
 import { icons } from '../shared/icons';
+import { liveMark } from '../shared/live-mark';
 import measured from './measured.json';
 
 /** A window with an app in it. */
@@ -188,7 +189,8 @@ export function mountWindow(slide: Slide): DemoWindow {
     });
     return g;
   });
-  win.append(head, stage, ...grips);
+  const mark = liveMark(formatBytes(slide.packed));
+  win.append(mark.root, head, stage, ...grips);
   const room = div('app-room', win);
 
   // What it costs right now, and what can be done with it.
@@ -257,6 +259,7 @@ export function mountWindow(slide: Slide): DemoWindow {
   function syncReadout(): void {
     const activity = last?.activity ?? 'empty';
     root.dataset.activity = activity;
+    mark.set(activity);
     if (last && activity !== 'held' && last.fps > 0) {
       const each = last.frameMs > 0 ? `, ${last.frameMs.toFixed(1)} ms each` : '';
       readout.textContent = `${last.fps} ${last.fps === 1 ? 'frame' : 'frames'} in the last second${each}`;

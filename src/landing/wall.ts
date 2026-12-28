@@ -1,7 +1,8 @@
 import { feel } from '../audio/feel';
 import { WasmCommand } from '../wasm/abi';
+import { liveMark } from '../shared/live-mark';
 import { ZrowuiWasmHost } from '../wasm/host';
-import { WALL } from './demo-studio';
+import { formatBytes, WALL } from './demo-studio';
 
 /** The scene of tiles without a window around it: the canvas is the block of the page. */
 export function mountWall(): HTMLElement {
@@ -18,7 +19,8 @@ export function mountWall(): HTMLElement {
   btn.type = 'button';
   btn.className = 'clip-btn';
   btn.setAttribute('data-cue', 'none');
-  box.append(canvas, ime, btn);
+  const mark = liveMark(formatBytes(WALL.packed));
+  box.append(mark.root, canvas, ime, btn);
 
   let host: ZrowuiWasmHost | null = null;
   let started = false;
@@ -38,6 +40,7 @@ export function mountWall(): HTMLElement {
   try {
     host = new ZrowuiWasmHost(canvas, ime, {
       pageScrolls: true,
+      onTelemetry: (t) => mark.set(t.activity),
       onStatus: (s) => {
         if (s.state === 'missing' || s.state === 'error') fail();
       },

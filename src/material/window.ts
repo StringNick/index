@@ -1,4 +1,5 @@
 import { ZrowuiWasmHost, type HostStatus } from '../wasm/host';
+import { liveMark } from '../shared/live-mark';
 import { asset } from '../shared/asset';
 import { el } from '../landing/dom';
 import measured from '../landing/measured.json';
@@ -60,7 +61,10 @@ export function mountGallery(root: HTMLElement, full: boolean): void {
     back.setAttribute('aria-label', 'Back to the zrowui page');
     stage.append(back);
   }
+  // The full screen is all gallery.
+  const mark = full ? null : liveMark(size);
   root.replaceChildren(stage);
+  if (mark) root.append(mark.root);
 
   let host: ZrowuiWasmHost | null = null;
   let started = false;
@@ -88,7 +92,7 @@ export function mountGallery(root: HTMLElement, full: boolean): void {
   const make = (): ZrowuiWasmHost | null => {
     if (host || failed) return host;
     try {
-      host = new ZrowuiWasmHost(canvas, ime, { onStatus });
+      host = new ZrowuiWasmHost(canvas, ime, { onStatus, onTelemetry: (t) => mark?.set(t.activity) });
       useRoboto(host);
       host.hold('away');
     } catch {

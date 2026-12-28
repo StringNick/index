@@ -1,0 +1,133 @@
+/* The mark of a live window: src/shared/live-mark.ts. It stands on the upper edge of the box it is put into. */
+
+.live-mark {
+  position: absolute;
+  right: 30px;
+  bottom: 100%;
+}
+
+.live-mark button {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: right;
+}
+
+.live-words {
+  display: grid;
+  padding-bottom: 5px;
+  font-size: 13px;
+  line-height: 1.25;
+  color: #9aa5c4;
+}
+
+.live-words b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.live-mark .creature {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  shape-rendering: crispEdges;
+}
+
+.live-mark .creature-top { fill: #f08a56; }
+.live-mark .creature-body { fill: #d6784b; }
+.live-mark .creature-eyes { fill: #17141f; transform-origin: 0 4.9px; }
+
+/* At rest it sleeps, as the engine does. Stopped or paused it has no colour either. */
+.live-mark:not([data-activity='drawing']) .creature-eyes { transform: scaleY(0.3); }
+.live-mark[data-activity='held'] .creature,
+.live-mark[data-activity='empty'] .creature { filter: saturate(0.15) brightness(0.75); }
+
+.live-mark button:hover .creature { transform: translateY(-4px); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .live-mark .creature { transition: transform 260ms var(--ease-out), filter 300ms var(--ease-out); }
+  .live-word { transition: opacity 400ms var(--ease-out); }
+  .live-mark[data-activity='drawing'] .creature { animation: live-hop 1.6s steps(1, end) infinite; }
+  .live-mark[data-activity='drawing'] .creature-eyes { animation: live-blink 4.3s steps(1, end) infinite; }
+}
+
+@keyframes live-hop {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -4px; }
+  62% { translate: 0 0; }
+}
+
+@keyframes live-blink {
+  0%, 100% { transform: none; }
+  94% { transform: scaleY(0.3); }
+  97% { transform: none; }
+}
+
+.live-card {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 300px;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #1b2036;
+  box-shadow: 0 0 0 1px rgba(238, 241, 250, 0.14), 0 18px 40px -12px rgba(0, 0, 0, 0.7);
+  color: #d5dbee;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* The word goes down behind the window like the sun of the first screen. */
+.live-word {
+  position: relative;
+  z-index: -1;
+  flex: none;
+  width: 230px;
+  height: 70px;
+  margin-bottom: -10px;
+  opacity: 0.55;
+}
+
+.live-mark[data-activity='drawing'] .live-word { opacity: 1; }
+
+.live-word .row-0 { fill: #ffd18a; }
+.live-word .row-1 { fill: #ffb574; }
+.live-word .row-2 { fill: #fb9560; }
+.live-word .row-3 { fill: #e07a6b; }
+.live-word .row-4 { fill: #b5628a; }
+.live-word .row-5 { fill: #8450a0; }
+.live-word .row-6 { fill: #5a3f94; }
+
+/* What the word goes behind. */
+.slide,
+.wall,
+.material-window { isolation: isolate; }
+
+/* Room for it: beside the button of the tiles, below the one of the gallery, and below the names of the demos on a narrow screen. */
+.wall .live-mark { right: 112px; }
+.material-page .material-top { margin-bottom: 92px; }
+
+@media (max-width: 1200px) {
+  .track .slide { padding-top: 80px; }
+  .part .lab,
+  .part > .wall { margin-top: 96px; }
+}
+
+@media (max-width: 720px) {
+  .track .slide { padding-top: 54px; }
+  .part .lab,
+  .part > .wall { margin-top: 68px; }
+  .live-mark { right: 14px; }
+  .live-mark button { gap: 8px; }
+  .live-word { width: 138px; height: 42px; margin-bottom: -6px; }
+  .wall .live-mark { right: 104px; }
+  .wall .live-words { display: none; }
+  .wall .live-card { right: -90px; }
+}
