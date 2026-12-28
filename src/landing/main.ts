@@ -326,7 +326,7 @@ function boot(): void {
     buildPlatforms(),
     buildStart(),
   );
-  app.append(el('footer', 'foot', 'zrowui is written in Blood 0.0.23. ', link('./material/', 'Material 3 gallery'), '.'));
+  app.append(el('footer', 'foot', 'zrowui is written in Blood 0.0.25. ', link('./material/', 'Material 3 gallery'), '.'));
 
   bindFeelDelegation(document.body);
 }

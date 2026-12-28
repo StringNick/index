@@ -209,8 +209,8 @@ export const REMOTE_DEP_MANIFEST = `Dep {
 }`;
 
 export const REMOTE_DEP_NOTES: string[] = [
-  'Blood 0.0.23 has no central registry; dependencies use .Git sources pinned by package.lock.',
-  'Pass --name <pkg_name> whenever the folder name differs from Package.name (for example pkg/lane -> --name zrowui_lane, pkg/feel -> --name zrowui_feel; Blood 0.0.23 has no aliases).',
+  'Blood 0.0.25 has no central registry; dependencies use .Git sources pinned by package.lock.',
+  'Pass --name <pkg_name> whenever the folder name differs from Package.name (for example pkg/lane -> --name zrowui_lane, pkg/feel -> --name zrowui_feel; Blood 0.0.25 has no aliases).',
   'blood pkg add prints transitive Grant { via: [...], caps: [...], allow_ffi: true } lines required in your workspace.blood (fetched dependencies\' own grants are ignored).',
 ];
 

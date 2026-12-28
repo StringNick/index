@@ -1,5 +1,12 @@
 [
  {
+  "version": "v0.2.1",
+  "url": "https://github.com/zrowdev/zrowui/releases/tag/v0.2.1",
+  "at": "2026-12-28T09:37:30Z",
+  "early": false,
+  "notes": "This version repairs a crash. If you use 0.2.0, update.\n\n### Fixed\n\n- **An app with many text sizes no longer crashes.** The engine kept using a font after it had let it go.\n- **A list with a layer behind its rows,** such as a hover mark, built the window twice in each frame. It builds it once now.\n- **A new label or handler on a list** arrives also when the rows stay as they are.\n- **Live effects follow the pointer at once.** The light used to come up to half a second late.\n\n### Before you update\n\n- You need Blood 0.0.25. Put `toolchain: \"0.0.25\"` in `workspace.blood`, then run `blood pkg update`.\n- Your own generic functions around `run_of` and the other runners need `State: std.Storable`. A plain state struct needs nothing.\n- Every change with an example is in `upgrades/v0.2.1.txt`."
+ },
+ {
   "version": "v0.2.0",
   "url": "https://github.com/zrowdev/zrowui/releases/tag/v0.2.0",
   "at": "2026-12-27T22:13:13Z",

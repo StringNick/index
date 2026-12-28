@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "toolchain": "0.0.23",
-  "repoCommit": "a6f72b0",
+  "toolchain": "0.0.25",
+  "repoCommit": "45b3b84",
   "repoUrl": "https://github.com/zrowdev/zrowui",
   "llmsTxtUrl": "./llms.txt",
   "llmsFullTxtUrl": "./llms-full.txt",
@@ -194,7 +194,7 @@
       "category": "Release",
       "description": "Cut a new release of zrowui itself (vX.Y.Z) and publish it on GitHub with the ready `zrowui` tool. Covers versions, ABI hashes, UPGRADE.txt, generated docs, checks, tools/release.sh and the site. Use when releasing zrowui for apps that depend on it. For packaging and self-updating end-user macOS apps or DMGs use zrowui-release.",
       "sourceFile": "skills/zrowui-lib-release/SKILL.md",
-      "markdown": "# Release of zrowui (`vX.Y.Z`)\n\nA release is a tag of `github.com/zrowdev/zrowui`, which apps depend on, and a GitHub release with the ready `zrowui` tool, which `https://ui.zrow.dev/install.sh` fetches. Do **not** use it to package or ship end-user macOS app bundles/DMGs or channel updaters — use `zrowui-release` for that.\n\n## Release Checklist\n\nRun everything with `export PATH=\"$HOME/.blood/bin:$PATH\"` from the root of the repository.\n\n### 1. Bump versions, check ABI hashes, guard symlinks\n\n1. Bump `version: \"X.Y.Z\"` across every `pkg/*/package.blood` and `app/*/package.blood`, and `VERSION` in `app/zrowui_cli/new_cmd.blood`: a new app depends on that tag.\n2. Inspect `ABI_HASH` in `pkg/abi/domains.blood` and `EXT_ABI_HASH` in `pkg/abi/ext_abi.blood`. Record both values; if either changed, mark the release breaking for C ABI / extension consumers.\n3. Confirm no symlinks exist inside `pkg/` (Blood refuses to load any package containing a symlink, including relative ones):\n\n```sh\ngrep -rn 'version:' pkg/*/package.blood app/*/package.blood\ngrep -E 'pub const (ABI_HASH|EXT_ABI_HASH):' pkg/abi/domains.blood pkg/abi/ext_abi.blood\nfind pkg -type l   # must print nothing\n```\n\n### 2. Write `upgrades/vX.Y.Z.txt` and prepend `UPGRADE.txt`\n\nCreate `upgrades/vX.Y.Z.txt` using the fixed plain-text template below, then prepend a concise summary section for `vX.Y.Z` to root `UPGRADE.txt` pointing to `upgrades/vX.Y.Z.txt`. Keep every heading literal so humans and agents can parse it deterministically.\n\nRequired fields:\n- `Version`\n- `From`\n- `Blood Toolchain`\n- `ABI Hashes`\n- `Breaking Changes`\n- `Renamed / Removed Symbols`\n- `Before -> After Migration`\n- `Remote Dependency Pin` (exact `blood pkg add` command + `Dep` snippet + transitive `Grant` note)\n- `Verify`\n\n### 3. Regenerate, test, commit\n\n```sh\npython3 tools/as_dependency.py          # rights of inner packages, shared headers, what Blood refuses in a fetched package\npython3 tools/gen_kit_code.py\npython3 tools/gen_skills_docs.py\nblood test                              # split it by package when it is slow: blood test pkg/zrowui_ui\nblood build app/web_demo --target wasm32-unknown-unknown --emit cdylib --opt z -o /tmp/web_demo.wasm   # no test builds for the web; BLOOD_WASM_LD as in step 5\ngit add -A && git commit -m \"chore(release): vX.Y.Z\"\ntools/release.sh check                  # all checks, the tool, its archive and checksum in target/release-vX.Y.Z\n```\n\nTry it as a user before it is out. An app made from the commit has to build and pass its test:\n\n```sh\ntarget/release-vX.Y.Z/zrowui new /tmp/try --from \"file://$PWD\" --rev \"$(git rev-parse HEAD)\"\ncd /tmp/try && export BLOOD_PKG_ALLOW_LOCAL=1 && blood pkg lock && blood test\n```\n\n### 4. Publish\n\nPublishing needs the word of the person you work for. Write the notes for people into a file: what is new, what got faster, what to check before updating. Then, on `main`:\n\n```sh\ntools/release.sh publish notes.md       # pushes main and the tag, makes the GitHub release with the tool in it\n```\n\n### 5. The site\n\nThe site is another repository, `zrowdev/index`, and a push to its `main` goes live.\n\n```sh\nWEB=../zrowui-web\nblood build app/web_demo --target wasm32-unknown-unknown --emit cdylib --opt z -o \"$WEB/public/wasm/zrowui_demo.wasm\"   # BLOOD_WASM_LD=$WEB/scripts/wasm-ld.sh\npython3 tools/gen_web_docs.py --root . --out \"$WEB/public/docs/docs.json\" --sync-public \"$WEB/public\"\n(cd \"$WEB\" && bun run gen:releases && bun run measure:wasm && bun run ci)\n```\n\n`gen:releases` reads the releases from GitHub: the changelog and the version in every example come from there. Empty `src/changelog/next.md` if it holds notes of this version. Then commit and push the site.\n\n`gen_web_docs.py` takes the commit from `git log -n 1 --format=%h -- workspace.blood pkg app skills docs UPGRADE.txt upgrades`, so run it after the commit of the release.\n\n## Concrete Example (`upgrades/v0.2.0.txt`)\n\n```text\nzrowui Upgrade Guide: v0.2.0\n============================\nVersion: v0.2.0\nFrom: v0.1.0\nBlood Toolchain: 0.0.23\nABI Hashes: ABI_HASH = 0x9dd9a725 (unchanged), EXT_ABI_HASH = 0x0f18d535 (unchanged)\n\nBreaking Changes:\n- Example: Rename `foo_bar` to `baz_qux` in `pkg/zrowui_ui`.\n\nRenamed / Removed Symbols:\n- zrowui_ui.foo_bar -> zrowui_ui.baz_qux\n\nBefore -> After Migration:\n- Before: let x = zrowui_ui.foo_bar(cfg)\n- After:  let x = zrowui_ui.baz_qux(cfg)\n\nRemote Dependency Pin:\n- CLI:\n  blood pkg add github:zrowdev/zrowui@v0.2.0 --name zrowui_ui --path pkg/zrowui_ui --allow-ffi\n  blood pkg lock\n- Manifest (Dep):\n  Dep { name: \"zrowui_ui\", source: .Git { url: \"https://github.com/zrowdev/zrowui.git\", tag: \"v0.2.0\", path: \"pkg/zrowui_ui\" }, allow_ffi: true }\n- Transitive Grants:\n  Put Grant entries in workspace.blood (or package.blood if no workspace).\n  Fetched packages' own grants do not count; direct deps cannot also have a Grant.\n  Example: Grant { via: [\"zrowui_ui\", \"zrowui_terminal\"], caps: [.Env] }\n  Add allow_ffi: true grants for transitive FFI deps printed by `blood pkg add`.\n\nVerify:\n- blood check\n- blood test pkg/zrowui_ui\n- zrowui install-skills --dir . --llms\n```\n\n## Traps\n\n| Trap | Rule |\n| --- | --- |\n| Missing `--name` in `blood pkg add` | Blood `0.0.23` requires `--name zrowui_ui` when adding a subfolder with `--path pkg/zrowui_ui` if the alias is not inferred; always pass `--name zrowui_ui` explicitly. |\n| Transitive `Grant` rules | `Grant` belongs in the consumer's `workspace.blood` (or `package.blood` without a workspace). Fetched packages' `grants` are ignored, and a direct `Dep` may not also have a `Grant`. Run `blood pkg lock` after edits. |\n| Symlinks inside `pkg/` | Blood refuses to load any package containing a symlink (even relative). Never put `CLAUDE.md` symlinks inside `pkg/*`; place them in `pkg/` or repo root. |\n| Hand-editing generated files | Never hand-edit `pkg/ai_harness/skills_docs.blood` or `zrowui-web/public/docs/docs.json`. Always regenerate via `tools/gen_skills_docs.py` and `tools/gen_web_docs.py`. |\n| Stale `repoCommit` after tagging | Run `gen_web_docs.py` again **after** committing release files so `docs.json` pins the final commit SHA, then verify with `--check`. |\n| A tag that has to be corrected | A tag never moves: `package.lock` of every app pins its bytes. Raise the version instead. |\n| Confusing library vs app releases | `zrowui-lib-release` cuts Git tags (`vX.Y.Z`), the ready tool and `UPGRADE.txt`. `zrowui-release` builds/signs/uploads macOS `.app`/`.dmg` channel releases and deltas. |\n",
+      "markdown": "# Release of zrowui (`vX.Y.Z`)\n\nA release is a tag of `github.com/zrowdev/zrowui`, which apps depend on, and a GitHub release with the ready `zrowui` tool, which `https://ui.zrow.dev/install.sh` fetches. Do **not** use it to package or ship end-user macOS app bundles/DMGs or channel updaters — use `zrowui-release` for that.\n\n## Release Checklist\n\nRun everything with `export PATH=\"$HOME/.blood/bin:$PATH\"` from the root of the repository.\n\n### 1. Bump versions, check ABI hashes, guard symlinks\n\n1. Bump `version: \"X.Y.Z\"` across every `pkg/*/package.blood` and `app/*/package.blood`, and `VERSION` in `app/zrowui_cli/new_cmd.blood`: a new app depends on that tag.\n2. Inspect `ABI_HASH` in `pkg/abi/domains.blood` and `EXT_ABI_HASH` in `pkg/abi/ext_abi.blood`. Record both values; if either changed, mark the release breaking for C ABI / extension consumers.\n3. Confirm no symlinks exist inside `pkg/` (Blood refuses to load any package containing a symlink, including relative ones):\n\n```sh\ngrep -rn 'version:' pkg/*/package.blood app/*/package.blood\ngrep -E 'pub const (ABI_HASH|EXT_ABI_HASH):' pkg/abi/domains.blood pkg/abi/ext_abi.blood\nfind pkg -type l   # must print nothing\n```\n\n### 2. Write `upgrades/vX.Y.Z.txt` and prepend `UPGRADE.txt`\n\nCreate `upgrades/vX.Y.Z.txt` using the fixed plain-text template below, then prepend a concise summary section for `vX.Y.Z` to root `UPGRADE.txt` pointing to `upgrades/vX.Y.Z.txt`. Keep every heading literal so humans and agents can parse it deterministically.\n\nRequired fields:\n- `Version`\n- `From`\n- `Blood Toolchain`\n- `ABI Hashes`\n- `Breaking Changes`\n- `Renamed / Removed Symbols`\n- `Before -> After Migration`\n- `Remote Dependency Pin` (exact `blood pkg add` command + `Dep` snippet + transitive `Grant` note)\n- `Verify`\n\n### 3. Regenerate, test, commit\n\n```sh\npython3 tools/as_dependency.py          # rights of inner packages, shared headers, what Blood refuses in a fetched package\npython3 tools/gen_kit_code.py\npython3 tools/gen_skills_docs.py\nblood test                              # split it by package when it is slow: blood test pkg/zrowui_ui\nblood build app/web_demo --target wasm32-unknown-unknown --emit cdylib --opt z -o /tmp/web_demo.wasm   # no test builds for the web; BLOOD_WASM_LD as in step 5\ngit add -A && git commit -m \"chore(release): vX.Y.Z\"\ntools/release.sh check                  # all checks, the tool, its archive and checksum in target/release-vX.Y.Z\n```\n\nTry it as a user before it is out. An app made from the commit has to build and pass its test:\n\n```sh\ntarget/release-vX.Y.Z/zrowui new /tmp/try --from \"file://$PWD\" --rev \"$(git rev-parse HEAD)\"\ncd /tmp/try && export BLOOD_PKG_ALLOW_LOCAL=1 && blood pkg lock && blood test\n```\n\n### 4. Publish\n\nPublishing needs the word of the person you work for. Write the notes for people into a file: what is new, what got faster, what to check before updating. Then, on `main`:\n\n```sh\ntools/release.sh publish notes.md       # pushes main and the tag, makes the GitHub release with the tool in it\n```\n\n### 5. The site\n\nThe site is another repository, `zrowdev/index`, and a push to its `main` goes live.\n\n```sh\nWEB=../zrowui-web\nblood build app/web_demo --target wasm32-unknown-unknown --emit cdylib --opt z -o \"$WEB/public/wasm/zrowui_demo.wasm\"   # BLOOD_WASM_LD=$WEB/scripts/wasm-ld.sh\npython3 tools/gen_web_docs.py --root . --out \"$WEB/public/docs/docs.json\" --sync-public \"$WEB/public\"\n(cd \"$WEB\" && bun run gen:releases && bun run measure:wasm && bun run ci)\n```\n\n`gen:releases` reads the releases from GitHub: the changelog and the version in every example come from there. Empty `src/changelog/next.md` if it holds notes of this version. Then commit and push the site.\n\n`gen_web_docs.py` takes the commit from `git log -n 1 --format=%h -- workspace.blood pkg app skills docs UPGRADE.txt upgrades`, so run it after the commit of the release.\n\n## Concrete Example (`upgrades/v0.2.0.txt`)\n\n```text\nzrowui Upgrade Guide: v0.2.0\n============================\nVersion: v0.2.0\nFrom: v0.1.0\nBlood Toolchain: 0.0.25\nABI Hashes: ABI_HASH = 0x9dd9a725 (unchanged), EXT_ABI_HASH = 0x0f18d535 (unchanged)\n\nBreaking Changes:\n- Example: Rename `foo_bar` to `baz_qux` in `pkg/zrowui_ui`.\n\nRenamed / Removed Symbols:\n- zrowui_ui.foo_bar -> zrowui_ui.baz_qux\n\nBefore -> After Migration:\n- Before: let x = zrowui_ui.foo_bar(cfg)\n- After:  let x = zrowui_ui.baz_qux(cfg)\n\nRemote Dependency Pin:\n- CLI:\n  blood pkg add github:zrowdev/zrowui@v0.2.0 --name zrowui_ui --path pkg/zrowui_ui --allow-ffi\n  blood pkg lock\n- Manifest (Dep):\n  Dep { name: \"zrowui_ui\", source: .Git { url: \"https://github.com/zrowdev/zrowui.git\", tag: \"v0.2.0\", path: \"pkg/zrowui_ui\" }, allow_ffi: true }\n- Transitive Grants:\n  Put Grant entries in workspace.blood (or package.blood if no workspace).\n  Fetched packages' own grants do not count; direct deps cannot also have a Grant.\n  Example: Grant { via: [\"zrowui_ui\", \"zrowui_terminal\"], caps: [.Env] }\n  Add allow_ffi: true grants for transitive FFI deps printed by `blood pkg add`.\n\nVerify:\n- blood check\n- blood test pkg/zrowui_ui\n- zrowui install-skills --dir . --llms\n```\n\n## Traps\n\n| Trap | Rule |\n| --- | --- |\n| Missing `--name` in `blood pkg add` | Blood `0.0.25` requires `--name zrowui_ui` when adding a subfolder with `--path pkg/zrowui_ui` if the alias is not inferred; always pass `--name zrowui_ui` explicitly. |\n| Transitive `Grant` rules | `Grant` belongs in the consumer's `workspace.blood` (or `package.blood` without a workspace). Fetched packages' `grants` are ignored, and a direct `Dep` may not also have a `Grant`. Run `blood pkg lock` after edits. |\n| Symlinks inside `pkg/` | Blood refuses to load any package containing a symlink (even relative). Never put `CLAUDE.md` symlinks inside `pkg/*`; place them in `pkg/` or repo root. |\n| Hand-editing generated files | Never hand-edit `pkg/ai_harness/skills_docs.blood` or `zrowui-web/public/docs/docs.json`. Always regenerate via `tools/gen_skills_docs.py` and `tools/gen_web_docs.py`. |\n| Stale `repoCommit` after tagging | Run `gen_web_docs.py` again **after** committing release files so `docs.json` pins the final commit SHA, then verify with `--check`. |\n| A tag that has to be corrected | A tag never moves: `package.lock` of every app pins its bytes. Raise the version instead. |\n| Confusing library vs app releases | `zrowui-lib-release` cuts Git tags (`vX.Y.Z`), the ready tool and `UPGRADE.txt`. `zrowui-release` builds/signs/uploads macOS `.app`/`.dmg` channel releases and deltas. |\n",
       "text": ""
     },
     {
@@ -261,8 +261,13 @@
       "text": "A phone knows how it is held, how fast it turns, where north is, and how many steps its owner took. You can use that for a level, a game or a compass.\n\n## Say why\n\n```json\n\"uses\": { \"motion\": \"Counts your steps while you walk.\" }\n```\n\nOnly the steps bring up a question. How the phone is held needs the entry, but no permission.\n\n## A level\n\n```blood\npub fn level_opened(mut desk: zrowui_host.Desk) {\n    let _ = desk.ask(.WatchMotion { hz: 60u32 })\n}\npub fn level_left(mut desk: zrowui_host.Desk) { let _ = desk.ask(.StopMotion) }\n\npub fn level_system(\n    mut s: Level,\n    move e: zrowui_host.SystemEvent,\n    mut _desk: zrowui_host.Desk,\n) {\n    match e {\n        // The bubble of a level goes up, against gravity.\n        .Motion { now } => {\n            s.x = 0.0f32 - now.gravity.x * 80.0f32\n            s.y = now.gravity.y * 80.0f32\n        }\n        .Steps { count } => s.steps = count\n        _ => {}\n    }\n}\n```\n\n`hz` is how many readings you want in a second. Take 60 for something that is drawn, and 10 for \"which way up\". Stop when the page is closed, because it uses the battery.\n\n## What a reading has\n\n| Field | What it says |\n| --- | --- |\n| `gravity` | which way is down. The best one for a level |\n| `pitch`, `roll` | how far it is tilted forward and sideways |\n| `push` | how the hand moves it. A shake is a large push |\n| `spin` | how fast it turns |\n| `heading` | degrees from north, if there is a compass |\n\n`x` points right, `y` up and `z` out of the screen, in portrait and in landscape.\n\n## Steps\n\nAsk `WatchSteps`. Each `Steps` event has the number since you asked, not since the last event. On iOS `CountSteps` also tells about the past seven days.\n\n## Without a phone\n\nThe iOS simulator has no sensors, but it can play a made-up movement:\n\n```sh\nSIMCTL_CHILD_ZROWUI_TEST_MOTION=1 xcrun simctl launch <device> <app>\n```\n\n## If something is off\n\n- **The compass is wrong.** Magnets, laptops and cars disturb it.\n- **No steps at first.** The first event comes a few seconds after the first steps. Show 0 until then.\n- **It does not work on some Android phones.** Cheap ones have no gyroscope. Check `desk.can(.Motion)`.\n"
     }
   ],
-  "upgradeGuide": "zrowui Upgrade Index\n====================\n\nThis file tracks release-to-release upgrade guides for downstream Blood consumers\nof `zrowui`. Per-version guides live under `upgrades/vX.Y.Z.txt` (newest first).\n\nLatest Release: v0.2.0\n----------------------\nVersion: v0.2.0\nFrom: v0.1.0\nBlood Toolchain: 0.0.23\nABI Hashes: ABI_HASH = 0x9dd9a725 (unchanged), EXT_ABI_HASH = 0x0f18d535 (unchanged)\nFull Guide: upgrades/v0.2.0.txt\n\nLess work and less memory for every frame. Breaking: `Style` is not `Copy` any more and its fields are read with `get_` methods, rarely\nused fields of `Props` and `SemBlock` moved, the skill `zrowui-blood` is called `zrowui`.\n\nQuick Remote Install (Blood 0.0.23):\n  blood pkg add github:zrowdev/zrowui@v0.2.0 --name zrowui_ui --path pkg/zrowui_ui --allow-ffi\n  blood pkg lock\n\nAgent Skills & Docs:\n  zrowui install-skills --dir . --llms\n  zrowui llms --full --out llms-full.txt\n\nNotes:\n- Place transitive `Grant` entries (caps and `allow_ffi: true`) printed by\n  `blood pkg add` into your consumer `workspace.blood` (or `package.blood` if\n  there is no workspace). Fetched packages' own `grants` do not count, and a\n  direct `Dep` cannot also have a `Grant`.\n- For cutting a new `zrowui` library release, follow `skills/zrowui-lib-release/SKILL.md`.\n\nEarlier Releases\n----------------\n- v0.1.0 (first tagged release): upgrades/v0.1.0.txt\n",
+  "upgradeGuide": "zrowui Upgrade Index\n====================\n\nThis file tracks release-to-release upgrade guides for downstream Blood consumers\nof `zrowui`. Per-version guides live under `upgrades/vX.Y.Z.txt` (newest first).\n\nLatest Release: v0.2.1\n----------------------\nVersion: v0.2.1\nFrom: v0.2.0\nBlood Toolchain: 0.0.25\nABI Hashes: ABI_HASH = 0x9dd9a725 (unchanged), EXT_ABI_HASH = 0x0f18d535 (unchanged)\nFull Guide: upgrades/v0.2.1.txt\n\nRepairs a crash of v0.2.0 in apps with many text sizes. Needs Blood 0.0.25. Breaking: a type parameter `State` that you hand to a runner\nneeds `std.Storable`.\n\nQuick Remote Install (Blood 0.0.25):\n  blood pkg add github:zrowdev/zrowui@v0.2.1 --name zrowui_ui --path pkg/zrowui_ui --allow-ffi\n  blood pkg lock\n\nAgent Skills & Docs:\n  zrowui install-skills --dir . --llms\n  zrowui llms --full --out llms-full.txt\n\nNotes:\n- Place transitive `Grant` entries (caps and `allow_ffi: true`) printed by\n  `blood pkg add` into your consumer `workspace.blood` (or `package.blood` if\n  there is no workspace). Fetched packages' own `grants` do not count, and a\n  direct `Dep` cannot also have a `Grant`.\n- For cutting a new `zrowui` library release, follow `skills/zrowui-lib-release/SKILL.md`.\n\nEarlier Releases\n----------------\n- v0.2.0 (packed Style, less work for every frame): upgrades/v0.2.0.txt\n- v0.1.0 (first tagged release): upgrades/v0.1.0.txt\n",
   "upgrades": [
+    {
+      "version": "v0.2.1",
+      "file": "upgrades/v0.2.1.txt",
+      "content": "zrowui Upgrade Guide: v0.2.1\n============================\nVersion: v0.2.1\nFrom: v0.2.0\nBlood Toolchain: 0.0.25\nABI Hashes: ABI_HASH = 0x9dd9a725 (unchanged), EXT_ABI_HASH = 0x0f18d535 (unchanged)\n\nFixed:\n- An app with many text sizes on one font could crash while a letter was shaped.\n- A virtual list with `with_underlay` built the window twice in each frame, and a new label or handler on a kept list was lost.\n- The light of a live effect (`with_pointer`) is under the pointer at once. It used to follow late.\n\nBreaking Changes:\n- Blood 0.0.25 is needed: put `toolchain: \"0.0.25\"` in workspace.blood, then run `blood pkg update`.\n- The type parameter `State` of `run_of`, `run_watched`, the other runners, `PhoneStage` and `pkg/measure` needs `std.Storable`. A plain\n  state struct has it already. Only your own generic functions around a runner have to name it.\n- `zrowui_ui.ViewNode` has `rows_kept` and `listed` in place of `has_underlay`. Only code that builds a `ViewNode` by itself is affected.\n\nRenamed / Removed Symbols:\n- ViewNode.has_underlay -> removed\n\nBefore -> After Migration:\n- Before: fn show<State: App<Msg>, Msg: std.Clone + std.Storable>(state: State) { ... run_of(...) }\n- After:  fn show<State: App<Msg> + std.Storable, Msg: std.Clone + std.Storable>(state: State) { ... run_of(...) }\n\nRemote Dependency Pin:\n- CLI:\n  blood pkg add github:zrowdev/zrowui@v0.2.1 --name zrowui_ui --path pkg/zrowui_ui --allow-ffi\n  blood pkg lock\n- Manifest (Dep):\n  Dep { name: \"zrowui_ui\", source: .Git { url: \"https://github.com/zrowdev/zrowui.git\", tag: \"v0.2.1\", path: \"pkg/zrowui_ui\" }, allow_ffi: true }\n- Transitive Grants:\n  `blood pkg add` prints the `Grant` lines your workspace.blood (or package.blood without a workspace) needs.\n  Fetched packages' own grants do not count; direct deps cannot also have a Grant.\n\nVerify:\n- blood check\n- blood test pkg/zrowui_ui\n- zrowui install-skills --dir . --llms\n"
+    },
     {
       "version": "v0.2.0",
       "file": "upgrades/v0.2.0.txt",
@@ -9896,7 +9901,7 @@
           "signature": "pub struct EffectMotionPolicy { pub snap: bool = false, pub still: bool = false }",
           "doc": "",
           "file": "pkg/core_anim/effect_motion.blood",
-          "line": 247,
+          "line": 245,
           "members": [
             "pub snap: bool = false",
             "pub still: bool = false"
@@ -9909,7 +9914,7 @@
           "signature": "pub struct EffectMotionState { pub key: u64 = 0u64, pub count: u32 = 0u32, pub ready: bool = false, pub moving: bool = false, pub last_ns: u64 = 0u64, pub clock_ns: u64 = 0u64, ... }",
           "doc": "",
           "file": "pkg/core_anim/effect_motion.blood",
-          "line": 214,
+          "line": 213,
           "members": [
             "pub key: u64 = 0u64",
             "pub count: u32 = 0u32",
@@ -9930,18 +9935,13 @@
             "done: false",
             "}; 8]",
             "pub pointer: EffectPointerTrack = EffectPointerTrack {",
-            "x: StepTrack { value: 0.0f64",
-            "vel: 0.0f64",
-            "rest: true }",
-            "y: StepTrack { value: 0.0f64",
-            "vel: 0.0f64",
-            "rest: true }",
+            "at: EffectPointer { x: 0.0f32",
+            "y: 0.0f32",
+            "inside: false }",
             "on: StepTrack { value: 0.0f64",
             "vel: 0.0f64",
             "rest: true }",
-            "stir: StepTrack { value: 0.0f64",
-            "vel: 0.0f64",
-            "rest: true }",
+            "stir: 0.0f64",
             "}"
           ],
           "methods": [
@@ -9954,7 +9954,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_anim/effect_motion.blood",
-              "line": 235
+              "line": 233
             }
           ]
         },
@@ -9995,23 +9995,18 @@
         {
           "kind": "struct",
           "name": "EffectPointerTrack",
-          "signature": "pub struct EffectPointerTrack { pub x: StepTrack = StepTrack { value: 0.0f64, vel: 0.0f64, rest: true }, pub y: StepTrack = StepTrack { value: 0.0f64, vel: 0.0f64, rest: true }, ... }",
+          "signature": "pub struct EffectPointerTrack { pub at: EffectPointer = EffectPointer { x: 0.0f32, y: 0.0f32, inside: false }, pub on: StepTrack = StepTrack { value: 0.0f64, vel: 0.0f64, rest: true }, ... }",
           "doc": "",
           "file": "pkg/core_anim/effect_motion.blood",
           "line": 206,
           "members": [
-            "pub x: StepTrack = StepTrack { value: 0.0f64",
-            "vel: 0.0f64",
-            "rest: true }",
-            "pub y: StepTrack = StepTrack { value: 0.0f64",
-            "vel: 0.0f64",
-            "rest: true }",
+            "pub at: EffectPointer = EffectPointer { x: 0.0f32",
+            "y: 0.0f32",
+            "inside: false }",
             "pub on: StepTrack = StepTrack { value: 0.0f64",
             "vel: 0.0f64",
             "rest: true }",
-            "pub stir: StepTrack = StepTrack { value: 0.0f64",
-            "vel: 0.0f64",
-            "rest: true }"
+            "pub stir: f64 = 0.0f64"
           ],
           "methods": []
         },
@@ -12607,7 +12602,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/core_anim/effect_motion.blood",
-          "line": 431
+          "line": 430
         },
         {
           "name": "effect_motion_check",
@@ -12644,7 +12639,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/core_anim/effect_motion.blood",
-          "line": 426
+          "line": 425
         },
         {
           "name": "effect_motion_program_key",
@@ -12655,7 +12650,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/core_anim/effect_motion.blood",
-          "line": 422
+          "line": 421
         },
         {
           "name": "effect_motion_step",
@@ -12666,7 +12661,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/core_anim/effect_motion.blood",
-          "line": 358
+          "line": 357
         },
         {
           "name": "effect_motion_width",
@@ -15699,9 +15694,9 @@
           "line": 26
         },
         {
-          "name": "EFFECT_POINTER_STIR_SPEED",
-          "signature": "pub const EFFECT_POINTER_STIR_SPEED: f64 = 1400.0f64",
-          "doc": "The pointer speed, in points a second, at which the stir is 1.",
+          "name": "EFFECT_POINTER_STIR_PATH",
+          "signature": "pub const EFFECT_POINTER_STIR_PATH: f64 = 120.0f64",
+          "doc": "The way of the hand, in points, that brings the stir from 0 to 1.",
           "file": "pkg/core_anim/effect_motion.blood",
           "line": 28
         },
@@ -102985,7 +102980,7 @@
             {
               "name": "run",
               "receiver": "Bench",
-              "signature": "pub fn Bench.run<State, Msg: std.Clone + std.Storable>(mut b: Bench, s: Subject<State>, view: fn(State) -> zrowui_ui.View<Msg>, update: fn(mut State, move Msg), scenarios: Vec<Scenario<Msg>>) needs { zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, std.sys.Fs, std.sys.Stdio, ProcessCountersC, }",
+              "signature": "pub fn Bench.run<State: std.Storable, Msg: std.Clone + std.Storable>(mut b: Bench, s: Subject<State>, view: fn(State) -> zrowui_ui.View<Msg>, update: fn(mut State, move Msg), scenarios: Vec<Scenario<Msg>>) needs { zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, std.sys.Fs, std.sys.Stdio, ProcessCountersC, }",
               "doc": "Measures every scenario with every count of `s`, and prints it. `view` and `update` are those of the app.",
               "needs": [
                 "zrowui_ffi_shims.EventRingC",
@@ -103009,7 +103004,7 @@
             {
               "name": "run_app",
               "receiver": "Bench",
-              "signature": "pub fn Bench.run_app<State, Msg: std.Clone + std.Storable>(mut b: Bench, given: Subject<State>, look: (mut State, bool) -> zrowui_ui.View<Msg>, take: (mut zrowui_ui.AppSession<Msg>, mut State, move Happens<Msg>) -> bool, sync: (mut zrowui_ui.AppSession<Msg>, mut State) -> bool, scenarios: Vec<Scenario<Msg>>) needs { zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, std.sys.Fs, std.sys.Stdio, ProcessCountersC, }",
+              "signature": "pub fn Bench.run_app<State: std.Storable, Msg: std.Clone + std.Storable>(mut b: Bench, given: Subject<State>, look: (mut State, bool) -> zrowui_ui.View<Msg>, take: (mut zrowui_ui.AppSession<Msg>, mut State, move Happens<Msg>) -> bool, sync: (mut zrowui_ui.AppSession<Msg>, mut State) -> bool, scenarios: Vec<Scenario<Msg>>) needs { zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, std.sys.Fs, std.sys.Stdio, ProcessCountersC, }",
               "doc": "For an app with a loop of its own, which is measured through its own functions: `take` does what the app does with what happens and says whether the state changed. `look` and `sync` as in `run_with`.",
               "needs": [
                 "zrowui_ffi_shims.EventRingC",
@@ -103033,7 +103028,7 @@
             {
               "name": "run_shown",
               "receiver": "Bench",
-              "signature": "pub fn Bench.run_shown<State, Msg: std.Clone + std.Storable>(mut b: Bench, s: Subject<State>, view: fn(State) -> zrowui_ui.View<Msg>, update: fn(mut State, move Msg), scenarios: Vec<Scenario<Msg>>) needs { zrowui_ui.Native, std.sys.Fs, std.sys.Stdio, ProcessCountersC, }",
+              "signature": "pub fn Bench.run_shown<State: std.Storable, Msg: std.Clone + std.Storable>(mut b: Bench, s: Subject<State>, view: fn(State) -> zrowui_ui.View<Msg>, update: fn(mut State, move Msg), scenarios: Vec<Scenario<Msg>>) needs { zrowui_ui.Native, std.sys.Fs, std.sys.Stdio, ProcessCountersC, }",
               "doc": "`run` for a program that has a window, on a phone too: with `--window` each scenario is first played there by a finger, on the clock of the display.",
               "needs": [
                 "zrowui_ui.Native",
@@ -103049,7 +103044,7 @@
             {
               "name": "run_shown_with",
               "receiver": "Bench",
-              "signature": "pub fn Bench.run_shown_with<State, Msg: std.Clone + std.Storable>(mut b: Bench, s: Subject<State>, look: (mut State, bool) -> zrowui_ui.View<Msg>, hear: (mut State, move Msg, move zrowui_ui.UiEvent) -> bool, sync: (mut zrowui_ui.AppSession<Msg>, mut State) -> bool, scenarios: Vec<Scenario<Msg>>) needs { zrowui_ui.Native, std.sys.Fs, std.sys.Stdio, ProcessCountersC }",
+              "signature": "pub fn Bench.run_shown_with<State: std.Storable, Msg: std.Clone + std.Storable>(mut b: Bench, s: Subject<State>, look: (mut State, bool) -> zrowui_ui.View<Msg>, hear: (mut State, move Msg, move zrowui_ui.UiEvent) -> bool, sync: (mut zrowui_ui.AppSession<Msg>, mut State) -> bool, scenarios: Vec<Scenario<Msg>>) needs { zrowui_ui.Native, std.sys.Fs, std.sys.Stdio, ProcessCountersC }",
               "doc": "`run_with` for a program that has a window.",
               "needs": [
                 "zrowui_ui.Native",
@@ -103065,7 +103060,7 @@
             {
               "name": "run_with",
               "receiver": "Bench",
-              "signature": "pub fn Bench.run_with<State, Msg: std.Clone + std.Storable>(mut b: Bench, s: Subject<State>, look: (mut State, bool) -> zrowui_ui.View<Msg>, hear: (mut State, move Msg, move zrowui_ui.UiEvent) -> bool, sync: (mut zrowui_ui.AppSession<Msg>, mut State) -> bool, scenarios: Vec<Scenario<Msg>>) needs { zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, std.sys.Fs, std.sys.Stdio, ProcessCountersC, }",
+              "signature": "pub fn Bench.run_with<State: std.Storable, Msg: std.Clone + std.Storable>(mut b: Bench, s: Subject<State>, look: (mut State, bool) -> zrowui_ui.View<Msg>, hear: (mut State, move Msg, move zrowui_ui.UiEvent) -> bool, sync: (mut zrowui_ui.AppSession<Msg>, mut State) -> bool, scenarios: Vec<Scenario<Msg>>) needs { zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, std.sys.Fs, std.sys.Stdio, ProcessCountersC, }",
               "doc": "For a component with more to it. `look(state, full)` may leave `kept` children, `full` asks for all of them (`AppSession.mount_kept`); `hear` also gets what happened and says whether it was handled; `sync` runs after each layout, as `virtual_sync` wants it, and says whether the views must be built again.",
               "needs": [
                 "zrowui_ffi_shims.EventRingC",
@@ -104505,7 +104500,7 @@
             {
               "name": "ground",
               "receiver": "Subject",
-              "signature": "pub fn Subject.ground<State>(move s: Subject<State>, color: zrowui_core_tree.Color) -> Subject<State>",
+              "signature": "pub fn Subject.ground<State: std.Storable>(move s: Subject<State>, color: zrowui_core_tree.Color) -> Subject<State>",
               "doc": "",
               "needs": [],
               "fails": [],
@@ -104516,7 +104511,7 @@
             {
               "name": "happens",
               "receiver": "Subject",
-              "signature": "pub fn Subject.happens<State>(move s: Subject<State>, name: str, tell: fn(mut State, u64)) -> Subject<State>",
+              "signature": "pub fn Subject.happens<State: std.Storable>(move s: Subject<State>, name: str, tell: fn(mut State, u64)) -> Subject<State>",
               "doc": "Something to look at once: which views it builds for nothing and which it leaves out of date. Every source of `meanwhile` is looked at too. `tell` gets 0, 1 and 2.",
               "needs": [],
               "fails": [],
@@ -104527,7 +104522,7 @@
             {
               "name": "meanwhile",
               "receiver": "Subject",
-              "signature": "pub fn Subject.meanwhile<State>(move s: Subject<State>, name: str, every_ms: u32, tell: fn(mut State, u64)) -> Subject<State>",
+              "signature": "pub fn Subject.meanwhile<State: std.Storable>(move s: Subject<State>, name: str, every_ms: u32, tell: fn(mut State, u64)) -> Subject<State>",
               "doc": "`tell(state, n)` every `every_ms` while there are steps, also under a scroll or a drag; it is quiet while the scenario rests. Call it once for each source: they do not begin at the same moment.",
               "needs": [],
               "fails": [],
@@ -104538,7 +104533,7 @@
             {
               "name": "new",
               "receiver": "Subject",
-              "signature": "pub fn Subject.new<State>(name: str, make: fn(u64) -> State) -> Subject<State>",
+              "signature": "pub fn Subject.new<State: std.Storable>(name: str, make: fn(u64) -> State) -> Subject<State>",
               "doc": "",
               "needs": [],
               "fails": [],
@@ -104549,7 +104544,7 @@
             {
               "name": "sizes",
               "receiver": "Subject",
-              "signature": "pub fn Subject.sizes<State>(move s: Subject<State>, move counts: Vec<u64>) -> Subject<State>",
+              "signature": "pub fn Subject.sizes<State: std.Storable>(move s: Subject<State>, move counts: Vec<u64>) -> Subject<State>",
               "doc": "",
               "needs": [],
               "fails": [],
@@ -104560,7 +104555,7 @@
             {
               "name": "window",
               "receiver": "Subject",
-              "signature": "pub fn Subject.window<State>(move s: Subject<State>, width: u32, height: u32) -> Subject<State>",
+              "signature": "pub fn Subject.window<State: std.Storable>(move s: Subject<State>, width: u32, height: u32) -> Subject<State>",
               "doc": "",
               "needs": [],
               "fails": [],
@@ -104858,7 +104853,7 @@
         {
           "name": "fuzz",
           "receiver": null,
-          "signature": "pub fn fuzz<State, Msg: std.Clone + std.Storable>(s: Subject<State>, view: fn(State) -> zrowui_ui.View<Msg>, update: fn(mut State, move Msg), cfg: Fuzz) -> Result<FuzzSummary, FuzzFailure<Msg>> needs { zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, std.sys.Fs, ProcessCountersC, }",
+          "signature": "pub fn fuzz<State: std.Storable, Msg: std.Clone + std.Storable>(s: Subject<State>, view: fn(State) -> zrowui_ui.View<Msg>, update: fn(mut State, move Msg), cfg: Fuzz) -> Result<FuzzSummary, FuzzFailure<Msg>> needs { zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, std.sys.Fs, ProcessCountersC, }",
           "doc": "",
           "needs": [
             "zrowui_ffi_shims.EventRingC",
@@ -104881,7 +104876,7 @@
         {
           "name": "fuzz_app",
           "receiver": null,
-          "signature": "pub fn fuzz_app<State, Msg: std.Clone + std.Storable>(s: Subject<State>, look: (mut State, bool) -> zrowui_ui.View<Msg>, take: (mut zrowui_ui.AppSession<Msg>, mut State, move Happens<Msg>) -> bool, sync: (mut zrowui_ui.AppSession<Msg>, mut State) -> bool, cfg: Fuzz) -> Result<FuzzSummary, FuzzFailure<Msg>> needs { zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, std.sys.Fs, ProcessCountersC, }",
+          "signature": "pub fn fuzz_app<State: std.Storable, Msg: std.Clone + std.Storable>(s: Subject<State>, look: (mut State, bool) -> zrowui_ui.View<Msg>, take: (mut zrowui_ui.AppSession<Msg>, mut State, move Happens<Msg>) -> bool, sync: (mut zrowui_ui.AppSession<Msg>, mut State) -> bool, cfg: Fuzz) -> Result<FuzzSummary, FuzzFailure<Msg>> needs { zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, std.sys.Fs, ProcessCountersC, }",
           "doc": "",
           "needs": [
             "zrowui_ffi_shims.EventRingC",
@@ -104904,7 +104899,7 @@
         {
           "name": "fuzz_with",
           "receiver": null,
-          "signature": "pub fn fuzz_with<State, Msg: std.Clone + std.Storable>(s: Subject<State>, look: (mut State, bool) -> zrowui_ui.View<Msg>, hear: (mut State, move Msg, move zrowui_ui.UiEvent) -> bool, sync: (mut zrowui_ui.AppSession<Msg>, mut State) -> bool, cfg: Fuzz) -> Result<FuzzSummary, FuzzFailure<Msg>> needs { zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, std.sys.Fs, ProcessCountersC, }",
+          "signature": "pub fn fuzz_with<State: std.Storable, Msg: std.Clone + std.Storable>(s: Subject<State>, look: (mut State, bool) -> zrowui_ui.View<Msg>, hear: (mut State, move Msg, move zrowui_ui.UiEvent) -> bool, sync: (mut zrowui_ui.AppSession<Msg>, mut State) -> bool, cfg: Fuzz) -> Result<FuzzSummary, FuzzFailure<Msg>> needs { zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, std.sys.Fs, ProcessCountersC, }",
           "doc": "",
           "needs": [
             "zrowui_ffi_shims.EventRingC",
@@ -104960,7 +104955,7 @@
         {
           "name": "measured_of",
           "receiver": null,
-          "signature": "pub fn measured_of<State, Msg>(s: Subject<State>, count: u64, scenario: Scenario<Msg>, hz: u32, rounds: Vec<Vec<Tick>>, seen: Played) -> Measured",
+          "signature": "pub fn measured_of<State: std.Storable, Msg>(s: Subject<State>, count: u64, scenario: Scenario<Msg>, hz: u32, rounds: Vec<Vec<Tick>>, seen: Played) -> Measured",
           "doc": "Numbers and findings of one scenario. `seen`: the round that collected where things are.",
           "needs": [],
           "fails": [],
@@ -105037,7 +105032,7 @@
         {
           "name": "play",
           "receiver": null,
-          "signature": "pub fn play<State, Msg: std.Clone + std.Storable>(s: Subject<State>, look: (mut State, bool) -> zrowui_ui.View<Msg>, take: (mut zrowui_ui.AppSession<Msg>, mut State, move Happens<Msg>) -> bool, sync: (mut zrowui_ui.AppSession<Msg>, mut State) -> bool, count: u64, scenario: Scenario<Msg>, o: PlayOptions) -> Played needs { zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, std.sys.Fs, ProcessCountersC, } fails { PlayError }",
+          "signature": "pub fn play<State: std.Storable, Msg: std.Clone + std.Storable>(s: Subject<State>, look: (mut State, bool) -> zrowui_ui.View<Msg>, take: (mut zrowui_ui.AppSession<Msg>, mut State, move Happens<Msg>) -> bool, sync: (mut zrowui_ui.AppSession<Msg>, mut State) -> bool, count: u64, scenario: Scenario<Msg>, o: PlayOptions) -> Played needs { zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, std.sys.Fs, ProcessCountersC, } fails { PlayError }",
           "doc": "Plays `scenario` once on data of `count`. The functions are those of `Bench.run_app`. The whole tick is in here, because Blood does not hand functions on together with a player whose state may hold some.",
           "needs": [
             "zrowui_ffi_shims.EventRingC",
@@ -173251,7 +173246,7 @@
             "pub thicken: bool",
             "pub script_tag: u32",
             "pub face_id: u32",
-            "pub hb_font_h: u64",
+            "pub wght: u16",
             "pub font_id: u32",
             "pub fallback: u32",
             "pub upem: f32",
@@ -175078,7 +175073,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/text_engine/ascii_fast.blood",
-              "line": 312
+              "line": 313
             },
             {
               "name": "cell_metrics",
@@ -175169,7 +175164,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/text_engine/ascii_fast.blood",
-              "line": 324
+              "line": 325
             },
             {
               "name": "ensure_face",
@@ -175488,7 +175483,7 @@
               ],
               "exportSym": null,
               "file": "pkg/text_engine/ascii_fast.blood",
-              "line": 981
+              "line": 989
             },
             {
               "name": "shape_plain_or_layout",
@@ -175503,7 +175498,7 @@
               ],
               "exportSym": null,
               "file": "pkg/text_engine/ascii_fast.blood",
-              "line": 996
+              "line": 1004
             },
             {
               "name": "shape_range",
@@ -175632,7 +175627,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/text_engine/ascii_fast.blood",
-              "line": 1005
+              "line": 1013
             },
             {
               "name": "try_measure_ascii_bytes_plain",
@@ -175647,7 +175642,7 @@
               ],
               "exportSym": null,
               "file": "pkg/text_engine/ascii_fast.blood",
-              "line": 1133
+              "line": 1141
             },
             {
               "name": "try_measure_ascii_key",
@@ -175662,7 +175657,7 @@
               ],
               "exportSym": null,
               "file": "pkg/text_engine/ascii_fast.blood",
-              "line": 802
+              "line": 810
             },
             {
               "name": "try_measure_ascii_plain",
@@ -175677,7 +175672,7 @@
               ],
               "exportSym": null,
               "file": "pkg/text_engine/ascii_fast.blood",
-              "line": 1209
+              "line": 1217
             },
             {
               "name": "try_shape_ascii_bytes_into",
@@ -175692,7 +175687,7 @@
               ],
               "exportSym": null,
               "file": "pkg/text_engine/ascii_fast.blood",
-              "line": 1036
+              "line": 1044
             },
             {
               "name": "try_shape_ascii_into",
@@ -175707,7 +175702,7 @@
               ],
               "exportSym": null,
               "file": "pkg/text_engine/ascii_fast.blood",
-              "line": 1122
+              "line": 1130
             },
             {
               "name": "try_shape_ascii_key_into",
@@ -175722,7 +175717,7 @@
               ],
               "exportSym": null,
               "file": "pkg/text_engine/ascii_fast.blood",
-              "line": 732
+              "line": 740
             },
             {
               "name": "word_breaks",
@@ -196560,7 +196555,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 529
+              "line": 530
             },
             {
               "name": "set_time_ms",
@@ -196894,7 +196889,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/virtual_list.blood",
-              "line": 1486
+              "line": 1493
             },
             {
               "name": "virtual_mount_kept",
@@ -198225,7 +198220,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/effects.blood",
-              "line": 383
+              "line": 384
             },
             {
               "name": "resolve",
@@ -198239,7 +198234,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/effects.blood",
-              "line": 401
+              "line": 402
             }
           ]
         },
@@ -199632,7 +199627,7 @@
           "signature": "pub struct KeptParts { before: Map<str, u64>, now: Map<str, u64>, full: bool }",
           "doc": "The parts of one box with the signatures they were built from. Hold one for each box whose parts change apart from each other, next to the state, and call `begin` each time the box itself is built. While the box is kept, its parts are too, and nothing is to be done. parts.begin(full) col(style, [parts.part(\"head\", Sig.new().text(s.title), || head(s)), parts.part(\"rows\", Sig.new().num(s.rows_ver), || rows(s))])",
           "file": "pkg/zrowui_ui/kept.blood",
-          "line": 75,
+          "line": 102,
           "members": [
             "before: Map<str, u64>",
             "now: Map<str, u64>",
@@ -199648,7 +199643,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/kept.blood",
-              "line": 85
+              "line": 112
             },
             {
               "name": "keeps",
@@ -199659,7 +199654,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/kept.blood",
-              "line": 91
+              "line": 118
             },
             {
               "name": "new",
@@ -199670,7 +199665,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/kept.blood",
-              "line": 82
+              "line": 109
             },
             {
               "name": "part",
@@ -199681,7 +199676,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/kept.blood",
-              "line": 98
+              "line": 125
             }
           ]
         },
@@ -200040,7 +200035,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/effects.blood",
-              "line": 376
+              "line": 377
             },
             {
               "name": "eased",
@@ -200106,18 +200101,18 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/effects.blood",
-              "line": 362
+              "line": 363
             },
             {
               "name": "with_pointer",
               "receiver": "LiveEffect",
               "signature": "pub fn LiveEffect.with_pointer(move e: LiveEffect, word: u32, rate: f32) -> LiveEffect",
-              "doc": "Four words from `word` receive the pointer: `x` and `y` in points of the node, its presence and its stir, both 0 to 1.",
+              "doc": "Four words from `word` receive the pointer: `x` and `y` in points of the node, its presence and its stir, both 0 to 1. The place is the one of this frame. `rate` is how fast the presence comes and goes and the stir of the last 120 points calms down: 9 is soft, 20 is quick.",
               "needs": [],
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/effects.blood",
-              "line": 347
+              "line": 348
             },
             {
               "name": "without_backdrop",
@@ -200128,7 +200123,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/effects.blood",
-              "line": 355
+              "line": 356
             }
           ]
         },
@@ -200203,7 +200198,7 @@
             "pub watch: NodeWatch",
             "pub hollow: bool",
             "pub raised: bool",
-            "pub has_underlay: bool",
+            "pub listed: bool",
             "pub children: Vec<u32>",
             "plain: bool",
             "bg_word_idx: u16"
@@ -200218,7 +200213,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 96
+              "line": 97
             }
           ]
         },
@@ -200739,7 +200734,7 @@
             {
               "name": "back",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.back<State: App<Msg>, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
+              "signature": "pub fn PhoneStage.back<State: App<Msg> + std.Storable, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
               "doc": "The way back from the left edge. The page follows the finger; where there is no page to leave, the app hears `BackCommit`.",
               "needs": [
                 "Native",
@@ -200756,7 +200751,7 @@
             {
               "name": "box_of",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.box_of<State, Msg>(p: PhoneStage<State, Msg>, id: str) -> Option<[f32; 4]>",
+              "signature": "pub fn PhoneStage.box_of<State: std.Storable, Msg>(p: PhoneStage<State, Msg>, id: str) -> Option<[f32; 4]>",
               "doc": "",
               "needs": [],
               "fails": [],
@@ -200767,7 +200762,7 @@
             {
               "name": "close",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.close<State, Msg>(move p: PhoneStage<State, Msg>) needs { Native, std.sys.Fs, std.sys.Stdio }",
+              "signature": "pub fn PhoneStage.close<State: std.Storable, Msg>(move p: PhoneStage<State, Msg>) needs { Native, std.sys.Fs, std.sys.Stdio }",
               "doc": "",
               "needs": [
                 "Native",
@@ -200782,7 +200777,7 @@
             {
               "name": "hold",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.hold<State: App<Msg>, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, id: str) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
+              "signature": "pub fn PhoneStage.hold<State: App<Msg> + std.Storable, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, id: str) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
               "doc": "A finger that rests until the view answers it: a menu, a word.",
               "needs": [
                 "Native",
@@ -200799,7 +200794,7 @@
             {
               "name": "key",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.key<State: App<Msg>, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, chord: str) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
+              "signature": "pub fn PhoneStage.key<State: App<Msg> + std.Storable, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, chord: str) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
               "doc": "A key of a keyboard with keys: `\"Enter\"`, `\"Backspace\"`.",
               "needs": [
                 "Native",
@@ -200816,7 +200811,7 @@
             {
               "name": "new",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.new<State: App<Msg>, Msg: std.Clone + std.Storable>(move state: State, screen: zrowui_host.Screen) -> PhoneStage<State, Msg> needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
+              "signature": "pub fn PhoneStage.new<State: App<Msg> + std.Storable, Msg: std.Clone + std.Storable>(move state: State, screen: zrowui_host.Screen) -> PhoneStage<State, Msg> needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
               "doc": "Opens the app and draws its first frame. `screen` as `Screen.phone` gives it.",
               "needs": [
                 "Native",
@@ -200833,7 +200828,7 @@
             {
               "name": "note",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.note<State, Msg>(mut p: PhoneStage<State, Msg>, kind: str, text: str, more: str)",
+              "signature": "pub fn PhoneStage.note<State: std.Storable, Msg>(mut p: PhoneStage<State, Msg>, kind: str, text: str, more: str)",
               "doc": "A row of the track at the frame that comes next: `caption` with a title and a line under it, or a kind of the film's own.",
               "needs": [],
               "fails": [],
@@ -200844,7 +200839,7 @@
             {
               "name": "point_of",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.point_of<State: App<Msg>, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, id: str) -> [f32; 2] needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
+              "signature": "pub fn PhoneStage.point_of<State: App<Msg> + std.Storable, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, id: str) -> [f32; 2] needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
               "doc": "Where a finger would go to reach the view: the middle of what is seen of it. Fails when it is off the screen or under something.",
               "needs": [
                 "Native",
@@ -200861,7 +200856,7 @@
             {
               "name": "rest",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.rest<State: App<Msg>, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
+              "signature": "pub fn PhoneStage.rest<State: App<Msg> + std.Storable, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
               "doc": "",
               "needs": [
                 "Native",
@@ -200878,7 +200873,7 @@
             {
               "name": "rest_within",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.rest_within<State: App<Msg>, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, most: u32) -> bool needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
+              "signature": "pub fn PhoneStage.rest_within<State: App<Msg> + std.Storable, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, most: u32) -> bool needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
               "doc": "Until nothing moves. An alarm of the app that is still to come does not count, and neither does what moves for ever once `most` ms are over.",
               "needs": [
                 "Native",
@@ -200895,7 +200890,7 @@
             {
               "name": "save",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.save<State, Msg>(p: PhoneStage<State, Msg>, path: str) needs { std.sys.Fs } fails { StageError }",
+              "signature": "pub fn PhoneStage.save<State: std.Storable, Msg>(p: PhoneStage<State, Msg>, path: str) needs { std.sys.Fs } fails { StageError }",
               "doc": "The last frame as a PNG.",
               "needs": [
                 "std.sys.Fs"
@@ -200910,7 +200905,7 @@
             {
               "name": "scroll_to",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.scroll_to<State: App<Msg>, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, list: str, id: str, down: bool) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
+              "signature": "pub fn PhoneStage.scroll_to<State: App<Msg> + std.Storable, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, list: str, id: str, down: bool) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
               "doc": "Swipes the list until the view with `id` can be reached. Fails when the end of the list comes first.",
               "needs": [
                 "Native",
@@ -200927,7 +200922,7 @@
             {
               "name": "show_on",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.show_on<State: App<Msg>, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, screen: zrowui_host.Screen)",
+              "signature": "pub fn PhoneStage.show_on<State: App<Msg> + std.Storable, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, screen: zrowui_host.Screen)",
               "doc": "Another size of text, dark or light, another device: from the next turn on.",
               "needs": [],
               "fails": [],
@@ -200938,7 +200933,7 @@
             {
               "name": "shows",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.shows<State, Msg>(p: PhoneStage<State, Msg>, id: str) -> bool",
+              "signature": "pub fn PhoneStage.shows<State: std.Storable, Msg>(p: PhoneStage<State, Msg>, id: str) -> bool",
               "doc": "",
               "needs": [],
               "fails": [],
@@ -200949,7 +200944,7 @@
             {
               "name": "swipe",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.swipe<State: App<Msg>, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, id: str, dx: f32, dy: f32, ms: u32) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
+              "signature": "pub fn PhoneStage.swipe<State: App<Msg> + std.Storable, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, id: str, dx: f32, dy: f32, ms: u32) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
               "doc": "",
               "needs": [
                 "Native",
@@ -200966,7 +200961,7 @@
             {
               "name": "swipe_from",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.swipe_from<State: App<Msg>, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, x: f32, y: f32, dx: f32, dy: f32, ms: u32) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
+              "signature": "pub fn PhoneStage.swipe_from<State: App<Msg> + std.Storable, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, x: f32, y: f32, dx: f32, dy: f32, ms: u32) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
               "doc": "A finger that goes `dx`, `dy` in `ms` and leaves. The shorter, the further a list runs on after it.",
               "needs": [
                 "Native",
@@ -200983,7 +200978,7 @@
             {
               "name": "tap",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.tap<State: App<Msg>, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, id: str) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
+              "signature": "pub fn PhoneStage.tap<State: App<Msg> + std.Storable, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, id: str) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
               "doc": "A finger on the view and off again.",
               "needs": [
                 "Native",
@@ -201000,7 +200995,7 @@
             {
               "name": "tap_at",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.tap_at<State: App<Msg>, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, x: f32, y: f32) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
+              "signature": "pub fn PhoneStage.tap_at<State: App<Msg> + std.Storable, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, x: f32, y: f32) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
               "doc": "",
               "needs": [
                 "Native",
@@ -201017,7 +201012,7 @@
             {
               "name": "tell",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.tell<State: App<Msg>, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, move e: zrowui_host.SystemEvent)",
+              "signature": "pub fn PhoneStage.tell<State: App<Msg> + std.Storable, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, move e: zrowui_host.SystemEvent)",
               "doc": "Tells the app something of the system: a notice that was tapped, that it left the screen.",
               "needs": [],
               "fails": [],
@@ -201028,7 +201023,7 @@
             {
               "name": "track",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.track<State, Msg>(p: PhoneStage<State, Msg>) -> str",
+              "signature": "pub fn PhoneStage.track<State: std.Storable, Msg>(p: PhoneStage<State, Msg>) -> str",
               "doc": "What happened so far, as `zrowui_film.Track.parse` reads it.",
               "needs": [],
               "fails": [],
@@ -201039,7 +201034,7 @@
             {
               "name": "turn",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.turn<State: App<Msg>, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
+              "signature": "pub fn PhoneStage.turn<State: App<Msg> + std.Storable, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
               "doc": "One frame: what was done to the app is heard, the views are built if they may differ, laid out and drawn.",
               "needs": [
                 "Native",
@@ -201056,7 +201051,7 @@
             {
               "name": "type_text",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.type_text<State: App<Msg>, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, text: str, ms: u32) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
+              "signature": "pub fn PhoneStage.type_text<State: App<Msg> + std.Storable, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, text: str, ms: u32) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
               "doc": "Types into the field with the focus, a letter each `ms`, 0 for all in one frame.",
               "needs": [
                 "Native",
@@ -201073,7 +201068,7 @@
             {
               "name": "wait",
               "receiver": "PhoneStage",
-              "signature": "pub fn PhoneStage.wait<State: App<Msg>, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, ms: u32) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
+              "signature": "pub fn PhoneStage.wait<State: App<Msg> + std.Storable, Msg: std.Clone + std.Storable>(mut p: PhoneStage<State, Msg>, ms: u32) needs { Native, std.sys.Fs, std.sys.Stdio } fails { StageError }",
               "doc": "",
               "needs": [
                 "Native",
@@ -201276,7 +201271,7 @@
           "signature": "pub struct Reconciler<Msg> { pub nodes: Vec<MountedNode<Msg>>, pub free_slots: Vec<u32>, pub handle_to_slot: Map<u64, u32>, pub test_id_to_slot: Map<str, u32>, previous_test_slot: Map<u32, u32>, pub vector_cache: Map<str, u64>, ... }",
           "doc": "",
           "file": "pkg/zrowui_ui/reconciler.blood",
-          "line": 144,
+          "line": 145,
           "members": [
             "pub nodes: Vec<MountedNode<Msg>>",
             "pub free_slots: Vec<u32>",
@@ -201332,7 +201327,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 210
+              "line": 211
             },
             {
               "name": "handle_of_test_id",
@@ -201343,7 +201338,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 214
+              "line": 215
             },
             {
               "name": "has_pending",
@@ -201365,7 +201360,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 206
+              "line": 207
             },
             {
               "name": "mark_handled",
@@ -201387,7 +201382,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 175
+              "line": 176
             },
             {
               "name": "next_delivery",
@@ -201411,7 +201406,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 1424
+              "line": 1429
             },
             {
               "name": "reconcile_pure",
@@ -201422,7 +201417,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 1481
+              "line": 1486
             },
             {
               "name": "resolve_node_handle",
@@ -201433,7 +201428,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 226
+              "line": 227
             },
             {
               "name": "sync_interaction_styles",
@@ -201444,7 +201439,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 1942
+              "line": 1947
             },
             {
               "name": "sync_shader_effects",
@@ -201458,7 +201453,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 1906
+              "line": 1911
             }
           ]
         },
@@ -201914,7 +201909,7 @@
           "signature": "pub struct Sig { pub word: u64 }",
           "doc": "What a part of a view is made of, as one number: two that differ look different. Add everything the part shows or answers with.",
           "file": "pkg/zrowui_ui/kept.blood",
-          "line": 60,
+          "line": 87,
           "members": [
             "pub word: u64"
           ],
@@ -201928,7 +201923,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/kept.blood",
-              "line": 66
+              "line": 93
             },
             {
               "name": "new",
@@ -201939,7 +201934,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/kept.blood",
-              "line": 62
+              "line": 89
             },
             {
               "name": "num",
@@ -201950,7 +201945,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/kept.blood",
-              "line": 65
+              "line": 92
             },
             {
               "name": "real",
@@ -201961,7 +201956,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/kept.blood",
-              "line": 67
+              "line": 94
             },
             {
               "name": "text",
@@ -201972,7 +201967,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/kept.blood",
-              "line": 68
+              "line": 95
             }
           ]
         },
@@ -205985,7 +205980,7 @@
           "signature": "pub struct View<Msg> { pub nodes: Vec<ViewNode<Msg>>, pub root: u32, pub extras: ViewExtras }",
           "doc": "Flat contiguous UI tree arena (`root` indexes into `nodes`).",
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 269,
+          "line": 273,
           "members": [
             "pub nodes: Vec<ViewNode<Msg>>",
             "pub root: u32",
@@ -206001,7 +205996,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/effects.blood",
-              "line": 444
+              "line": 445
             },
             {
               "name": "adopt",
@@ -206012,7 +206007,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 310
+              "line": 314
             },
             {
               "name": "anchored_to",
@@ -206078,7 +206073,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 586
+              "line": 590
             },
             {
               "name": "child_count",
@@ -206089,7 +206084,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 293
+              "line": 297
             },
             {
               "name": "container",
@@ -206166,7 +206161,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 283
+              "line": 287
             },
             {
               "name": "group",
@@ -206188,7 +206183,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 573
+              "line": 577
             },
             {
               "name": "hide_below",
@@ -206221,7 +206216,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 459
+              "line": 463
             },
             {
               "name": "keep_in_view",
@@ -206287,7 +206282,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 406
+              "line": 410
             },
             {
               "name": "multiline",
@@ -206309,7 +206304,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 276
+              "line": 280
             },
             {
               "name": "node_key",
@@ -206320,7 +206315,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 301
+              "line": 305
             },
             {
               "name": "node_test_id",
@@ -206331,7 +206326,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 305
+              "line": 309
             },
             {
               "name": "on_back",
@@ -206353,7 +206348,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 566
+              "line": 570
             },
             {
               "name": "on_change",
@@ -206375,7 +206370,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 531
+              "line": 535
             },
             {
               "name": "on_context_menu",
@@ -206485,7 +206480,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 560
+              "line": 564
             },
             {
               "name": "on_hover",
@@ -206496,7 +206491,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 538
+              "line": 542
             },
             {
               "name": "on_hover_end",
@@ -206507,7 +206502,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 543
+              "line": 547
             },
             {
               "name": "on_key",
@@ -206617,7 +206612,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 548
+              "line": 552
             },
             {
               "name": "on_press_outside",
@@ -206639,7 +206634,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 554
+              "line": 558
             },
             {
               "name": "on_refresh",
@@ -206705,7 +206700,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 577
+              "line": 581
             },
             {
               "name": "on_text_input",
@@ -206793,7 +206788,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 297
+              "line": 301
             },
             {
               "name": "root_node",
@@ -206804,7 +206799,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 289
+              "line": 293
             },
             {
               "name": "roving",
@@ -206925,7 +206920,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 416
+              "line": 420
             },
             {
               "name": "with_ax_role",
@@ -206936,7 +206931,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 421
+              "line": 425
             },
             {
               "name": "with_background_gradient",
@@ -206947,7 +206942,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 523
+              "line": 527
             },
             {
               "name": "with_children",
@@ -206958,7 +206953,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 590
+              "line": 594
             },
             {
               "name": "with_clickable",
@@ -206969,7 +206964,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 442
+              "line": 446
             },
             {
               "name": "with_collapsible_motion",
@@ -207002,7 +206997,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 437
+              "line": 441
             },
             {
               "name": "with_effect",
@@ -207013,7 +207008,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/effects.blood",
-              "line": 458
+              "line": 459
             },
             {
               "name": "with_enter",
@@ -207068,7 +207063,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 453
+              "line": 457
             },
             {
               "name": "with_focusable",
@@ -207079,7 +207074,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 447
+              "line": 451
             },
             {
               "name": "with_id",
@@ -207090,7 +207085,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 516
+              "line": 520
             },
             {
               "name": "with_image",
@@ -207101,7 +207096,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 511
+              "line": 515
             },
             {
               "name": "with_input_id",
@@ -207112,7 +207107,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 478
+              "line": 482
             },
             {
               "name": "with_key",
@@ -207123,7 +207118,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 396
+              "line": 400
             },
             {
               "name": "with_keyframes",
@@ -207178,7 +207173,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/effects.blood",
-              "line": 465
+              "line": 466
             },
             {
               "name": "with_placeholder",
@@ -207189,7 +207184,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 431
+              "line": 435
             },
             {
               "name": "with_press_transition",
@@ -207222,7 +207217,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 484
+              "line": 488
             },
             {
               "name": "with_secure",
@@ -207233,7 +207228,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 464
+              "line": 468
             },
             {
               "name": "with_shadows",
@@ -207244,7 +207239,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/effects.blood",
-              "line": 433
+              "line": 434
             },
             {
               "name": "with_shimmer",
@@ -207255,7 +207250,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/effects.blood",
-              "line": 477
+              "line": 478
             },
             {
               "name": "with_state",
@@ -207288,7 +207283,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 401
+              "line": 405
             },
             {
               "name": "with_test_id",
@@ -207299,7 +207294,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 411
+              "line": 415
             },
             {
               "name": "with_text",
@@ -207310,7 +207305,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 426
+              "line": 430
             },
             {
               "name": "with_transition",
@@ -207332,7 +207327,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/virtual_list.blood",
-              "line": 1634
+              "line": 1641
             },
             {
               "name": "with_vector",
@@ -207343,7 +207338,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 491
+              "line": 495
             },
             {
               "name": "with_vector_tint",
@@ -207354,7 +207349,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 504
+              "line": 508
             },
             {
               "name": "with_waterline_strip",
@@ -207365,7 +207360,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/effects.blood",
-              "line": 473
+              "line": 474
             },
             {
               "name": "with_waterline_tabs",
@@ -207376,7 +207371,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/effects.blood",
-              "line": 469
+              "line": 470
             }
           ]
         },
@@ -207647,7 +207642,7 @@
           "signature": "pub struct ViewJsonDoc { pub version: u32, pub title: str, pub root: u32, pub nodes: Vec<ViewJsonNode> }",
           "doc": "",
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 891,
+          "line": 895,
           "members": [
             "pub version: u32",
             "pub title: str",
@@ -207664,7 +207659,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 898
+              "line": 902
             }
           ]
         },
@@ -207674,7 +207669,7 @@
           "signature": "pub struct ViewJsonNode { pub kind: str, pub key: str, pub text: str, pub test_id: str, pub ax_label: str, pub disabled: bool, ... }",
           "doc": "",
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 846,
+          "line": 850,
           "members": [
             "pub kind: str",
             "pub key: str",
@@ -207833,7 +207828,8 @@
             "pub motion: Vec<MotionProps>",
             "pub children: Vec<u32>",
             "pub keep: bool",
-            "pub has_underlay: bool"
+            "pub rows_kept: bool",
+            "pub listed: bool"
           ],
           "methods": [
             {
@@ -207845,7 +207841,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 247
+              "line": 251
             },
             {
               "name": "has_handler",
@@ -207856,7 +207852,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 254
+              "line": 258
             },
             {
               "name": "new",
@@ -207867,7 +207863,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/view.blood",
-              "line": 209
+              "line": 211
             }
           ]
         },
@@ -208549,7 +208545,7 @@
           "signature": "pub struct VirtualGridState { pub grid: VirtualGrid, pub scroll_offset: f64, pub viewport: f32, pub col_gap: f32, pub last_range: VirtualGridRange }",
           "doc": "Persistent state for a virtualized multi-column grid (preserves variable row measurements and syncs row offsets cleanly).",
           "file": "pkg/zrowui_ui/virtual_list.blood",
-          "line": 1455,
+          "line": 1462,
           "members": [
             "pub grid: VirtualGrid",
             "pub scroll_offset: f64",
@@ -208567,7 +208563,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/virtual_list.blood",
-              "line": 1476
+              "line": 1483
             },
             {
               "name": "new",
@@ -208578,7 +208574,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/virtual_list.blood",
-              "line": 1463
+              "line": 1470
             },
             {
               "name": "variable",
@@ -208589,7 +208585,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/virtual_list.blood",
-              "line": 1480
+              "line": 1487
             }
           ]
         },
@@ -209605,7 +209601,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 748
+          "line": 752
         },
         {
           "name": "beside",
@@ -209649,7 +209645,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 597
+          "line": 601
         },
         {
           "name": "button",
@@ -209660,7 +209656,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 634
+          "line": 638
         },
         {
           "name": "camera_view",
@@ -209726,7 +209722,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 607
+          "line": 611
         },
         {
           "name": "color_eq",
@@ -210729,7 +210725,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 761
+          "line": 765
         },
         {
           "name": "edges_eq",
@@ -210831,7 +210827,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/reconciler.blood",
-          "line": 202
+          "line": 203
         },
         {
           "name": "head_button",
@@ -210886,7 +210882,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 802
+          "line": 806
         },
         {
           "name": "kept",
@@ -210979,7 +210975,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 725
+          "line": 729
         },
         {
           "name": "modal_overlay",
@@ -211249,7 +211245,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 628
+          "line": 632
         },
         {
           "name": "resolve_anchor_matches",
@@ -211337,12 +211333,12 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 602
+          "line": 606
         },
         {
           "name": "run",
           "receiver": null,
-          "signature": "pub fn run<State, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update_fn: fn(mut State, move Msg)) -> i32 needs { Native, std.sys.Fs }",
+          "signature": "pub fn run<State: std.Storable, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update_fn: fn(mut State, move Msg)) -> i32 needs { Native, std.sys.Fs }",
           "doc": "Opens the window of the app and shows `view_fn` in it until it is closed. 0 when it went well.",
           "needs": [
             "Native",
@@ -211356,7 +211352,7 @@
         {
           "name": "run_app",
           "receiver": null,
-          "signature": "pub fn run_app<State, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view: fn(State, zrowui_host.Screen) -> View<Msg>, update: fn(mut State, move Msg, move UiEvent, mut zrowui_host.Desk), system: fn(mut State, move zrowui_host.SystemEvent, mut zrowui_host.Desk)) -> i32 needs { Native, std.sys.Fs }",
+          "signature": "pub fn run_app<State: std.Storable, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view: fn(State, zrowui_host.Screen) -> View<Msg>, update: fn(mut State, move Msg, move UiEvent, mut zrowui_host.Desk), system: fn(mut State, move zrowui_host.SystemEvent, mut zrowui_host.Desk)) -> i32 needs { Native, std.sys.Fs }",
           "doc": "An app that knows of the screen it is on and of the system around it. `view` gets the measures (safe edges, keyboard, dark or light), `update` and `system` ask for things with `desk.ask(..)`, and `system` hears the answers and all that the system tells by itself. `update` gets the event beside the message: `ev.value` of a text field, for one.",
           "needs": [
             "Native",
@@ -211370,7 +211366,7 @@
         {
           "name": "run_app_jobs",
           "receiver": null,
-          "signature": "pub fn run_app_jobs<State, Msg: std.Clone + std.Storable + std.Portable, Job: ?Discard + std.Portable>(config: AppConfig, move initial_state: State, view: fn(State, zrowui_host.Screen) -> View<Msg>, update: fn(mut State, move Msg, move UiEvent, mut zrowui_host.Desk, zrowui_lane.LaneDesk<Job, Msg>), system: fn(mut State, move zrowui_host.SystemEvent, mut zrowui_host.Desk, zrowui_lane.LaneDesk<Job, Msg>), jobs: zrowui_lane.Lane<Job, Msg>) -> i32 needs { Native, std.sys.Fs }",
+          "signature": "pub fn run_app_jobs<State: std.Storable, Msg: std.Clone + std.Storable + std.Portable, Job: ?Discard + std.Portable>(config: AppConfig, move initial_state: State, view: fn(State, zrowui_host.Screen) -> View<Msg>, update: fn(mut State, move Msg, move UiEvent, mut zrowui_host.Desk, zrowui_lane.LaneDesk<Job, Msg>), system: fn(mut State, move zrowui_host.SystemEvent, mut zrowui_host.Desk, zrowui_lane.LaneDesk<Job, Msg>), jobs: zrowui_lane.Lane<Job, Msg>) -> i32 needs { Native, std.sys.Fs }",
           "doc": "`run_app` with workers beside it, see `run_jobs`. `update` also gets the desk of the lane; with an answer of a worker comes an empty event (`UiEvent.empty()`).",
           "needs": [
             "Native",
@@ -211384,7 +211380,7 @@
         {
           "name": "run_events",
           "receiver": null,
-          "signature": "pub fn run_events<State, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update: fn(mut State, move Msg, move UiEvent) -> bool) -> i32 needs { Native, std.sys.Fs }",
+          "signature": "pub fn run_events<State: std.Storable, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update: fn(mut State, move Msg, move UiEvent) -> bool) -> i32 needs { Native, std.sys.Fs }",
           "doc": "`run` with the event beside the message: `update` returns whether it took it (see `UiEvent`).",
           "needs": [
             "Native",
@@ -211398,7 +211394,7 @@
         {
           "name": "run_jobs",
           "receiver": null,
-          "signature": "pub fn run_jobs<State, Msg: std.Clone + std.Storable + std.Portable, Job: ?Discard + std.Portable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update: fn(mut State, move Msg, zrowui_lane.LaneDesk<Job, Msg>), jobs: zrowui_lane.Lane<Job, Msg>) -> i32 needs { Native, std.sys.Fs }",
+          "signature": "pub fn run_jobs<State: std.Storable, Msg: std.Clone + std.Storable + std.Portable, Job: ?Discard + std.Portable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update: fn(mut State, move Msg, zrowui_lane.LaneDesk<Job, Msg>), jobs: zrowui_lane.Lane<Job, Msg>) -> i32 needs { Native, std.sys.Fs }",
           "doc": "`run` for an app that has work to do beside the interface: files, processes, the network. `update` asks for it with `jobs.send(job)`, a worker does it, and what it gives comes back to `update` as a message. Neither `update` nor `view` can do such work itself: a `fn` has no `needs`, so a program that reads a file there does not compile. When the window closes, what was asked for is still done. fn beside(port: std.sync.Channel<LaneWorker<Job, Msg>>) needs { std.sys.Fs, LoopWake } { serve(port) { move job => match move job { .Load(path) => .Loaded(std.sys.Fs.read_text(path) catch { _ => \"\" }) } } } let jobs: Lane<Job, Msg> = Lane.new() let port = jobs.port scope { let w = fork { beside(port) } let _ = run_jobs(config, state, view, update, jobs) w.join_ok() } jobs.close()",
           "needs": [
             "Native",
@@ -211412,7 +211408,7 @@
         {
           "name": "run_native",
           "receiver": null,
-          "signature": "pub fn run_native<State, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update_fn: fn(mut State, move Msg)) -> i32 needs { UiRuntimeC, zrowui_platform_macos.MacosC, zrowui_platform_windows.Win32C, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, std.sys.Fs, }",
+          "signature": "pub fn run_native<State: std.Storable, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update_fn: fn(mut State, move Msg)) -> i32 needs { UiRuntimeC, zrowui_platform_macos.MacosC, zrowui_platform_windows.Win32C, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, std.sys.Fs, }",
           "doc": "Opens a native desktop window (macOS AppKit + Metal, Windows Win32 + D3D12) and runs the app loop.",
           "needs": [
             "UiRuntimeC",
@@ -211437,7 +211433,7 @@
         {
           "name": "run_native_events",
           "receiver": null,
-          "signature": "pub fn run_native_events<State, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update: fn(mut State, move Msg, move UiEvent) -> bool) -> i32 needs { UiRuntimeC, zrowui_platform_macos.MacosC, zrowui_platform_windows.Win32C, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, std.sys.Fs, }",
+          "signature": "pub fn run_native_events<State: std.Storable, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update: fn(mut State, move Msg, move UiEvent) -> bool) -> i32 needs { UiRuntimeC, zrowui_platform_macos.MacosC, zrowui_platform_windows.Win32C, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, std.sys.Fs, }",
           "doc": "`run_native` with the event beside the message: `update` returns whether it took it (see `UiEvent`).",
           "needs": [
             "UiRuntimeC",
@@ -211462,7 +211458,7 @@
         {
           "name": "run_native_gui_smoke",
           "receiver": null,
-          "signature": "pub fn run_native_gui_smoke<State, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update_fn: fn(mut State, move Msg), click_ids: [str], reset_id: str) -> (i32, str) needs { UiRuntimeC, zrowui_platform_macos.MacosC, zrowui_platform_windows.Win32C, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, std.sys.Fs, }",
+          "signature": "pub fn run_native_gui_smoke<State: std.Storable, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update_fn: fn(mut State, move Msg), click_ids: [str], reset_id: str) -> (i32, str) needs { UiRuntimeC, zrowui_platform_macos.MacosC, zrowui_platform_windows.Win32C, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, std.sys.Fs, }",
           "doc": "Cross-platform live GUI smoke test (AppKit + Metal on macOS, Win32 + D3D12 on Windows).",
           "needs": [
             "UiRuntimeC",
@@ -211487,7 +211483,7 @@
         {
           "name": "run_native_jobs",
           "receiver": null,
-          "signature": "pub fn run_native_jobs<State, Msg: std.Clone + std.Storable + std.Portable, Job: ?Discard + std.Portable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update: fn(mut State, move Msg, zrowui_lane.LaneDesk<Job, Msg>), jobs: zrowui_lane.Lane<Job, Msg>) -> i32 needs { UiRuntimeC, zrowui_platform_macos.MacosC, zrowui_platform_windows.Win32C, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, std.sys.Fs, }",
+          "signature": "pub fn run_native_jobs<State: std.Storable, Msg: std.Clone + std.Storable + std.Portable, Job: ?Discard + std.Portable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update: fn(mut State, move Msg, zrowui_lane.LaneDesk<Job, Msg>), jobs: zrowui_lane.Lane<Job, Msg>) -> i32 needs { UiRuntimeC, zrowui_platform_macos.MacosC, zrowui_platform_windows.Win32C, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, std.sys.Fs, }",
           "doc": "`run_native` for an app with background work on a `zrowui_lane.Lane`.",
           "needs": [
             "UiRuntimeC",
@@ -211512,7 +211508,7 @@
         {
           "name": "run_native_macos",
           "receiver": null,
-          "signature": "pub fn run_native_macos<State, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update_fn: fn(mut State, move Msg)) -> i32 needs { UiRuntimeC, zrowui_platform_macos.MacosC, zrowui_platform_windows.Win32C, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, std.sys.Fs, }",
+          "signature": "pub fn run_native_macos<State: std.Storable, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update_fn: fn(mut State, move Msg)) -> i32 needs { UiRuntimeC, zrowui_platform_macos.MacosC, zrowui_platform_windows.Win32C, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, std.sys.Fs, }",
           "doc": "Opens a native desktop window (backward-compatible name forwarding to `run_native`).",
           "needs": [
             "UiRuntimeC",
@@ -211537,7 +211533,7 @@
         {
           "name": "run_native_macos_events",
           "receiver": null,
-          "signature": "pub fn run_native_macos_events<State, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update: fn(mut State, move Msg, move UiEvent) -> bool) -> i32 needs { UiRuntimeC, zrowui_platform_macos.MacosC, zrowui_platform_windows.Win32C, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, std.sys.Fs, }",
+          "signature": "pub fn run_native_macos_events<State: std.Storable, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update: fn(mut State, move Msg, move UiEvent) -> bool) -> i32 needs { UiRuntimeC, zrowui_platform_macos.MacosC, zrowui_platform_windows.Win32C, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, std.sys.Fs, }",
           "doc": "`run_native_macos` with the event beside the message (forwards to `run_native_events`).",
           "needs": [
             "UiRuntimeC",
@@ -211562,7 +211558,7 @@
         {
           "name": "run_native_macos_gui_smoke",
           "receiver": null,
-          "signature": "pub fn run_native_macos_gui_smoke<State, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update_fn: fn(mut State, move Msg), click_ids: [str], reset_id: str) -> (i32, str) needs { UiRuntimeC, zrowui_platform_macos.MacosC, zrowui_platform_windows.Win32C, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, std.sys.Fs, }",
+          "signature": "pub fn run_native_macos_gui_smoke<State: std.Storable, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update_fn: fn(mut State, move Msg), click_ids: [str], reset_id: str) -> (i32, str) needs { UiRuntimeC, zrowui_platform_macos.MacosC, zrowui_platform_windows.Win32C, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, std.sys.Fs, }",
           "doc": "Live macOS GUI smoke test (AppKit + CAMetalLayer + NSTextInputClient).",
           "needs": [
             "UiRuntimeC",
@@ -211587,7 +211583,7 @@
         {
           "name": "run_native_macos_jobs",
           "receiver": null,
-          "signature": "pub fn run_native_macos_jobs<State, Msg: std.Clone + std.Storable + std.Portable, Job: ?Discard + std.Portable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update: fn(mut State, move Msg, zrowui_lane.LaneDesk<Job, Msg>), jobs: zrowui_lane.Lane<Job, Msg>) -> i32 needs { UiRuntimeC, zrowui_platform_macos.MacosC, zrowui_platform_windows.Win32C, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, std.sys.Fs, }",
+          "signature": "pub fn run_native_macos_jobs<State: std.Storable, Msg: std.Clone + std.Storable + std.Portable, Job: ?Discard + std.Portable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update: fn(mut State, move Msg, zrowui_lane.LaneDesk<Job, Msg>), jobs: zrowui_lane.Lane<Job, Msg>) -> i32 needs { UiRuntimeC, zrowui_platform_macos.MacosC, zrowui_platform_windows.Win32C, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, std.sys.Fs, }",
           "doc": "`run_native_macos` for an app with background work on a `zrowui_lane.Lane` (forwards to `run_native_jobs`).",
           "needs": [
             "UiRuntimeC",
@@ -211612,7 +211608,7 @@
         {
           "name": "run_native_text",
           "receiver": null,
-          "signature": "pub fn run_native_text<State, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update_fn: fn(mut State, move Msg, move str)) -> i32 needs { UiRuntimeC, zrowui_platform_macos.MacosC, zrowui_platform_windows.Win32C, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, std.sys.Fs, }",
+          "signature": "pub fn run_native_text<State: std.Storable, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update_fn: fn(mut State, move Msg, move str)) -> i32 needs { UiRuntimeC, zrowui_platform_macos.MacosC, zrowui_platform_windows.Win32C, zrowui_text_engine.HbC, zrowui_gpu_metal.MetalC, zrowui_gpu_metal.MetalShadersC, zrowui_gpu_d3d12.D3D12C, zrowui_gpu_d3d12.D3D12ShadersC, zrowui_gpu_vulkan.VkDlBridgeC, zrowui_gpu_vulkan.VkSpvC, zrowui_ffi_shims.EventRingC, zrowui_ffi_shims.ThreadShimC, std.sys.Fs, }",
           "doc": "`run_native` with the typed/submitted text value (`ev.value`) passed directly beside `msg` while preserving key/typing defaults.",
           "needs": [
             "UiRuntimeC",
@@ -211637,7 +211633,7 @@
         {
           "name": "run_of",
           "receiver": null,
-          "signature": "pub fn run_of<State: App<Msg>, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State) -> i32 needs { Native, std.sys.Fs }",
+          "signature": "pub fn run_of<State: App<Msg> + std.Storable, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State) -> i32 needs { Native, std.sys.Fs }",
           "doc": "`run_app` for an app with virtual lists, with a clock of its own or with tests: see `App`.",
           "needs": [
             "Native",
@@ -211651,7 +211647,7 @@
         {
           "name": "run_text",
           "receiver": null,
-          "signature": "pub fn run_text<State, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update_fn: fn(mut State, move Msg, move str)) -> i32 needs { Native, std.sys.Fs }",
+          "signature": "pub fn run_text<State: std.Storable, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update_fn: fn(mut State, move Msg, move str)) -> i32 needs { Native, std.sys.Fs }",
           "doc": "`run` with the typed/submitted text value (`ev.value`) passed directly beside `msg`, while keeping automatic key/typing defaults. Ideal for simple apps with `text_field(...).on_change(...)` that do not need full `UiEvent` handling.",
           "needs": [
             "Native",
@@ -211665,7 +211661,7 @@
         {
           "name": "run_watched",
           "receiver": null,
-          "signature": "pub fn run_watched<State, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view: (mut State, move zrowui_host.Screen) -> View<Msg>, update: (mut State, move Msg, move UiEvent) -> bool, mut watch: WindowWatch, sync: (mut AppSession<Msg>, mut State) -> bool, pilot: (mut AppSession<Msg>, mut State, mut WindowWatch) -> Pilot<Msg>) -> i32 needs { Native, std.sys.Fs }",
+          "signature": "pub fn run_watched<State: std.Storable, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view: (mut State, move zrowui_host.Screen) -> View<Msg>, update: (mut State, move Msg, move UiEvent) -> bool, mut watch: WindowWatch, sync: (mut AppSession<Msg>, mut State) -> bool, pilot: (mut AppSession<Msg>, mut State, mut WindowWatch) -> Pilot<Msg>) -> i32 needs { Native, std.sys.Fs }",
           "doc": "An app that plays itself in its own window, for a benchmark: `pilot` is called in each turn and says what comes next, `watch` gets every frame. `sync` runs before it and says whether the views must be built again, as `virtual_sync` does. Fingers are played with `zrowui_host.HostC.play`.",
           "needs": [
             "Native",
@@ -211679,7 +211675,7 @@
         {
           "name": "run_with_feel",
           "receiver": null,
-          "signature": "pub fn run_with_feel<State, Msg: std.Clone + std.Storable>(config: AppConfig, level: FeelLevel, move initial_state: State, view_fn: fn(State) -> View<Msg>, update_fn: fn(mut State, move Msg)) -> i32 needs { Desktop, std.sys.Fs }",
+          "signature": "pub fn run_with_feel<State: std.Storable, Msg: std.Clone + std.Storable>(config: AppConfig, level: FeelLevel, move initial_state: State, view_fn: fn(State) -> View<Msg>, update_fn: fn(mut State, move Msg)) -> i32 needs { Desktop, std.sys.Fs }",
           "doc": "`run` with integrated `FeelPlayer` sound & haptic feedback (automatically enables `sess.set_feel(true)`, plays cues, and warms recordings when idle).",
           "needs": [
             "Desktop",
@@ -211693,7 +211689,7 @@
         {
           "name": "run_with_worker",
           "receiver": null,
-          "signature": "pub fn run_with_worker<State, Msg: std.Clone + std.Storable + std.Portable, Job: std.Portable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update: fn(mut State, move Msg, zrowui_lane.LaneDesk<Job, Msg>), work: fn(move Job) -> Msg) -> i32 needs { Native, std.sys.Fs, std.tasks.Tasks, zrowui_host.HostWakeC }",
+          "signature": "pub fn run_with_worker<State: std.Storable, Msg: std.Clone + std.Storable + std.Portable, Job: std.Portable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update: fn(mut State, move Msg, zrowui_lane.LaneDesk<Job, Msg>), work: fn(move Job) -> Msg) -> i32 needs { Native, std.sys.Fs, std.tasks.Tasks, zrowui_host.HostWakeC }",
           "doc": "`run` with a single-line background worker (`Lane` + `HostWake` + `scope`/`fork`/`join`/`close` wired automatically).",
           "needs": [
             "Native",
@@ -211715,7 +211711,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 689
+          "line": 693
         },
         {
           "name": "scroll_area_x",
@@ -211726,7 +211722,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 690
+          "line": 694
         },
         {
           "name": "scroll_area_xy",
@@ -211737,7 +211733,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 691
+          "line": 695
         },
         {
           "name": "scroll_list",
@@ -211781,7 +211777,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 673
+          "line": 677
         },
         {
           "name": "secondary_button",
@@ -211861,7 +211857,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 767
+          "line": 771
         },
         {
           "name": "stagger_delay",
@@ -211943,7 +211939,7 @@
         {
           "name": "take_answers",
           "receiver": null,
-          "signature": "pub fn take_answers<State, Msg: std.Portable, Job: ?Discard + std.Portable>(mut state: State, update: fn(mut State, move Msg, zrowui_lane.LaneDesk<Job, Msg>), desk: zrowui_lane.LaneDesk<Job, Msg>) -> bool",
+          "signature": "pub fn take_answers<State: std.Storable, Msg: std.Portable, Job: ?Discard + std.Portable>(mut state: State, update: fn(mut State, move Msg, zrowui_lane.LaneDesk<Job, Msg>), desk: zrowui_lane.LaneDesk<Job, Msg>) -> bool",
           "doc": "Puts what the lane has answered into the state. True when there was something.",
           "needs": [],
           "fails": [],
@@ -211960,7 +211956,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 812
+          "line": 816
         },
         {
           "name": "text",
@@ -211971,7 +211967,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 613
+          "line": 617
         },
         {
           "name": "text_field",
@@ -211993,7 +211989,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 651
+          "line": 655
         },
         {
           "name": "text_inputs",
@@ -212037,7 +212033,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 792
+          "line": 796
         },
         {
           "name": "vector_icon_sized",
@@ -212048,7 +212044,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 775
+          "line": 779
         },
         {
           "name": "view_from_json_doc",
@@ -212059,7 +212055,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 1041
+          "line": 1045
         },
         {
           "name": "view_json_decode",
@@ -212072,7 +212068,7 @@
           ],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 1094
+          "line": 1098
         },
         {
           "name": "view_json_encode",
@@ -212083,7 +212079,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 955
+          "line": 959
         },
         {
           "name": "view_prop_compare_words",
@@ -212105,7 +212101,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/virtual_list.blood",
-          "line": 1576
+          "line": 1583
         },
         {
           "name": "virtual_grid_view",
@@ -212116,7 +212112,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/virtual_list.blood",
-          "line": 1531
+          "line": 1538
         },
         {
           "name": "virtual_list",
@@ -212127,7 +212123,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/view.blood",
-          "line": 704
+          "line": 708
         },
         {
           "name": "virtual_list_ctx",
@@ -212138,7 +212134,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/virtual_list.blood",
-          "line": 1336
+          "line": 1343
         },
         {
           "name": "virtual_list_kept",
@@ -212193,7 +212189,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/virtual_list.blood",
-          "line": 1252
+          "line": 1259
         },
         {
           "name": "virtual_list_view",
@@ -212763,7 +212759,7 @@
           "signature": "pub const VECTOR_CACHE_HIGH_WATER: u64 = 1024u64",
           "doc": "",
           "file": "pkg/zrowui_ui/reconciler.blood",
-          "line": 141
+          "line": 142
         },
         {
           "name": "FLYOUT_STYLE_VIBRANCY",
