@@ -30,7 +30,7 @@ export function releasesOf(raw: FromGitHub[]): Release[] {
 export const RELEASES: Release[] = written;
 
 const KEPT = 'zrowui-releases';
-const MINUTES = 10;
+const MINUTES = 3;
 
 /** GitHub allows 60 questions an hour from one address, so an answer is kept for a while. */
 function kept(): Release[] | undefined {
@@ -42,11 +42,14 @@ function kept(): Release[] | undefined {
   }
 }
 
+/** An answer may be older than this site, and then it does not know the newest releases yet. */
+const withBuilt = (list: Release[]): Release[] => [...RELEASES.filter((r) => r.at > list[0].at), ...list];
+
 /** The releases on GitHub now, or those of the build when GitHub does not tell: it is silent about a private repository. */
 export async function loadReleases(): Promise<Release[]> {
   if (!REPO_IS_PUBLIC) return RELEASES;
   const before = kept();
-  if (before) return before;
+  if (before?.length) return withBuilt(before);
   try {
     const answer = await fetch(`https://api.github.com/repos${new URL(REPO_URL).pathname}/releases?per_page=50`, {
       headers: { Accept: 'application/vnd.github+json' },
@@ -59,7 +62,7 @@ export async function loadReleases(): Promise<Release[]> {
     } catch {
       // Private windows may refuse to keep anything.
     }
-    return list;
+    return withBuilt(list);
   } catch {
     // No network, or GitHub is slow. The next visit asks again.
     return RELEASES;

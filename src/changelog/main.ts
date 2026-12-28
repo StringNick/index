@@ -36,9 +36,17 @@ function boot(): void {
   root.append(bar.root, main);
   bindFeelDelegation(document.body);
 
-  void loadReleases().then((releases) => {
-    if (releases !== RELEASES) list.replaceChildren(...next, ...releases.map(released));
-  });
+  let shown = JSON.stringify(RELEASES);
+  const refresh = async () => {
+    const releases = await loadReleases();
+    const now = JSON.stringify(releases);
+    if (now === shown) return;
+    shown = now;
+    list.replaceChildren(...next, ...releases.map(released));
+  };
+  void refresh();
+  // A tab may stay open for days.
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void refresh());
 }
 
 boot();

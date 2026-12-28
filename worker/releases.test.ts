@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'bun:test';
-import { loadGuides, newReleases, RELEASES } from '../src/changelog/releases';
+import { loadGuides, loadReleases, newReleases, RELEASES } from '../src/changelog/releases';
 
 const real = globalThis.fetch;
 afterEach(() => {
@@ -29,4 +29,18 @@ test('a guide comes from the tag of its release, and a missing one is left out',
   const list = ['v9.1.0', 'v9.0.0'].map((version) => ({ version, url: '', at: '', early: false, notes: '' }));
   expect(await loadGuides(list)).toEqual([{ version: 'v9.0.0', file: 'upgrades/v9.0.0.txt', content: 'guide' }]);
   expect(asked[1]).toBe('https://raw.githubusercontent.com/StringNick/zrowui/v9.0.0/upgrades/v9.0.0.txt');
+});
+
+test('an answer from before the build hides no release that the build knows', async () => {
+  const [last, before] = RELEASES;
+  const old = [{ ...before, notes: 'as GitHub has it now' }];
+  // From GitHub, or from what the tab has kept.
+  globalThis.fetch = (async () => Response.json([raw(before.version, before.at)])) as unknown as typeof fetch;
+  expect((await loadReleases()).map((r) => r.version)).toEqual(RELEASES.map((r) => r.version));
+  const store = globalThis.sessionStorage;
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: () => JSON.stringify({ at: Date.now(), list: old }), setItem() {} } });
+  const list = await loadReleases();
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: store });
+  expect(list[0].version).toBe(last.version);
+  expect(list[1].notes).toBe('as GitHub has it now');
 });
