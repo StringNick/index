@@ -26,19 +26,26 @@ const SCENES: [string, string][] = [
   ['List', '100,000 rows of three texts, moving 8 points in every frame, as a log does.'],
   ['Grid', '600 cells. Each gets a new number and a new colour in every frame, as on a trading screen.'],
   ['Document', '40 paragraphs in a column whose width changes in every frame, so every line breaks anew.'],
+  ['Cards', '150 cards with two texts and a shadow. In every frame each one moves, grows or shrinks, and fades.'],
+  ['Text size', '12 paragraphs in many scripts. Their size goes up and down between 11 and 27 points in steps of a half.'],
+  ['Scripts', 'The list again, with rows in Cyrillic, Chinese, Japanese, Korean and Arabic, and with emoji.'],
 ];
 
 const FRAME_ABOUT = [
   'zrowui keeps the rows that stay in sight and builds only the ones that come in.',
   'Every cell changes, so no part of the last frame can be used again.',
   'All the text is measured again in every frame.',
+  'Only the transform and the opacity change, so zrowui draws the same cards at another place.',
+  'Each size is laid out once. zrowui keeps the shapes of the sizes it has seen, which costs it memory.',
+  'NSH and zrowui are close here. NSH showed 89 frames a second, zrowui 119.',
 ];
 
 const HOW = [
-  `zrowui is ${results.versions.zrowui}: a commit that is part of version 0.2.2.`,
-  'Rune, NSH and MyGo run the apps that the author of MyGo wrote for their own comparison. We changed only what the newest versions of the three needed to build. We wrote the zrowui app after the same description, with the same words, sizes and colours.',
+  `The counter, the list, the grid and the document were measured with zrowui ${results.versions.zrowui}. The cards, the text size and the scripts came later and were measured with ${results.later.version}, an hour after the other engines.`,
+  'Rune, NSH and MyGo run the apps that the author of MyGo wrote for their own comparison, for the counter, the list, the grid and the document. We changed only what the newest versions of the three needed to build. We wrote the zrowui app after the same description, with the same words, sizes and colours.',
   'The runner comes from there as well. It starts one app at a time, takes turns between the engines, and reads the time, the memory and the instructions of the whole process from macOS. We added the count of instructions. It can also wait for a calmer Mac, but this time it did not.',
   'Three runs of the MyGo list were repeated. One did not finish, and in two the window changed its size.',
+  'The cards, the text size and the scripts are ours. We wrote them for all four engines, each with the means its engine has for values that change in every frame.',
   'Every number is the median of the runs, with the lowest and the highest beside it.',
   'The apps are built as their projects advise, for speed: Rust with full link time optimisation, Go as `mygo build` does it, Blood with `--release`.',
 ];
@@ -72,7 +79,7 @@ function boot(): void {
     'main',
     'article compare',
     el('h1', '', 'zrowui next to Rune, NSH and MyGo'),
-    el('p', 'lead', 'Four engines for native apps, the same four scenes, one Mac. We made one of the four, so we show every number, also the ones where another engine is better.'),
+    el('p', 'lead', 'Four engines for native apps, the same seven scenes, one Mac. We made one of the four, so we show every number, also the ones where another engine is better.'),
     resultTable('Medians of all four engines. The best number of a row is marked.', [START, REST_MEMORY, REST_CPU, ...FRAME_CPU, FILE]),
     el('p', 'note', 'Less is better in every row. The bright number is the best of its row.'),
     el('h2', '', 'The scenes'),
@@ -81,12 +88,12 @@ function boot(): void {
     el('div', 'measures', bars(START), bars(REST_MEMORY), bars(REST_CPU), bars(FILE)),
     el('h2', '', 'A frame that changes'),
     el('p', '', 'Processor time of the whole process for one frame. A display of 120 Hz leaves 8.33 ms for it.'),
-    el('div', 'measures measures-three', ...FRAME_CPU.map((m, i) => bars(m, ['The list scrolls', 'The grid changes', 'The document is resized'][i], FRAME_ABOUT[i]))),
+    el('div', 'measures measures-three', ...FRAME_CPU.map((m, i) => bars(m, ['The list scrolls', 'The grid changes', 'The document is resized', 'The cards move', 'The text changes its size', 'The list in many scripts'][i], FRAME_ABOUT[i]))),
     el('h2', '', 'All the rest'),
     el('p', '', 'Instructions hardly depend on what else the Mac is doing, so they are the steadiest number here. More frames a second are better, less is better in the other rows.'),
     resultTable('Further medians of all four engines.', [...FRAME_WORK, ...PEAK, ...RATE, ...SLOWEST]),
     el('h2', '', 'How it was measured'),
-    el('p', '', `${results.machine.cpu}, ${results.machine.os}, ${day}. ${results.launches} starts of the counter, ${results.runs} runs of each moving scene with ${results.frames} frames in each. ${results.load}`),
+    el('p', '', `${results.machine.cpu}, ${results.machine.os}, ${day}. ${results.launches} starts of the counter, ${results.runs} runs of each moving scene, ${results.later.runs} of the later three, with ${results.frames} frames in each. ${results.load}`),
     list(HOW),
     el('h2', '', 'What is not equal'),
     list(UNEQUAL),

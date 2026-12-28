@@ -1,6 +1,5 @@
 {
  "date": "2026-12-28T13:35:12Z",
- "commit": "83d5dff",
  "machine": {
   "os": "macOS 27.0",
   "model": "MacBookPro18,1",
@@ -10,7 +9,7 @@
   "display": "3456 x 2234 Retina"
  },
  "versions": {
-  "zrowui": "0.2.1 + 83d5dff",
+  "zrowui": "0.2.2 at 83d5dff",
   "go": "1.27.3",
   "mygo": "1.0.0-beta.17",
   "nsh": "0.11.1",
@@ -18,9 +17,13 @@
   "rustc": "1.100.1"
  },
  "runs": 5,
+ "later": {
+  "version": "0.2.3",
+  "runs": 3
+ },
  "frames": 400,
  "launches": 21,
- "load": "Other programs kept the Mac busy. The load average was between 9 and 51 on 10 cores during the starts and between 9 and 84 during the moving scenes.",
+ "load": "Other programs kept the Mac busy. The load average was between 9 and 51 on 10 cores during the starts and between 9 and 84 during the list, the grid and the document. For the three later scenes it was between 33 and 100 with the other engines and between 45 and 62 with zrowui.",
  "frameworks": {
   "mygo": {
    "size": 8906882,
@@ -171,6 +174,147 @@
       "median": 102270128,
       "low": 93766808,
       "high": 105022640
+     },
+     "windowHeight": {
+      "median": 1052,
+      "low": 1052,
+      "high": 1052
+     },
+     "windowWidth": {
+      "median": 840,
+      "low": 840,
+      "high": 840
+     }
+    },
+    "motion": {
+     "cpuMsPerFrame": {
+      "median": 2.08371914,
+      "low": 1.8147577924999998,
+      "high": 2.2133765975
+     },
+     "fps": {
+      "median": 80.95881139511462,
+      "low": 18.01445245477089,
+      "high": 115.70137013562514
+     },
+     "instrPerFrame": {
+      "median": 6455784.37,
+      "low": 6333525.8,
+      "high": 7957764.335
+     },
+     "maxMs": {
+      "median": 73.723,
+      "low": 29.495,
+      "high": 18618.216
+     },
+     "p50Ms": {
+      "median": 8.344,
+      "low": 8.33,
+      "high": 8.729
+     },
+     "p99Ms": {
+      "median": 19.114,
+      "low": 17.26,
+      "high": 55.381
+     },
+     "peakMemory": {
+      "median": 230655200,
+      "low": 217810168,
+      "high": 268682560
+     },
+     "windowHeight": {
+      "median": 1052,
+      "low": 1052,
+      "high": 1052
+     },
+     "windowWidth": {
+      "median": 840,
+      "low": 840,
+      "high": 840
+     }
+    },
+    "text_zoom": {
+     "cpuMsPerFrame": {
+      "median": 2.0890180875,
+      "low": 1.64023033,
+      "high": 2.21211593
+     },
+     "fps": {
+      "median": 103.85493957459978,
+      "low": 30.052138205876833,
+      "high": 117.07165165564194
+     },
+     "instrPerFrame": {
+      "median": 11780848.4425,
+      "low": 11779219.82,
+      "high": 11928995.495
+     },
+     "maxMs": {
+      "median": 48.393,
+      "low": 25.804,
+      "high": 528.889
+     },
+     "p50Ms": {
+      "median": 8.364,
+      "low": 8.345,
+      "high": 12.041
+     },
+     "p99Ms": {
+      "median": 40.473,
+      "low": 22.98,
+      "high": 400.823
+     },
+     "peakMemory": {
+      "median": 155026776,
+      "low": 154781112,
+      "high": 157042104
+     },
+     "windowHeight": {
+      "median": 1052,
+      "low": 1052,
+      "high": 1052
+     },
+     "windowWidth": {
+      "median": 840,
+      "low": 840,
+      "high": 840
+     }
+    },
+    "unicode": {
+     "cpuMsPerFrame": {
+      "median": 1.5349640400000002,
+      "low": 1.1933860275000001,
+      "high": 1.58862798
+     },
+     "fps": {
+      "median": 118.19094574621921,
+      "low": 112.29132411964304,
+      "high": 119.7167859993613
+     },
+     "instrPerFrame": {
+      "median": 3309747.3075,
+      "low": 3167090.09,
+      "high": 3325524.8875
+     },
+     "maxMs": {
+      "median": 22.476,
+      "low": 21.007,
+      "high": 76.981
+     },
+     "p50Ms": {
+      "median": 8.324,
+      "low": 8.321,
+      "high": 8.335
+     },
+     "p99Ms": {
+      "median": 16.401,
+      "low": 9.348,
+      "high": 31.809
+     },
+     "peakMemory": {
+      "median": 104580416,
+      "low": 102581568,
+      "high": 105858368
      },
      "windowHeight": {
       "median": 1052,
@@ -345,6 +489,147 @@
       "low": 840,
       "high": 840
      }
+    },
+    "motion": {
+     "cpuMsPerFrame": {
+      "median": 1.9178197650000002,
+      "low": 1.5456172575,
+      "high": 1.9927415925
+     },
+     "fps": {
+      "median": 115.34963339002768,
+      "low": 86.1145090461139,
+      "high": 115.94784318170157
+     },
+     "instrPerFrame": {
+      "median": 11102019.275,
+      "low": 11064448.77,
+      "high": 11325182.48
+     },
+     "maxMs": {
+      "median": 102.885,
+      "low": 25.972,
+      "high": 115.616
+     },
+     "p50Ms": {
+      "median": 8.338,
+      "low": 8.334,
+      "high": 8.388
+     },
+     "p99Ms": {
+      "median": 17.434,
+      "low": 14.674,
+      "high": 75.016
+     },
+     "peakMemory": {
+      "median": 33113000,
+      "low": 32768960,
+      "high": 35636160
+     },
+     "windowHeight": {
+      "median": 1052,
+      "low": 1052,
+      "high": 1052
+     },
+     "windowWidth": {
+      "median": 840,
+      "low": 840,
+      "high": 840
+     }
+    },
+    "text_zoom": {
+     "cpuMsPerFrame": {
+      "median": 2.236959755,
+      "low": 1.9342209399999999,
+      "high": 2.29937836
+     },
+     "fps": {
+      "median": 102.78844493417428,
+      "low": 87.35173135499132,
+      "high": 114.55947870854808
+     },
+     "instrPerFrame": {
+      "median": 12823330.5875,
+      "low": 12733895.6875,
+      "high": 13190179.17
+     },
+     "maxMs": {
+      "median": 34.156,
+      "low": 25.009,
+      "high": 152.416
+     },
+     "p50Ms": {
+      "median": 8.339,
+      "low": 8.334,
+      "high": 8.453
+     },
+     "p99Ms": {
+      "median": 26.63,
+      "low": 16.681,
+      "high": 76.341
+     },
+     "peakMemory": {
+      "median": 226755832,
+      "low": 225969352,
+      "high": 227853488
+     },
+     "windowHeight": {
+      "median": 1052,
+      "low": 1052,
+      "high": 1052
+     },
+     "windowWidth": {
+      "median": 840,
+      "low": 840,
+      "high": 840
+     }
+    },
+    "unicode": {
+     "cpuMsPerFrame": {
+      "median": 0.8839010125,
+      "low": 0.772037705,
+      "high": 0.906750855
+     },
+     "fps": {
+      "median": 89.38549483474745,
+      "low": 86.6424428836771,
+      "high": 119.13164940746896
+     },
+     "instrPerFrame": {
+      "median": 1815397.59,
+      "low": 1784315.9775,
+      "high": 1815937.9
+     },
+     "maxMs": {
+      "median": 153.58,
+      "low": 16.187,
+      "high": 168.803
+     },
+     "p50Ms": {
+      "median": 8.339,
+      "low": 8.337,
+      "high": 8.34
+     },
+     "p99Ms": {
+      "median": 75.201,
+      "low": 12.343,
+      "high": 108.258
+     },
+     "peakMemory": {
+      "median": 78103608,
+      "low": 77038648,
+      "high": 80790560
+     },
+     "windowHeight": {
+      "median": 1052,
+      "low": 1052,
+      "high": 1052
+     },
+     "windowWidth": {
+      "median": 840,
+      "low": 840,
+      "high": 840
+     }
     }
    }
   },
@@ -508,6 +793,147 @@
       "low": 840,
       "high": 840
      }
+    },
+    "motion": {
+     "cpuMsPerFrame": {
+      "median": 5.2217616925,
+      "low": 5.18123782,
+      "high": 5.32588608
+     },
+     "fps": {
+      "median": 116.21626568665364,
+      "low": 114.01471758982008,
+      "high": 117.5458656621197
+     },
+     "instrPerFrame": {
+      "median": 35452992.015,
+      "low": 35344142.9575,
+      "high": 35461167.0425
+     },
+     "maxMs": {
+      "median": 24.379,
+      "low": 23.994,
+      "high": 28.601
+     },
+     "p50Ms": {
+      "median": 8.333,
+      "low": 8.333,
+      "high": 8.334
+     },
+     "p99Ms": {
+      "median": 17.616,
+      "low": 16.305,
+      "high": 19.701
+     },
+     "peakMemory": {
+      "median": 153535448,
+      "low": 150930368,
+      "high": 160318400
+     },
+     "windowHeight": {
+      "median": 1052,
+      "low": 1052,
+      "high": 1052
+     },
+     "windowWidth": {
+      "median": 840,
+      "low": 840,
+      "high": 840
+     }
+    },
+    "text_zoom": {
+     "cpuMsPerFrame": {
+      "median": 1.9497599349999999,
+      "low": 1.8371819600000001,
+      "high": 1.9736563525
+     },
+     "fps": {
+      "median": 103.67236009350209,
+      "low": 103.67168835046421,
+      "high": 107.8647419282117
+     },
+     "instrPerFrame": {
+      "median": 13787702.9975,
+      "low": 13710815.2525,
+      "high": 13795462.92
+     },
+     "maxMs": {
+      "median": 33.376,
+      "low": 26.607,
+      "high": 41.673
+     },
+     "p50Ms": {
+      "median": 8.335,
+      "low": 8.335,
+      "high": 8.335
+     },
+     "p99Ms": {
+      "median": 33.339,
+      "low": 24.984,
+      "high": 33.345
+     },
+     "peakMemory": {
+      "median": 179357040,
+      "low": 179111304,
+      "high": 181552568
+     },
+     "windowHeight": {
+      "median": 1052,
+      "low": 1052,
+      "high": 1052
+     },
+     "windowWidth": {
+      "median": 840,
+      "low": 840,
+      "high": 840
+     }
+    },
+    "unicode": {
+     "cpuMsPerFrame": {
+      "median": 1.291580245,
+      "low": 1.12468638,
+      "high": 1.3361524025
+     },
+     "fps": {
+      "median": 117.93349847954238,
+      "low": 112.14820160545759,
+      "high": 119.4024504367891
+     },
+     "instrPerFrame": {
+      "median": 2473169.67,
+      "low": 2453558.46,
+      "high": 2563378.38
+     },
+     "maxMs": {
+      "median": 18.949,
+      "low": 16.684,
+      "high": 26.616
+     },
+     "p50Ms": {
+      "median": 8.333,
+      "low": 8.331,
+      "high": 8.339
+     },
+     "p99Ms": {
+      "median": 16.639,
+      "low": 9.418,
+      "high": 20.414
+     },
+     "peakMemory": {
+      "median": 162645312,
+      "low": 157058344,
+      "high": 172868976
+     },
+     "windowHeight": {
+      "median": 1052,
+      "low": 1052,
+      "high": 1052
+     },
+     "windowWidth": {
+      "median": 840,
+      "low": 840,
+      "high": 840
+     }
     }
    }
   },
@@ -660,6 +1086,147 @@
       "median": 88671144,
       "low": 82920360,
       "high": 100729768
+     },
+     "windowHeight": {
+      "median": 1052,
+      "low": 1052,
+      "high": 1052
+     },
+     "windowWidth": {
+      "median": 840,
+      "low": 840,
+      "high": 840
+     }
+    },
+    "motion": {
+     "cpuMsPerFrame": {
+      "median": 1.237998685,
+      "low": 1.1654962924999999,
+      "high": 1.3206497525
+     },
+     "fps": {
+      "median": 119.39803094737263,
+      "low": 118.80618790149066,
+      "high": 119.5519789588517
+     },
+     "instrPerFrame": {
+      "median": 4835981.6975,
+      "low": 4830293.03,
+      "high": 5127599.7225
+     },
+     "maxMs": {
+      "median": 19.363,
+      "low": 14.709,
+      "high": 21.073
+     },
+     "p50Ms": {
+      "median": 8.334,
+      "low": 8.331,
+      "high": 8.338
+     },
+     "p99Ms": {
+      "median": 13.149,
+      "low": 9.386,
+      "high": 15.105
+     },
+     "peakMemory": {
+      "median": 93979584,
+      "low": 93963176,
+      "high": 94389160
+     },
+     "windowHeight": {
+      "median": 1052,
+      "low": 1052,
+      "high": 1052
+     },
+     "windowWidth": {
+      "median": 840,
+      "low": 840,
+      "high": 840
+     }
+    },
+    "text_zoom": {
+     "cpuMsPerFrame": {
+      "median": 0.8065068599999999,
+      "low": 0.7164631825,
+      "high": 1.0315777775
+     },
+     "fps": {
+      "median": 118.22668252086478,
+      "low": 115.64587498391799,
+      "high": 119.43221922978162
+     },
+     "instrPerFrame": {
+      "median": 3809933.335,
+      "low": 3748020.48,
+      "high": 4460904.82
+     },
+     "maxMs": {
+      "median": 26.992,
+      "low": 25.025,
+      "high": 45.287
+     },
+     "p50Ms": {
+      "median": 8.332,
+      "low": 8.331,
+      "high": 8.333
+     },
+     "p99Ms": {
+      "median": 16.967,
+      "low": 14.197,
+      "high": 17.961
+     },
+     "peakMemory": {
+      "median": 128976048,
+      "low": 128419016,
+      "high": 130974920
+     },
+     "windowHeight": {
+      "median": 1052,
+      "low": 1052,
+      "high": 1052
+     },
+     "windowWidth": {
+      "median": 840,
+      "low": 840,
+      "high": 840
+     }
+    },
+    "unicode": {
+     "cpuMsPerFrame": {
+      "median": 0.898304345,
+      "low": 0.7818472224999999,
+      "high": 0.9096057000000001
+     },
+     "fps": {
+      "median": 118.74358599098797,
+      "low": 117.61215568673884,
+      "high": 119.90878538695614
+     },
+     "instrPerFrame": {
+      "median": 1180377.18,
+      "low": 1132518.5025,
+      "high": 1598568.625
+     },
+     "maxMs": {
+      "median": 18.43,
+      "low": 17.125,
+      "high": 20.193
+     },
+     "p50Ms": {
+      "median": 8.331,
+      "low": 8.33,
+      "high": 8.334
+     },
+     "p99Ms": {
+      "median": 15.59,
+      "low": 13.866,
+      "high": 16.669
+     },
+     "peakMemory": {
+      "median": 97059968,
+      "low": 91931800,
+      "high": 98682008
      },
      "windowHeight": {
       "median": 1052,

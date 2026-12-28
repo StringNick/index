@@ -18,6 +18,8 @@ interface Results {
   launches: number;
   runs: number;
   frames: number;
+  /** The scenes that were added later, with the zrowui they were measured with. */
+  later: { version: string; runs: number };
   frameworks: Record<EngineId, { size: number; scenes: Record<string, Record<string, Series>> }>;
 }
 
@@ -33,7 +35,7 @@ export interface Engine {
 }
 
 export const ENGINES: Engine[] = [
-  { id: 'zrowui', name: 'zrowui', version: results.versions.zrowui, language: 'Blood', draws: 'Its own, on the GPU' },
+  { id: 'zrowui', name: 'zrowui', version: `${results.versions.zrowui} and ${results.later.version}`, language: 'Blood', draws: 'Its own, on the GPU' },
   { id: 'rune', name: 'Rune', url: 'https://github.com/anomalyco/rune', version: 'a0965e8, 27 Dec 2026', language: 'Rust', draws: 'Its own, on the GPU' },
   { id: 'nsh', name: 'NSH', url: 'https://github.com/longbridge/nsh', version: '0.11.1', language: 'Rust, or TSX', draws: 'Views of the system, AppKit here' },
   { id: 'mygo', name: 'MyGo', url: 'https://github.com/egoist/mygo', version: '1.0.0-beta.17', language: 'Go', draws: 'Its own, on the GPU, or a web view' },
@@ -55,17 +57,17 @@ const series = (scene: string, key: string, by = 1) => (id: EngineId): Series =>
   return { median: s.median / by, low: s.low / by, high: s.high / by };
 };
 
-const SCENE_NAMES = { list: 'List', grid: 'Grid', document: 'Document' } as const;
+const SCENE_NAMES = { list: 'List', grid: 'Grid', document: 'Document', motion: 'Cards', text_zoom: 'Text size', unicode: 'Scripts' } as const;
 const less = 'less' as const;
 const perScene = (key: string, name: string, about: string, unit: string, digits: number, by = 1, better: Metric['better'] = less): Metric[] =>
-  (['list', 'grid', 'document'] as const).map((s) => ({ name: `${SCENE_NAMES[s]}, ${name}`, about, unit, digits, better, of: series(s, key, by) }));
+  (Object.keys(SCENE_NAMES) as (keyof typeof SCENE_NAMES)[]).map((s) => ({ name: `${SCENE_NAMES[s]}, ${name}`, about, unit, digits, better, of: series(s, key, by) }));
 
 export const START: Metric = { name: 'Start', about: 'From the launch until the window with its first picture is on the screen.', unit: 'ms', digits: 0, better: less, of: series('counter', 'startupMs') };
 export const REST_MEMORY: Metric = { name: 'Memory at rest', about: 'A counter with three buttons, left alone.', unit: 'MB', digits: 1, better: less, of: series('counter', 'idleMemory', MB) };
 export const REST_CPU: Metric = { name: 'Processor at rest', about: 'Work in each second in which nothing happens.', unit: 'ms', digits: 2, better: less, of: series('counter', 'idleCpuMsPerSec') };
 export const FILE: Metric = {
   name: 'Size of the program',
-  about: 'The file of the four scenes, built for release and stripped.',
+  about: 'The file of the first four scenes, built for release and stripped.',
   unit: 'MB',
   digits: 1,
   better: less,

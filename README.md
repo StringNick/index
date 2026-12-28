@@ -11,7 +11,7 @@ Landing page and documentation of `zrowui`. The engine itself is in the reposito
   - `speed.ts`: the measured numbers. `hello.blood` is a copy of `zrowui/app/hello_demo/main.blood`.
 - `src/wasm/webgl2-effects.ts`, `frame-effects.ts`: effects, pictures and shaders of the application on the web. The frame comes as words packed by `zrowui/pkg/wasm_runtime/frame_effects.blood`; change both and their version together.
 - `src/wasm/host.ts`: the host of a module. It asks for a frame only when the module wants one, sleeps otherwise, and holds everything while the window is out of sight, the tab is hidden or the visitor paused it. `unload()` frees the instance.
-- `src/landing/measured.json`: download sizes shown on the page, written by `bun run measure:wasm`. The comparison with other engines is in `src/compare/results.json`, written by `bun run gen:compare <folder> <commit> <version>` from the `starts.json` and `frames.json` of the runner (`zrowui/app/compare_bench`).
+- `src/landing/measured.json`: download sizes shown on the page, written by `bun run measure:wasm`. The comparison with other engines is in `src/compare/results.json`, written by `bun run gen:compare <folder> <version> <version of the later scenes>` from the files of the runner (`zrowui/app/compare_bench`).
 - `/docs/` (`docs/index.html`, `src/docs/`): the documentation. Its text is `public/docs/docs.json`, generated from the Blood sources; it is shaped only when a page is drawn. No shaders, nothing moves.
   - `content.ts`: what is written by hand: the groups and the order of the pages, their short names, a line about each, and the types to start with. A guide that is new in `docs.json` appears under "More" until it has a place here.
   - `page-start.ts` (overview, quickstart), `page-tools.ts` (guides, commands, platforms, cues, shaders, upgrades), `page-reference.ts` (packages and types). `write.ts` chooses among them. `about.ts` has the title and the description of every page.
@@ -82,10 +82,10 @@ export BLOOD_WASM_LD="$(pwd)/scripts/wasm-ld.sh"
 (cd ../zrowui && blood build app/web_demo --target wasm32-unknown-unknown --emit cdylib --opt z -o ../zrowui-web/public/wasm/zrowui_demo.wasm)
 ```
 
-Rebuild `zrowui_material.wasm` from `zrowui-material` (the engine ref is `ZUI_REF`, default HEAD of `zrowui-blood`; pin it to a commit that links for the web):
+Rebuild `zrowui_material.wasm` from `zrowui-material`. Its manifests name the version of zrowui it is built with:
 
 ```sh
-(cd ../zrowui-material && ZUI_REF=28bedf2 WASM_OUT="$PWD/../zrowui-web/public/wasm/zrowui_material.wasm" BLOOD_WASM_LD="$PWD/../zrowui-web/scripts/wasm-ld.sh" tools/sync_check.sh build-web)
+(cd ../zrowui-material && blood build app/material_web --target wasm32-unknown-unknown --emit cdylib --opt z -o ../zrowui-web/public/wasm/zrowui_material.wasm)
 ```
 
 Rebuild `zrow3_workbench.wasm` from a checkout of the `zrow3` repository, here in `$ZROW3`:
