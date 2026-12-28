@@ -63,7 +63,7 @@ export function buildSpeed(studio: DemoStudio): HTMLElement {
     el(
       'p',
       'fine',
-      `The table is from an ${results.machine.cpu} with ${results.machine.os}, medians of ${results.launches} starts and ${results.runs} runs of zrowui ${results.versions.zrowui} and the others. Cards, text size and scripts were added later, with zrowui ${results.later.version} and ${results.later.runs} runs. Other programs kept the Mac busy. The million rows were measured in Chromium, three runs. The size of the native app is app/hello_demo built for size; built for speed it is 7.3 MiB. Web sizes are with Brotli.`,
+      `The table is from an ${results.machine.cpu} with ${results.machine.os}, medians of ${results.launches} starts and ${results.runs} runs of zrowui ${results.versions.zrowui} and the others. Cards, text size and scripts were added later, with zrowui ${results.later.version} and ${results.later.runs} runs. Other programs kept the Mac busy. The million rows were measured in Chromium, three runs. The size of the native app is app/hello_demo built for size; built for speed it is 7.4 MiB. Web sizes are with Brotli.`,
     ),
   );
 }

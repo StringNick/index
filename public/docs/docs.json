@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "toolchain": "0.0.25",
-  "repoCommit": "796f823",
+  "repoCommit": "bfe0e7d",
   "repoUrl": "https://github.com/zrowdev/zrowui",
   "llmsTxtUrl": "./llms.txt",
   "llmsFullTxtUrl": "./llms-full.txt",
@@ -11,10 +11,10 @@
     "appCount": 17,
     "skillCount": 27,
     "cliCommandCount": 20,
-    "publicFnCount": 11126,
-    "documentedFnCount": 2650,
-    "structCount": 2742,
-    "enumCount": 821
+    "publicFnCount": 11138,
+    "documentedFnCount": 2654,
+    "structCount": 2745,
+    "enumCount": 822
   },
   "guides": [
     {
@@ -23,7 +23,7 @@
       "category": "Core UI",
       "description": "Start here to write a native interface in pure Blood with pkg/zrowui_ui. Covers the View/update/AppSession model, view builders, events, the window host, hot reload, the EngineContext escape hatch, and the smallest app that runs. For how things look see zrowui-style, for scrolling, keys and drags zrowui-input, for motion zrowui-motion, for long or slow lists zrowui-lists, for slow work beside the main thread zrowui-lane.",
       "sourceFile": "skills/zrowui/SKILL.md",
-      "markdown": "# zrowui (Pure Blood Native UI)\n\nUse `pkg/zrowui_ui` (`zrowui_ui`) for declarative Elm/TEA native UI applications in pure Blood — zero JavaScript/TypeScript, zero Bun/Node runtime, zero wire encoding. Drop down to `zrowui_engine.EngineContext` directly whenever you need retained-mode mutations or custom headless tooling.\n\n## Which skill next\n\n| Task | Skill |\n| --- | --- |\n| Layout, colors, themes, ready-made components | `zrowui-style` |\n| Scrolling, pointer, keys, drag, menus, tooltips | `zrowui-input` |\n| Things that glide, fade, open and close | `zrowui-motion` |\n| Long lists, streams, views that are built too often | `zrowui-lists` |\n| Files, network, processes, anything that waits | `zrowui-lane`: nothing on the main thread may wait |\n| Sounds and haptics of controls | `zrowui-feel` |\n| Tray icon, its window, badges on the icons | `zrowui-tray` |\n| Camera, microphone, location, photos, notices of a phone, and permissions | `zrowui-abilities` |\n| Tilt, turns, compass and steps of a phone | `zrowui-sensors` |\n| People of the address book | `zrowui-contacts` |\n| Events of the calendar | `zrowui-calendar` |\n| Bluetooth devices near the phone | `zrowui-bluetooth` |\n| NFC tags | `zrowui-nfc` |\n| Live activities, the Dynamic Island, widgets, and their buttons | `zrowui-glance` |\n| Releases, deltas, a changelog, an app that updates itself | `zrowui-release` |\n| Cut a tagged release of the zrowui library (version bump, UPGRADE.txt) | `zrowui-lib-release` |\n| An app on a phone: pages, sheets, keyboard, large text | `zrowui-phone` |\n| Look at it and test it without a window | `zrowui-ui-testing` |\n| Is it fast; it jerks, freezes or shows something old | `zrowui-measure`; `zrowui-diagnose` |\n\n## Architecture\n\n```\nView<Msg> (flat arena) -> Reconciler<Msg> (keyed diff) -> EngineContext -> Metal / D3D12 / Vulkan GPU\n```\n\n- **Declarative, zero stored closures**: Blood closures are second-class, so events bind tagged `Msg` values (`on_click(.Increment)`).\n- **Contiguous arena**: `View<Msg>` stores `nodes: Vec<ViewNode<Msg>>` + `children: Vec<u32>` for cache-friendly, non-recursive reconciliation.\n- **Native windowing + headless parity**: the exact same `view_fn`/`update_fn` runs inside `run` (a real window on every system via `zrowui_host`: an `NSWindow` with a `CAMetalLayer`, a Wayland window with Vulkan, a Win32 window with D3D12), `run_native` (macOS AppKit + `CAMetalLayer`, Windows Win32/DWM + Direct3D 12/DirectComposition, IME, `--gui-smoke`; `run_native_macos` remains as an alias), and headless `AppSession` (`step_frame`, `click_test_id`, `render_png`, `save_png`).\n- **Prebuilt GPU shaders & media codecs**: Metal embeds prebuilt `.metallib` (`ZRMTLLB\\0` + 23 builtin effects); the builtin effects are written once in `pkg/gpu_metal/c/shaders/builtin_effects/*.metal`, and `tools/gen_builtin_effects.py`, then `tools/gen_spv_shaders_c.py` and `tools/gen_hlsl_shaders_c.py` make the Vulkan and D3D12 ones from them (only those that do not read the content of their node: no backend draws the others yet); D3D12 embeds DXBC of all its shaders beside their SM 5.1 HLSL (after a change of a shader `tools/windows/dxbc.c` makes the bytecode again on Windows, and HLSL without bytecode goes through the inbox `d3dcompiler_47.dll`), with a WARP fallback for headless work; Vulkan supports Linux, Android, and Windows (`vulkan-1.dll` + `VK_KHR_win32_surface`) with full image batches + FX6a; `pkg/image` supports PNG, multi-frame APNG, and Animated WebP; `pkg/update` includes a pure-Blood `>8 MiB` RFC 8878 Zstd `--patch-from` encoder (`window_log <= 27`).\n- **Live effects**: `View.with_live_effect(LiveEffect.new(name, words).clocked(..).eased(word, ms).following(word, rate).running(word).with_pointer(word, rate))` runs a shader whose uniforms ease, add up over time (`running`: a speed that may change without a leap), follow the pointer (x, y, presence, stir) or run on a clock inside the frame, with no rebuild of the view and no motion under Reduce Motion.\n- **Shaders of the application**: `sess.register_shader_body(name, body)` takes one GLSL ES 3.00 text for Metal and the browser (WebGL 2). It holds `vec4 effect(vec2 p)` (`p` in points from the top left, a premultiplied answer) and reads `zr_size`, `zr_scale`, `zr_time`, `zr_word(i)` (four words of `LiveEffect.new(name, words)` each), `zr_backdrop(p)`, `zr_image0(uv)`, `zr_image1(uv)`; no `out` parameters and no uniforms of its own. Windows needs HLSL: `register_shader_sources(name, zrowui_render.ShaderSources { msl: .., hlsl: .., glsl: .. })` takes a text for each system, `register_shader(name, msl)`, `register_shader_hlsl` and `register_shader_portable(name, msl, hlsl)` leave the web out. Vulkan draws no shaders of an application. `.with_images(a, b)` gives two pictures. `sess.shader_error()` is what the compiler said, empty when all is well. For frames that go to a file `sess.engine.take_whole_pictures(bytes)` uploads every picture with its frame; a window spreads large ones over several.\n  - A text registered again under its name is drawn once the view changes: change a word of the effect with it.\n  - A shader over the backdrop that does not compile leaves a hole, and a headless `step_frame` then fails with `FrameFailed`: read `shader_error()` first. `app/showcase/shader_lab.blood` edits a shader live, keeps the last good picture and turns its constants into sliders that need no new compilation.\n\n## Flat `View<Msg>` Arena Builders\n\n- **Containers**: `col<Msg>(style, children)`, `row<Msg>(style, children)`, `box_view<Msg>(style, children)`, `spacer<Msg>(grow)`, `divider<Msg>(color, thickness)`\n- **Text & Controls**: `text<Msg>(content, style)`, `raw_text_node<Msg>(content)`, `badge<Msg>(label, style)`, `button<Msg>(label, style, on_click)`, `text_input<Msg>(input_id, value, placeholder, style)`\n- **Scrolling, Virtualization & Overlays**: `scroll_area<Msg>(style, children)` and `scroll_area_x` (the engine scrolls them; `scroll_view<Msg>(style, offset_y, children)` only for an offset the app has to own), `virtual_list_of` (`zrowui-lists`), `virtual_list<Msg>(style, total_items, row_height, scroll_offset_y, visible_children)`, `VirtualGridState` + `virtual_grid_view` + `sess.virtual_grid_sync`, `modal<Msg>(open, backdrop_style, dialog_style, content)`\n- **Terminal**: `terminal_view<Msg>(cols, rows, lines, container_style, fg, font_size)` (low-level lines view) or `TerminalPane` (backed by `zrowui_terminal` / `pkg/vt`)\n- **View JSON (Hot-Reload)**: `view_json_encode<Msg>(title, tree) -> str`, `view_json_decode<Msg>(json_str) -> View<Msg> fails { std.json.Bad }`, `view_from_json_doc<Msg>(doc)`\n- **Modifiers**: `.with_key(k)`, `.with_test_id(id)`, `.with_id(id)` (sets both `key` and `test_id`), `.with_style(s)`, `.merge_style(s)`, `.with_background_gradient(from, to, stops)` (2..=32 stops stored sparsely; `Style.background_gradient` holds up to 4 inline), `.with_text(t)`, `.with_children(cs)`, `.child(c)`, `.with_underlay(u)`, `.with_ax_label(label)`, `.with_ax_role(role)`, `.with_clickable(on)`, `.with_focusable(on)`, `.with_disabled(d)`, `.with_input_id(id)`, `.with_placeholder(p)`, `.with_secure(on)`, `.with_scroll_offset(x, y)`, `.when(state, style)`, `.map(f)` and `.map_env(env, f)` (move a child's messages into the parent's type, including non-`Copy` `Msg`)\n- **Event bindings**: `.on_click(msg)`, `.on_press_down(msg)`, `.on_press_up(msg)`, `.on_hover(msg)`, `.on_hover_end(msg)`, `.on_focus(msg)`, `.on_blur(msg)`, `.on_text_change(input_id, msg)`, `.on_key(chord, msg)`, `.on_key_down(msg)`, `.on_scroll(msg)`, `.on_context_menu(msg)`; the rest and who hears them first in `zrowui-input`\n- **Behaviours**: `.autofocus()`, `.on_dismiss(msg)` (press outside or Escape, topmost layer), `.on_submit(msg)`, `.tooltip(text, placement)` + `sess.set_tooltip_look(look)`, `.tooltip_when_cut(placement)` (the whole text, only while an ellipsis cuts it), `.roving(axis)`, `.follow_end()`, `.keep_in_view(on)`, `.wheel_sideways()`, `.multiline(max_height, enter)`, `.on_change(msg)`, `.read_only(on)`, `.draggable(kind, data)`, `.drop_target(kind)`, `.on_drag_start/move/end(msg)`, `.on_drag_over/leave(msg)`, `.on_drop(msg)`\n\n## `AppSession<Msg>` & Native macOS Host\n\n- `AppConfig.default_with(title, width, height) -> AppConfig`\n- `AppSession.new<Msg>(config)` / `AppSession.new_with_text<Msg>(config, move tc)` (always `defer sess.close()`)\n- `sess.mount(move view)` — reconciles `View<Msg>` into `EngineContext`\n- `sess.layout_only()` — runs layout without GPU draw\n- `sess.step_frame() -> FrameReport` / `sess.step_frame_laid_out(laid_out) -> FrameReport` — layout + render + GPU submit (`frame_index`, `layout_ns`, `render_ns`, `encode_ns`, `gpu_ns`, `total_ns`)\n- `sess.click_test_id(id)`, `sess.hover_test_id(id)`, `sess.click_at(x, y)`, `sess.hover_at(x, y)`, `sess.press_down_at(x, y)`, `sess.release_at(x, y)`, `sess.type_text(input_id, text)` — all return `Vec<Msg>`\n- `sess.box_of_test_id(id) -> Option<[f32; 4]>`, `sess.scroll_content_offset(id) -> Option<(f32, f32)>`, `sess.has_active_modal_layer() -> bool`, `sess.pointer_feedback_stamp() -> u64`, `sess.set_reduced_motion(on)`, `sess.pixel_at(x, y) -> Color`, `sess.render_png() -> Vec<u8>`, `sess.save_png(path)`\n- `diff_rgba_region(a, b, width, x0, y0, x1, y1, threshold) -> u64`\n- **Service bundles**: `zrowui_ui.Headless` (offscreen tests/tools), `zrowui_ui.Native` (window host), `zrowui_ui.Desktop` (native windows + Feel audio/haptics + tray + panels)\n- **Runners**: `run<State, Msg>(config, move initial_state, view_fn, update_fn) -> i32`, `run_text` (delivers `text: str` to `update(mut state, move msg, move text)` for `text_input`), `run_events`, `run_jobs`, `run_with_worker` (1-line `Lane` + `HostWake`), `run_with_feel` (integrated `FeelPlayer`), `run_app`, `run_app_jobs`, `run_of` (optional `App.reset_kept(mut s)` for automatic `kept()` rebuild)\n- `run_native<State, Msg>(config, move initial_state, view_fn, update_fn) -> i32` (and `run_native_text`, `run_native_jobs`, `run_native_events`, `run_native_gui_smoke`; `run_native_macos*` kept as aliases)\n- Cross-platform desktop primitives in `zrowui_ui`: `desktop_win_*`, `desktop_caption_insets`, `DesktopClipboard`, `desktop_appearance_read`, `desktop_os_*`, `desktop_keychain_*`, `desktop_primary_modifier` (`\"Mod+...\"` = Cmd on macOS, Ctrl on Windows/Linux), `DesktopLoopWake`\n\n## Native <100ms Hot-Reload (`HotReloader`)\n\n`HotReloader` watches a compiled cdylib (`std.sys.Fs.lstat`), copies updates to a versioned staging path (`zrowui_hot_v<gen>.dylib`) so macOS `dyld` loads the new image, verifies `zrowui_hot_abi_version() == HOT_RELOAD_ABI_VERSION` (`1`), swaps handles, preserves `@derive(std.Json)` app state across reloads, and invokes `zrowui_hot_view_render`:\n\n```blood\nlet cfg = zrowui_ui.HotReloadConfig.default_for(\"build/libmy_view.dylib\", \".scriptc/tmp/hot\")\nlet reloader = zrowui_ui.HotReloader.new(cfg)\ndefer reloader.close()\nreloader.load_now()?\nlet (reloaded, next_state, view_json) = reloader.reload_if_changed<AppState>(state)?\n```\n\n## Direct `EngineContext` Escape Hatch\n\nWhen writing custom tools or direct retained-mode trees, use `zrowui_engine.EngineContext`:\n\n1. `let e = zrowui_engine.EngineContext.new()` (always `defer e.close()`)\n2. `let tc = zrowui_ai_harness.make_default_text_ctx()?` then `e.set_text_context(move tc)`\n3. `e.create_window(w, h)?`, `e.create_view()`, `e.create_text(\"hello\")`, `e.append_child(parent, child)`\n4. `e.set_flex_direction`, `e.set_size_px`, `e.set_padding`, `e.set_gap`, `e.set_bg`, `e.set_radius`, `e.set_border`, `e.set_opacity`, `e.set_clip`, `e.set_font_size`, `e.set_text_color`, `e.set_clickable`, `e.set_semantics`\n5. `e.layout_and_render_frame(win, w_px, h_px, scale, clear, mut out_rgba)?`\n\n## Minimal Runnable Counter App\n\n`app/hello_demo` is a whole app in 34 lines, with its manifest.\n\n```blood\nnamespace my_counter\n\n@derive(std.Json, Eq, Show)\npub struct CounterState {\n    pub count: i64\n}\n\n@derive(Copy, Eq, Show)\npub enum CounterMsg {\n    Increment,\n    Decrement,\n    Reset,\n}\n\npub fn update_counter(mut state: CounterState, move msg: CounterMsg) {\n    match msg {\n        .Increment => { state.count += 1i64 }\n        .Decrement => { state.count -= 1i64 }\n        .Reset => { state.count = 0i64 }\n    }\n}\n\npub fn view_counter(state: CounterState) -> zrowui_ui.View<CounterMsg> {\n    let th = zrowui_ui.Theme.dark()\n    zrowui_ui.col<CounterMsg>(\n        zrowui_ui.Style.new()\n            .flex_grow(1.0f32)\n            .padding(24.0f32)\n            .gap(16.0f32)\n            .align_items(.Center)\n            .justify_content(.Center)\n            .background_color(th.bg_canvas),\n        [\n            zrowui_ui.text<CounterMsg>(\n                \"${state.count}\",\n                zrowui_ui.Style.new().font_size(40.0f32).bold().color(th.text_primary),\n            ).with_key(\"count-val\").with_test_id(\"count-val\"),\n            zrowui_ui.row<CounterMsg>(\n                zrowui_ui.Style.new().gap(10.0f32),\n                [\n                    zrowui_ui.secondary_button<CounterMsg>(th, \"-1\", .Decrement).with_key(\"dec\").with_test_id(\"btn-dec\"),\n                    zrowui_ui.primary_button<CounterMsg>(th, \"+1\", .Increment).with_key(\"inc\").with_test_id(\"btn-inc\"),\n                    zrowui_ui.danger_button<CounterMsg>(th, \"Reset\", .Reset).with_key(\"rst\").with_test_id(\"btn-reset\"),\n                ],\n            ).with_key(\"controls\"),\n        ],\n    ).with_key(\"root\")\n}\n\npub fn main() -> u8 {\n    provide {\n        zrowui_ui.Native,\n        std.sys.Host,\n    } {\n        let cfg = zrowui_ui.AppConfig.default_with(\"Counter\", 480u32, 320u32)\n        let rc = zrowui_ui.run<CounterState, CounterMsg>(\n            cfg,\n            CounterState { count: 0i64 },\n            view_counter,\n            update_counter,\n        )\n        if rc == 0i32 { 0u8 } else { 1u8 }\n    }\n}\n```\n\n## Blood Quick Card\n\n- `namespace foo` per file; NO imports (use full `pkg_name.sym` / `std.*` paths).\n- Comments: `//` and `///` ONLY (`/* */` fails to parse). Omit trailing `;`.\n- `let x = 0` is mutable by default (`let mut` is rejected).\n- Parameters borrow by default; `mut x: T` for exclusive borrow, `move x: T` for ownership.\n- `@derive(Copy, Eq, Ord, Hash, Show, Default)` — never derive `Clone` (`.clone()` is automatic). Do not put `Copy` on structs holding `str`/`Vec`/`Map`.\n- NO `as` casts — use `.to_u8()`, `.to_u32()`, `.to_u64()`, `.to_i32()`, `.to_i64()`, `.to_f32()`, `.to_f64()`, `std.f32.to_bits(x)`.\n- Arithmetic checks overflow in all modes; annotate hash/bit/pixel helpers with `@overflow(wrap)`.\n- Option/Result variants: `.Some(v)`, `.None`, `.Ok(v)`, `.Err(e)`, `if x is .Some(v) { ... }`.\n- Zero-clone reads: `v[i]`, `v.get_view(i)`, `m.get_view(k)`.\n- Never mutate payloads inside `Vec<Option<Struct>>` via `get_view` — use flat `Vec<Struct>` + presence index/bitset.\n- Always qualify generic trait calls: `Trait.method(mut x, ...)`.\n- Never name production files `*_spec.blood` (excluded on `blood build`).\n- Always `defer sess.close()` / `defer e.close()` / `defer reloader.close()` on `linear struct` handles.\n- Verify with `blood check app/<app>/` and `blood test pkg/<pkg>/`.\n- Scaffold pure-Blood Extension ABI `1.5` plugins with `zrowui ext-init --name <name> --out-dir <DIR>` and generate TS/C11 bindings with `zrowui ext-codegen --manifest <DIR> --out-dir <GEN> --target ts|c|all`.\n",
+      "markdown": "# zrowui (Pure Blood Native UI)\n\nUse `pkg/zrowui_ui` (`zrowui_ui`) for declarative Elm/TEA native UI applications in pure Blood — zero JavaScript/TypeScript, zero Bun/Node runtime, zero wire encoding. Drop down to `zrowui_engine.EngineContext` directly whenever you need retained-mode mutations or custom headless tooling.\n\n## Which skill next\n\n| Task | Skill |\n| --- | --- |\n| Layout, colors, themes, ready-made components | `zrowui-style` |\n| Scrolling, pointer, keys, drag, menus, tooltips | `zrowui-input` |\n| Things that glide, fade, open and close | `zrowui-motion` |\n| Long lists, streams, views that are built too often | `zrowui-lists` |\n| Files, network, processes, anything that waits | `zrowui-lane`: nothing on the main thread may wait |\n| Sounds and haptics of controls | `zrowui-feel` |\n| Tray icon, its window, badges on the icons | `zrowui-tray` |\n| Camera, microphone, location, photos, notices of a phone, and permissions | `zrowui-abilities` |\n| Tilt, turns, compass and steps of a phone | `zrowui-sensors` |\n| People of the address book | `zrowui-contacts` |\n| Events of the calendar | `zrowui-calendar` |\n| Bluetooth devices near the phone | `zrowui-bluetooth` |\n| NFC tags | `zrowui-nfc` |\n| Live activities, the Dynamic Island, widgets, and their buttons | `zrowui-glance` |\n| Releases, deltas, a changelog, an app that updates itself | `zrowui-release` |\n| Cut a tagged release of the zrowui library (version bump, UPGRADE.txt) | `zrowui-lib-release` |\n| An app on a phone: pages, sheets, keyboard, large text | `zrowui-phone` |\n| Look at it and test it without a window | `zrowui-ui-testing` |\n| Is it fast; it jerks, freezes or shows something old | `zrowui-measure`; `zrowui-diagnose` |\n\n## Architecture\n\n```\nView<Msg> (flat arena) -> Reconciler<Msg> (keyed diff) -> EngineContext -> Metal / D3D12 / Vulkan GPU\n```\n\n- **Declarative, zero stored closures**: Blood closures are second-class, so events bind tagged `Msg` values (`on_click(.Increment)`).\n- **Contiguous arena**: `View<Msg>` stores `nodes: Vec<ViewNode<Msg>>` + `children: Vec<u32>` for cache-friendly, non-recursive reconciliation.\n- **Native windowing + headless parity**: the exact same `view_fn`/`update_fn` runs inside `run` (a real window on every system via `zrowui_host`: an `NSWindow` with a `CAMetalLayer`, a Wayland window with Vulkan, a Win32 window with D3D12), `run_native` (macOS AppKit + `CAMetalLayer`, Windows Win32/DWM + Direct3D 12/DirectComposition, IME, `--gui-smoke`; `run_native_macos` remains as an alias), and headless `AppSession` (`step_frame`, `click_test_id`, `render_png`, `save_png`).\n- **Prebuilt GPU shaders & media codecs**: Metal embeds prebuilt `.metallib` (`ZRMTLLB\\0` + 23 builtin effects); the builtin effects are written once in `pkg/gpu_metal/c/shaders/builtin_effects/*.metal`, and `tools/gen_builtin_effects.py`, then `tools/gen_spv_shaders_c.py` and `tools/gen_hlsl_shaders_c.py` make the Vulkan and D3D12 ones from them (only those that do not read the content of their node: no backend draws the others yet); D3D12 embeds DXBC of all its shaders beside their SM 5.1 HLSL (after a change of a shader `tools/windows/dxbc.c` makes the bytecode again on Windows, and HLSL without bytecode goes through the inbox `d3dcompiler_47.dll`), with a WARP fallback for headless work; Vulkan supports Linux, Android, and Windows (`vulkan-1.dll` + `VK_KHR_win32_surface`) with full image batches + FX6a; `pkg/image` supports PNG, multi-frame APNG, and Animated WebP; `pkg/update` includes a pure-Blood `>8 MiB` RFC 8878 Zstd `--patch-from` encoder (`window_log <= 27`).\n- **Live effects**: `View.with_live_effect(LiveEffect.new(name, words).clocked(..).eased(word, ms).following(word, rate).running(word).with_pointer(word, rate))` runs a shader whose uniforms ease, add up over time (`running`: a speed that may change without a leap), follow the pointer (x, y, presence, stir) or run on a clock inside the frame, with no rebuild of the view and no motion under Reduce Motion.\n- **Shaders of the application**: `sess.register_shader_body(name, body)` takes one GLSL ES 3.00 text for Metal and the browser (WebGL 2). It holds `vec4 effect(vec2 p)` (`p` in points from the top left, a premultiplied answer that takes the place of what was drawn there, so mix a translucent one yourself: `c + zr_backdrop(p) * (1.0 - c.a)`, without `.without_backdrop()`, else the window gets a hole and a headless frame fails with `FrameFailed`) and reads `zr_size`, `zr_scale`, `zr_time`, `zr_word(i)` (four words of `LiveEffect.new(name, words)` each), `zr_backdrop(p)`, `zr_image0(uv)`, `zr_image1(uv)`; no `out` parameters and no uniforms of its own. Windows needs HLSL: `register_shader_sources(name, zrowui_render.ShaderSources { msl: .., hlsl: .., glsl: .. })` takes a text for each system, `register_shader(name, msl)`, `register_shader_hlsl` and `register_shader_portable(name, msl, hlsl)` leave the web out. Vulkan draws no shaders of an application. `.with_images(a, b)` gives two pictures. `sess.shader_error()` is what the compiler said, empty when all is well. For frames that go to a file `sess.engine.take_whole_pictures(bytes)` uploads every picture with its frame; a window spreads large ones over several.\n  - A text registered again under its name is drawn once the view changes: change a word of the effect with it.\n  - A shader over the backdrop that does not compile leaves a hole, and a headless `step_frame` then fails with `FrameFailed`: read `shader_error()` first. `app/showcase/shader_lab.blood` edits a shader live, keeps the last good picture and turns its constants into sliders that need no new compilation.\n\n## Flat `View<Msg>` Arena Builders\n\n- **Containers**: `col<Msg>(style, children)`, `row<Msg>(style, children)`, `box_view<Msg>(style, children)`, `spacer<Msg>(grow)`, `divider<Msg>(color, thickness)`\n- **Text & Controls**: `text<Msg>(content, style)`, `raw_text_node<Msg>(content)`, `badge<Msg>(label, style)`, `button<Msg>(label, style, on_click)`, `text_input<Msg>(input_id, value, placeholder, style)`\n- **Scrolling, Virtualization & Overlays**: `scroll_area<Msg>(style, children)` and `scroll_area_x` (the engine scrolls them; `scroll_view<Msg>(style, offset_y, children)` only for an offset the app has to own), `virtual_list_of` (`zrowui-lists`), `virtual_list<Msg>(style, total_items, row_height, scroll_offset_y, visible_children)`, `VirtualGridState` + `virtual_grid_view` + `sess.virtual_grid_sync`, `modal<Msg>(open, backdrop_style, dialog_style, content)`\n- **Terminal**: `terminal_view<Msg>(cols, rows, lines, container_style, fg, font_size)` (low-level lines view) or `TerminalPane` (backed by `zrowui_terminal` / `pkg/vt`)\n- **View JSON (Hot-Reload)**: `view_json_encode<Msg>(title, tree) -> str`, `view_json_decode<Msg>(json_str) -> View<Msg> fails { std.json.Bad }`, `view_from_json_doc<Msg>(doc)`\n- **Modifiers**: `.with_key(k)`, `.with_test_id(id)`, `.with_id(id)` (sets both `key` and `test_id`), `.with_style(s)`, `.merge_style(s)`, `.with_background_gradient(from, to, stops)` (2..=32 stops stored sparsely; `Style.background_gradient` holds up to 4 inline), `.with_text(t)`, `.with_children(cs)`, `.child(c)`, `.with_underlay(u)`, `.with_ax_label(label)`, `.with_ax_role(role)`, `.with_clickable(on)`, `.with_focusable(on)`, `.with_disabled(d)`, `.with_input_id(id)`, `.with_placeholder(p)`, `.with_secure(on)`, `.with_scroll_offset(x, y)`, `.when(state, style)`, `.map(f)` and `.map_env(env, f)` (move a child's messages into the parent's type, including non-`Copy` `Msg`)\n- **Event bindings**: `.on_click(msg)`, `.on_press_down(msg)`, `.on_press_up(msg)`, `.on_hover(msg)`, `.on_hover_end(msg)`, `.on_focus(msg)`, `.on_blur(msg)`, `.on_text_change(input_id, msg)`, `.on_key(chord, msg)`, `.on_key_down(msg)`, `.on_scroll(msg)`, `.on_context_menu(msg)`; the rest and who hears them first in `zrowui-input`\n- **Behaviours**: `.autofocus()`, `.on_dismiss(msg)` (press outside or Escape, topmost layer), `.on_submit(msg)`, `.tooltip(text, placement)` + `sess.set_tooltip_look(look)`, `.tooltip_when_cut(placement)` (the whole text, only while an ellipsis cuts it), `.roving(axis)`, `.follow_end()`, `.keep_in_view(on)`, `.wheel_sideways()`, `.multiline(max_height, enter)`, `.on_change(msg)`, `.read_only(on)`, `.draggable(kind, data)`, `.drop_target(kind)`, `.on_drag_start/move/end(msg)`, `.on_drag_over/leave(msg)`, `.on_drop(msg)`\n\n## `AppSession<Msg>` & Native macOS Host\n\n- `AppConfig.default_with(title, width, height) -> AppConfig`\n- `AppSession.new<Msg>(config)` / `AppSession.new_with_text<Msg>(config, move tc)` (always `defer sess.close()`)\n- `sess.mount(move view)` — reconciles `View<Msg>` into `EngineContext`\n- `sess.layout_only()` — runs layout without GPU draw\n- `sess.step_frame() -> FrameReport` / `sess.step_frame_laid_out(laid_out) -> FrameReport` — layout + render + GPU submit (`frame_index`, `layout_ns`, `render_ns`, `encode_ns`, `gpu_ns`, `total_ns`)\n- `sess.click_test_id(id)`, `sess.hover_test_id(id)`, `sess.click_at(x, y)`, `sess.hover_at(x, y)`, `sess.press_down_at(x, y)`, `sess.release_at(x, y)`, `sess.type_text(input_id, text)` — all return `Vec<Msg>`\n- `sess.box_of_test_id(id) -> Option<[f32; 4]>`, `sess.scroll_content_offset(id) -> Option<(f32, f32)>`, `sess.has_active_modal_layer() -> bool`, `sess.pointer_feedback_stamp() -> u64`, `sess.set_reduced_motion(on)`, `sess.pixel_at(x, y) -> Color`, `sess.render_png() -> Vec<u8>`, `sess.save_png(path)`\n- `diff_rgba_region(a, b, width, x0, y0, x1, y1, threshold) -> u64`\n- **Service bundles**: `zrowui_ui.Headless` (offscreen tests/tools), `zrowui_ui.Native` (window host), `zrowui_ui.Desktop` (native windows + Feel audio/haptics + tray + panels)\n- **Runners**: `run<State, Msg>(config, move initial_state, view_fn, update_fn) -> i32`, `run_text` (delivers `text: str` to `update(mut state, move msg, move text)` for `text_input`), `run_events`, `run_jobs`, `run_with_worker` (1-line `Lane` + `HostWake`), `run_with_feel` (integrated `FeelPlayer`), `run_app`, `run_app_jobs`, `run_of` (optional `App.reset_kept(mut s)` for automatic `kept()` rebuild)\n- `run_native<State, Msg>(config, move initial_state, view_fn, update_fn) -> i32` (and `run_native_text`, `run_native_jobs`, `run_native_events`, `run_native_gui_smoke`; `run_native_macos*` kept as aliases)\n- Cross-platform desktop primitives in `zrowui_ui`: `desktop_win_*`, `desktop_caption_insets`, `DesktopClipboard`, `desktop_appearance_read`, `desktop_os_*`, `desktop_keychain_*`, `desktop_primary_modifier` (`\"Mod+...\"` = Cmd on macOS, Ctrl on Windows/Linux), `DesktopLoopWake`\n\n## Native <100ms Hot-Reload (`HotReloader`)\n\n`HotReloader` watches a compiled cdylib (`std.sys.Fs.lstat`), copies updates to a versioned staging path (`zrowui_hot_v<gen>.dylib`) so macOS `dyld` loads the new image, verifies `zrowui_hot_abi_version() == HOT_RELOAD_ABI_VERSION` (`1`), swaps handles, preserves `@derive(std.Json)` app state across reloads, and invokes `zrowui_hot_view_render`:\n\n```blood\nlet cfg = zrowui_ui.HotReloadConfig.default_for(\"build/libmy_view.dylib\", \".scriptc/tmp/hot\")\nlet reloader = zrowui_ui.HotReloader.new(cfg)\ndefer reloader.close()\nreloader.load_now()?\nlet (reloaded, next_state, view_json) = reloader.reload_if_changed<AppState>(state)?\n```\n\n## Direct `EngineContext` Escape Hatch\n\nWhen writing custom tools or direct retained-mode trees, use `zrowui_engine.EngineContext`:\n\n1. `let e = zrowui_engine.EngineContext.new()` (always `defer e.close()`)\n2. `let tc = zrowui_ai_harness.make_default_text_ctx()?` then `e.set_text_context(move tc)`\n3. `e.create_window(w, h)?`, `e.create_view()`, `e.create_text(\"hello\")`, `e.append_child(parent, child)`\n4. `e.set_flex_direction`, `e.set_size_px`, `e.set_padding`, `e.set_gap`, `e.set_bg`, `e.set_radius`, `e.set_border`, `e.set_opacity`, `e.set_clip`, `e.set_font_size`, `e.set_text_color`, `e.set_clickable`, `e.set_semantics`\n5. `e.layout_and_render_frame(win, w_px, h_px, scale, clear, mut out_rgba)?`\n\n## Minimal Runnable Counter App\n\n`app/hello_demo` is a whole app in 34 lines, with its manifest.\n\n```blood\nnamespace my_counter\n\n@derive(std.Json, Eq, Show)\npub struct CounterState {\n    pub count: i64\n}\n\n@derive(Copy, Eq, Show)\npub enum CounterMsg {\n    Increment,\n    Decrement,\n    Reset,\n}\n\npub fn update_counter(mut state: CounterState, move msg: CounterMsg) {\n    match msg {\n        .Increment => { state.count += 1i64 }\n        .Decrement => { state.count -= 1i64 }\n        .Reset => { state.count = 0i64 }\n    }\n}\n\npub fn view_counter(state: CounterState) -> zrowui_ui.View<CounterMsg> {\n    let th = zrowui_ui.Theme.dark()\n    zrowui_ui.col<CounterMsg>(\n        zrowui_ui.Style.new()\n            .flex_grow(1.0f32)\n            .padding(24.0f32)\n            .gap(16.0f32)\n            .align_items(.Center)\n            .justify_content(.Center)\n            .background_color(th.bg_canvas),\n        [\n            zrowui_ui.text<CounterMsg>(\n                \"${state.count}\",\n                zrowui_ui.Style.new().font_size(40.0f32).bold().color(th.text_primary),\n            ).with_key(\"count-val\").with_test_id(\"count-val\"),\n            zrowui_ui.row<CounterMsg>(\n                zrowui_ui.Style.new().gap(10.0f32),\n                [\n                    zrowui_ui.secondary_button<CounterMsg>(th, \"-1\", .Decrement).with_key(\"dec\").with_test_id(\"btn-dec\"),\n                    zrowui_ui.primary_button<CounterMsg>(th, \"+1\", .Increment).with_key(\"inc\").with_test_id(\"btn-inc\"),\n                    zrowui_ui.danger_button<CounterMsg>(th, \"Reset\", .Reset).with_key(\"rst\").with_test_id(\"btn-reset\"),\n                ],\n            ).with_key(\"controls\"),\n        ],\n    ).with_key(\"root\")\n}\n\npub fn main() -> u8 {\n    provide {\n        zrowui_ui.Native,\n        std.sys.Host,\n    } {\n        let cfg = zrowui_ui.AppConfig.default_with(\"Counter\", 480u32, 320u32)\n        let rc = zrowui_ui.run<CounterState, CounterMsg>(\n            cfg,\n            CounterState { count: 0i64 },\n            view_counter,\n            update_counter,\n        )\n        if rc == 0i32 { 0u8 } else { 1u8 }\n    }\n}\n```\n\n## Blood Quick Card\n\n- `namespace foo` per file; NO imports (use full `pkg_name.sym` / `std.*` paths).\n- Comments: `//` and `///` ONLY (`/* */` fails to parse). Omit trailing `;`.\n- `let x = 0` is mutable by default (`let mut` is rejected).\n- Parameters borrow by default; `mut x: T` for exclusive borrow, `move x: T` for ownership.\n- `@derive(Copy, Eq, Ord, Hash, Show, Default)` — never derive `Clone` (`.clone()` is automatic). Do not put `Copy` on structs holding `str`/`Vec`/`Map`.\n- NO `as` casts — use `.to_u8()`, `.to_u32()`, `.to_u64()`, `.to_i32()`, `.to_i64()`, `.to_f32()`, `.to_f64()`, `std.f32.to_bits(x)`.\n- Arithmetic checks overflow in all modes; annotate hash/bit/pixel helpers with `@overflow(wrap)`.\n- Option/Result variants: `.Some(v)`, `.None`, `.Ok(v)`, `.Err(e)`, `if x is .Some(v) { ... }`.\n- Zero-clone reads: `v[i]`, `v.get_view(i)`, `m.get_view(k)`.\n- Never mutate payloads inside `Vec<Option<Struct>>` via `get_view` — use flat `Vec<Struct>` + presence index/bitset.\n- Always qualify generic trait calls: `Trait.method(mut x, ...)`.\n- Never name production files `*_spec.blood` (excluded on `blood build`).\n- Always `defer sess.close()` / `defer e.close()` / `defer reloader.close()` on `linear struct` handles.\n- Verify with `blood check app/<app>/` and `blood test pkg/<pkg>/`.\n- Scaffold pure-Blood Extension ABI `1.5` plugins with `zrowui ext-init --name <name> --out-dir <DIR>` and generate TS/C11 bindings with `zrowui ext-codegen --manifest <DIR> --out-dir <GEN> --target ts|c|all`.\n",
       "text": "A zrowui app has three parts. The **state** is your data. `view` turns the state into an interface. `update` changes the state when something happens. You never touch a widget: you change the data, and the engine changes what is on the screen.\n\nThis guide builds a small task list with those three parts.\n\n## The state\n\nStart with what the app has to remember. Here it is a list of tasks and the text that is being typed.\n\n```blood\npub struct Task { pub id: u64, pub title: str, pub done: bool }\n\npub struct Todo { pub draft: str, pub tasks: Vec<Task>, pub next_id: u64 }\n```\n\n## The messages\n\nNext, list everything that can happen. Each line is one message.\n\n```blood\n@derive(Copy, Eq, Show)\npub enum TodoMsg { Typed, Add, Toggle(u64), ClearDone }\n```\n\nA button does not run code. It carries a message, and `update` decides what the message means. So there is one place where the state changes, and that is where you look when the state is wrong.\n\n## Changing the state\n\n```blood\npub fn todo_update(mut s: Todo, move msg: TodoMsg, move typed: str) {\n    match msg {\n        .Typed => s.draft = typed\n        .Add => {\n            if s.draft.is_empty() { return }\n            s.tasks.push(\n                Task { id: s.next_id, title: s.draft.clone(), done: false },\n            )\n            s.next_id += 1u64\n            s.draft = \"\"\n        }\n        .Toggle(id) => {\n            for i in 0u64..s.tasks.len() {\n                if s.tasks[i].id == id { s.tasks[i].done = !s.tasks[i].done }\n            }\n        }\n        .ClearDone => {\n            let left: Vec<Task> = []\n            for t in s.tasks { if !t.done { left.push(t.clone()) } }\n            s.tasks = left\n        }\n    }\n}\n```\n\nIf you add a message and forget it here, the program does not compile.\n\n## Drawing it\n\nA view is made of functions that return views. This one draws a single task:\n\n```blood\nfn task_row(th: zrowui_ui.Theme, t: Task) -> zrowui_ui.View<TodoMsg> {\n    let mark = if t.done { \"Done\" } else { \"Open\" }\n    let ink = if t.done { th.text_muted } else { th.text_primary }\n    let line = zrowui_ui.Style.new().gap(12.0f32).padding(8.0f32).align_items(.Center)\n    zrowui_ui.row<TodoMsg>(line, [\n        zrowui_ui.secondary_button<TodoMsg>(th, mark, .Toggle(t.id))\n            .with_test_id(\"toggle-${t.id}\"),\n        zrowui_ui.text<TodoMsg>(t.title, zrowui_ui.Style.new().color(ink)),\n    ]).with_key(\"task-${t.id}\")\n}\n```\n\n`with_key` gives the row a name that belongs to the task. When the list changes, the engine uses it to see which row is which. Use an id from your data, not the position in the list. `with_test_id` is a name for tests.\n\nThe whole window is a column with a field, a button and the rows:\n\n```blood\npub fn todo_view(s: Todo) -> zrowui_ui.View<TodoMsg> {\n    let th = zrowui_ui.Theme.dark()\n    let field = zrowui_ui.Style.new()\n        .flex_grow(1.0f32).height(36.0f32).padding_xy(10.0f32, 6.0f32)\n        .background_color(th.bg_input).border_radius(8.0f32).color(th.text_primary)\n    let kids: Vec<zrowui_ui.View<TodoMsg>> = [\n        zrowui_ui.row<TodoMsg>(zrowui_ui.Style.new().gap(8.0f32), [\n            zrowui_ui.text_field<TodoMsg>(\"draft\", s.draft, \"What is next?\", field)\n                .on_change(.Typed).on_submit(.Add),\n            zrowui_ui.primary_button<TodoMsg>(th, \"Add\", .Add).with_test_id(\"add\"),\n        ]),\n    ]\n    if s.tasks.is_empty() {\n        kids.push(zrowui_ui.muted_text<TodoMsg>(th, \"Nothing to do.\"))\n    }\n    for t in s.tasks { kids.push(task_row(th, t)) }\n    let page = zrowui_ui.Style.new()\n        .flex_grow(1.0f32).padding(20.0f32).gap(8.0f32).background_color(th.bg_canvas)\n    zrowui_ui.col<TodoMsg>(page, move kids)\n}\n```\n\nAn ordinary `if` shows or hides something, and an ordinary `for` draws a list.\n\n## Running it\n\n```blood\npub fn main() -> u8 {\n    provide { zrowui_ui.Native, std.sys.Host } {\n        let window = zrowui_ui.AppConfig.default_with(\"Tasks\", 480u32, 520u32)\n        let empty = Todo { draft: \"\", tasks: [], next_id: 1u64 }\n        zrowui_ui.run_text(window, empty, todo_view, todo_update).to_u8()\n    }\n}\n```\n\n`run_text` also hands `update` the text of the field. An app without a text field uses `run`, where `update` gets the state and the message.\n\n## If something is off\n\n- **Nothing happens on a press.** The control has no message, or `update` handles it without changing the state.\n- **The wrong row animates or keeps the focus.** The rows have no keys, or the key is the position in the list.\n- **The window freezes.** Something slow runs in `update` or `view`. Move it [beside the interface](/docs/guide/zrowui-lane/).\n\n## Next\n\n[Style and layout](/docs/guide/zrowui-style/) makes it look right, and [headless testing](/docs/guide/zrowui-ui-testing/) presses these buttons without a window.\n"
     },
     {
@@ -203,8 +203,8 @@
       "category": "Release",
       "description": "Release a zrowui app for macOS and let it update itself. Covers zrowui release, latest.json and changelog.json of a channel, deltas from release to release, release notes, build numbers, signing of helpers, and the parts of pkg/pack an app uses to look, load, check and exchange itself. Use when packing a release, writing an updater, or when an update is refused or loads too much.",
       "sourceFile": "skills/zrowui-release/SKILL.md",
-      "markdown": "# Release and self-update\n\n## Make a release\n\n```bash\nzrowui release --config zrowui.pack.json --channel canary --notes notes.md --dmg --notarize   # into dist/\nzrowui release … --upload                                                                     # and to the server of \"remote\"\n```\n\nTry it first with `--ad-hoc --out <folder>`: no certificate, no upload. `--build-num` sets the build; without it a release takes the one before plus one.\n`--version` goes before the version of the config, for example\n`0.2.0-canary.1a2b3c4`. Use one source of numbers for a channel, for example `git rev-list --count HEAD`: a build is newer only when its number is higher.\n\n| File of a channel | Has |\n| --- | --- |\n| `latest.json` | the newest build, the whole archive, the DMG, and one delta for each release from the one before (`\"deltas\": 1`, up to 32 releases back) |\n| `changelog.json` | version, build, day and `--notes` of every release (each at most 4 KB) |\n\nAn app that is five releases behind loads five deltas and applies them in order. The tool needs the release before to make a delta: it is kept in\n`.zrowui-pack/` beside the config. On a machine without that folder the release has no delta and the changelog starts anew, so make all releases of a\nchannel in one place.\n\nThe disk image has one name in a channel (`…/canary/Zrow-Code-Canary.dmg`), so a link to it always gives the newest.\nIts window shows an arrow to Applications and \"Drag to Applications to install\". For a picture of your own set `\"background\": \"path.png\"` in `dmg`:\n`window_width` x `window_height` at 2x with 144 DPI, light under the icon names (Finder writes them in black, in the dark theme too) and white at the\nedges (so a larger window shows no seam).\n\n`\"keep\": 5` in `updates` keeps the server small: one disk image, one whole archive and the deltas of the five newest releases. What older ones left is\ndeleted after the new `latest.json` is up. A program that file still names, because it has not changed since, stays. Only what the tool put there itself\ngoes (`published.json` in `.zrowui-pack/`), and a refusal of the server does not fail the release: the next one tries again. The changelog keeps every\nrelease. An app further behind loads the archive. Without `keep` everything stays.\n\nThe digest in `sha256_resource` is of the **signed** helper. A helper that did not change keeps its signature, so its bytes and the delta stay small.\n\n| From the environment | For |\n| --- | --- |\n| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (or `AWS_…`) | `--upload` |\n| `R2_ENDPOINT`, `R2_BUCKET` | where the config names no `remote.endpoint` or `remote.bucket` |\n| `NOTARY_KEYCHAIN_PROFILE`, or `NOTARY_APPLE_ID` + `NOTARY_TEAM_ID` + `NOTARY_PASSWORD` (or `APPLE_…`) | `--notarize` |\n| `SIGN_IDENTITY` | the certificate |\n\nWhat is missing is said before anything is built.\n\n## An app that updates itself\n\nThe app loads the files; `pkg/pack` does the rest and touches no network. In a lane (see `zrowui-lane`):\n\n```blood\nlet a = zrowui_pack.parse_channel_app(latest_json)?              // .None: the channel has no app yet\nlet files = zrowui_pack.AppFiles.read(app_path)?\nif a.way_from(installed_build) is .Some(links) {\n    for l in links { files = (move files).after(l, load(l.url))? }\n} else { files = zrowui_pack.AppFiles.of_archive(a, load(a.full_url))? }\nlet staged = zrowui_pack.staged_path(app_path)\nfiles.write(staged)?\nzrowui_pack.check_staged(staged, zrowui_pack.signed_as(app_path)?, a.build)?\n```\n\n`changed_helpers(app_path, staged)` names the programs that are new: ask before a restart ends their work. As the very last step of the process call\n`exchange_apps(app_path, staged)` and start the app again; delete `staged` (now the old version) at the next start.\n\n- When a delta does not fit, load the whole archive. Never write into the app that runs.\n- `check_staged` refuses another identifier, another team and another build. An app of another channel with its own identifier is another app.\n- An app on a disk image, or moved by macOS to a read-only place, cannot exchange itself: offer the DMG.\n- Windows has no exchange of folders in one step yet, and `release` packs apps for macOS only.\n",
-      "text": "This guide takes a finished macOS app to other people's computers and keeps it up to date there. One command builds the package, signs it and uploads it. The app then finds new versions by itself.\n\n`zrowui release` packs for macOS only. For Windows there is `zrowui pack --platform windows`.\n\n## Try it first\n\n```sh\nzrowui release --config zrowui.pack.json --channel canary --ad-hoc --out ./try\n```\n\n`--ad-hoc` needs no certificate and uploads nothing. You get a folder with everything a real release has.\n\n## A real release\n\n```sh\nzrowui release --config zrowui.pack.json --channel stable --notes notes.md --dmg --notarize --upload\n```\n\nFor this you need a Developer ID certificate from Apple and a place for the files. The command first checks that it has all it needs, and says what is missing before it builds anything.\n\n| Set this | For |\n| --- | --- |\n| `SIGN_IDENTITY` | your certificate |\n| `NOTARY_KEYCHAIN_PROFILE` | the check by Apple, without which macOS warns people |\n| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | the upload |\n\n## What lands on the server\n\n- The **disk image**, for people who install the app for the first time. Its address stays the same, so you can link to it.\n- `latest.json`, which tells an installed app what the newest version is.\n- **Deltas**. A delta has only what changed since the release before, so an update is small.\n- `changelog.json` with your notes for each version.\n\nThe tool keeps the last release beside the config to work out the next delta. So make all releases of a channel on the same machine.\n\n## An app that updates itself\n\nYou fetch the files, and `zrowui_pack` does the rest. This function makes the new version ready beside the old one:\n\n```blood\n/// Makes the new version ready beside the installed one, and says where it is.\n/// `load` fetches a file from the network.\npub fn prepare_update(\n    app: str,\n    build: u64,\n    latest: str,\n    load: (str) -> Vec<u8>,\n) -> Option<str> needs {\n    std.sys.Fs, std.sys.Process,\n} fails { zrowui_pack.PackError } {\n    let .Some(newest) = zrowui_pack.parse_channel_app(latest)? else { return .None }\n    if newest.build <= build { return .None }\n    let files = if newest.way_from(build) is .Some(links) {\n        let now = zrowui_pack.AppFiles.read(app)?\n        for l in links { now = (move now).after(l, load(l.url))? }\n        move now\n    } else {\n        zrowui_pack.AppFiles.of_archive(newest, load(newest.full_url))?\n    }\n    let staged = zrowui_pack.staged_path(app)\n    files.write(staged)?\n    zrowui_pack.check_staged(staged, zrowui_pack.signed_as(app)?, newest.build)?\n    .Some(staged)\n}\n```\n\nIt takes the deltas if there is a way from the installed version, and the whole archive if not. `check_staged` refuses an app that somebody else signed. Run it [beside the interface](/docs/guide/zrowui-lane/), because it takes a while.\n\nWhen the person agrees to a restart, call `exchange_apps` as the last thing before the program ends, and start it again.\n\n## If something is off\n\n- **A new release is not offered.** Its build number is not higher than the installed one.\n- **The update cannot be installed.** The app runs from the disk image. Ask the person to move it to Applications.\n"
+      "markdown": "# Release and self-update\n\n## Make a release\n\n```bash\nzrowui release --config zrowui.pack.json --channel canary --notes notes.md --dmg --notarize   # into dist/\nzrowui release … --upload                                                                     # and to the server of \"remote\"\n```\n\nTry it first with `--ad-hoc --out <folder>`: no certificate, no upload. `--build-num` sets the build; without it a release takes the one before plus one.\n`--version` goes before the version of the config, for example\n`0.2.0-canary.1a2b3c4`. Use one source of numbers for a channel, for example `git rev-list --count HEAD`: a build is newer only when its number is higher.\n\nKeep `stdout` for the JSON result. Follow `stderr` for timed stages, a reminder every 30 seconds during a long step, sizes, skipped deltas and uploads. `--verbose` adds details without printing command arguments or child output in progress messages. `--quiet` hides progress, not errors.\n\n| File of a channel | Has |\n| --- | --- |\n| `latest.json` | the newest build, the whole archive, the DMG, and one delta for each release from the one before (`\"deltas\": 1`, up to 32 releases back) |\n| `changelog.json` | version, build, day and `--notes` of every release (each at most 4 KB) |\n\nAn app that is five releases behind loads five deltas and applies them in order. The tool needs the release before to make a delta: it is kept in\n`.zrowui-pack/` beside the config. On a machine without that folder the release has no delta and the changelog starts anew, so make all releases of a\nchannel in one place.\n\nThe disk image has one name in a channel (`…/canary/Zrow-Code-Canary.dmg`), so a link to it always gives the newest.\nIts window shows an arrow to Applications and \"Drag to Applications to install\". For a picture of your own set `\"background\": \"path.png\"` in `dmg`:\n`window_width` x `window_height` at 2x with 144 DPI, light under the icon names (Finder writes them in black, in the dark theme too) and white at the\nedges (so a larger window shows no seam).\n\n`\"keep\": 5` in `updates` keeps the server small: one disk image, one whole archive and the deltas of the five newest releases. What older ones left is\ndeleted after the new `latest.json` is up. A program that file still names, because it has not changed since, stays. Only what the tool put there itself\ngoes (`published.json` in `.zrowui-pack/`), and a refusal of the server does not fail the release: the next one tries again. The changelog keeps every\nrelease. An app further behind loads the archive. Without `keep` everything stays.\n\nThe digest in `sha256_resource` is of the **signed** helper. A helper that did not change keeps its signature, so its bytes and the delta stay small.\n\n| From the environment | For |\n| --- | --- |\n| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (or `AWS_…`) | `--upload` |\n| `R2_ENDPOINT`, `R2_BUCKET` | where the config names no `remote.endpoint` or `remote.bucket` |\n| `NOTARY_KEYCHAIN_PROFILE`, or `NOTARY_APPLE_ID` + `NOTARY_TEAM_ID` + `NOTARY_PASSWORD` (or `APPLE_…`) | `--notarize` |\n| `SIGN_IDENTITY` | the certificate |\n\nWhat is missing is said before anything is built.\n\n## An app that updates itself\n\nThe app loads the files; `pkg/pack` does the rest and touches no network. In a lane (see `zrowui-lane`):\n\n```blood\nlet a = zrowui_pack.parse_channel_app(latest_json)?              // .None: the channel has no app yet\nlet files = zrowui_pack.AppFiles.read(app_path)?\nif a.way_from(installed_build) is .Some(links) {\n    for l in links { files = (move files).after(l, load(l.url))? }\n} else { files = zrowui_pack.AppFiles.of_archive(a, load(a.full_url))? }\nlet staged = zrowui_pack.staged_path(app_path)\nfiles.write(staged)?\nzrowui_pack.check_staged(staged, zrowui_pack.signed_as(app_path)?, a.build)?\n```\n\n`changed_helpers(app_path, staged)` names the programs that are new: ask before a restart ends their work. As the very last step of the process call\n`exchange_apps(app_path, staged)` and start the app again; delete `staged` (now the old version) at the next start.\n\n- When a delta does not fit, load the whole archive. Never write into the app that runs.\n- `check_staged` refuses another identifier, another team and another build. An app of another channel with its own identifier is another app.\n- An app on a disk image, or moved by macOS to a read-only place, cannot exchange itself: offer the DMG.\n- Windows has no exchange of folders in one step yet, and `release` packs apps for macOS only.\n",
+      "text": "This guide takes a finished macOS app to other people's computers and keeps it up to date there. One command builds the package, signs it and uploads it. The app then finds new versions by itself.\n\n`zrowui release` packs for macOS only. For Windows there is `zrowui pack --platform windows`.\n\n## Try it first\n\n```sh\nzrowui release --config zrowui.pack.json --channel canary --ad-hoc --out ./try\n```\n\n`--ad-hoc` needs no certificate and uploads nothing. You get a folder with everything a real release has.\n\nThe command shows each step and how long it took. While it waits for Apple, it prints a reminder every 30 seconds. It also shows archive sizes, why a delta was skipped and which file is uploading. Use `--verbose` for more detail or `--quiet` for errors only. Progress goes to standard error, so you can still save the JSON result with `> result.json`.\n\n## A real release\n\n```sh\nzrowui release --config zrowui.pack.json --channel stable --notes notes.md --dmg --notarize --upload\n```\n\nFor this you need a Developer ID certificate from Apple and a place for the files. The command first checks that it has all it needs, and says what is missing before it builds anything.\n\n| Set this | For |\n| --- | --- |\n| `SIGN_IDENTITY` | your certificate |\n| `NOTARY_KEYCHAIN_PROFILE` | the check by Apple, without which macOS warns people |\n| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | the upload |\n\n## What lands on the server\n\n- The **disk image**, for people who install the app for the first time. Its address stays the same, so you can link to it.\n- `latest.json`, which tells an installed app what the newest version is.\n- **Deltas**. A delta has only what changed since the release before, so an update is small.\n- `changelog.json` with your notes for each version.\n\nThe tool keeps the last release beside the config to work out the next delta. So make all releases of a channel on the same machine.\n\n## An app that updates itself\n\nYou fetch the files, and `zrowui_pack` does the rest. This function makes the new version ready beside the old one:\n\n```blood\n/// Makes the new version ready beside the installed one, and says where it is.\n/// `load` fetches a file from the network.\npub fn prepare_update(\n    app: str,\n    build: u64,\n    latest: str,\n    load: (str) -> Vec<u8>,\n) -> Option<str> needs {\n    std.sys.Fs, std.sys.Process,\n} fails { zrowui_pack.PackError } {\n    let .Some(newest) = zrowui_pack.parse_channel_app(latest)? else { return .None }\n    if newest.build <= build { return .None }\n    let files = if newest.way_from(build) is .Some(links) {\n        let now = zrowui_pack.AppFiles.read(app)?\n        for l in links { now = (move now).after(l, load(l.url))? }\n        move now\n    } else {\n        zrowui_pack.AppFiles.of_archive(newest, load(newest.full_url))?\n    }\n    let staged = zrowui_pack.staged_path(app)\n    files.write(staged)?\n    zrowui_pack.check_staged(staged, zrowui_pack.signed_as(app)?, newest.build)?\n    .Some(staged)\n}\n```\n\nIt takes the deltas if there is a way from the installed version, and the whole archive if not. `check_staged` refuses an app that somebody else signed. Run it [beside the interface](/docs/guide/zrowui-lane/), because it takes a while.\n\nWhen the person agrees to a restart, call `exchange_apps` as the last thing before the program ends, and start it again.\n\n## If something is off\n\n- **A new release is not offered.** Its build number is not higher than the installed one.\n- **The update cannot be installed.** The app runs from the disk image. Ask the person to move it to Applications.\n"
     },
     {
       "id": "zrowui-ts",
@@ -261,8 +261,13 @@
       "text": "A phone knows how it is held, how fast it turns, where north is, and how many steps its owner took. You can use that for a level, a game or a compass.\n\n## Say why\n\n```json\n\"uses\": { \"motion\": \"Counts your steps while you walk.\" }\n```\n\nOnly the steps bring up a question. How the phone is held needs the entry, but no permission.\n\n## A level\n\n```blood\npub fn level_opened(mut desk: zrowui_host.Desk) {\n    let _ = desk.ask(.WatchMotion { hz: 60u32 })\n}\npub fn level_left(mut desk: zrowui_host.Desk) { let _ = desk.ask(.StopMotion) }\n\npub fn level_system(\n    mut s: Level,\n    move e: zrowui_host.SystemEvent,\n    mut _desk: zrowui_host.Desk,\n) {\n    match e {\n        // The bubble of a level goes up, against gravity.\n        .Motion { now } => {\n            s.x = 0.0f32 - now.gravity.x * 80.0f32\n            s.y = now.gravity.y * 80.0f32\n        }\n        .Steps { count } => s.steps = count\n        _ => {}\n    }\n}\n```\n\n`hz` is how many readings you want in a second. Take 60 for something that is drawn, and 10 for \"which way up\". Stop when the page is closed, because it uses the battery.\n\n## What a reading has\n\n| Field | What it says |\n| --- | --- |\n| `gravity` | which way is down. The best one for a level |\n| `pitch`, `roll` | how far it is tilted forward and sideways |\n| `push` | how the hand moves it. A shake is a large push |\n| `spin` | how fast it turns |\n| `heading` | degrees from north, if there is a compass |\n\n`x` points right, `y` up and `z` out of the screen, in portrait and in landscape.\n\n## Steps\n\nAsk `WatchSteps`. Each `Steps` event has the number since you asked, not since the last event. On iOS `CountSteps` also tells about the past seven days.\n\n## Without a phone\n\nThe iOS simulator has no sensors, but it can play a made-up movement:\n\n```sh\nSIMCTL_CHILD_ZROWUI_TEST_MOTION=1 xcrun simctl launch <device> <app>\n```\n\n## If something is off\n\n- **The compass is wrong.** Magnets, laptops and cars disturb it.\n- **No steps at first.** The first event comes a few seconds after the first steps. Show 0 until then.\n- **It does not work on some Android phones.** Cheap ones have no gyroscope. Check `desk.can(.Motion)`.\n"
     }
   ],
-  "upgradeGuide": "zrowui Upgrade Index\n====================\n\nThis file tracks release-to-release upgrade guides for downstream Blood consumers\nof `zrowui`. Per-version guides live under `upgrades/vX.Y.Z.txt` (newest first).\n\nLatest Release: v0.2.2\n----------------------\nVersion: v0.2.2\nFrom: v0.2.1\nBlood Toolchain: 0.0.25\nABI Hashes: ABI_HASH = 0x9dd9a725 (unchanged), EXT_ABI_HASH = 0x0f18d535 (unchanged)\nFull Guide: upgrades/v0.2.2.txt\n\nOpens a window on Linux (Wayland) and on Windows 11, and repairs lost frames there. No change of the API is needed. On Linux the build\nneeds the headers of the C++ library.\n\nQuick Remote Install (Blood 0.0.25):\n  blood pkg add github:zrowdev/zrowui@v0.2.2 --name zrowui_ui --path pkg/zrowui_ui --allow-ffi\n  blood pkg lock\n\nAgent Skills & Docs:\n  zrowui install-skills --dir . --llms\n  zrowui llms --full --out llms-full.txt\n\nNotes:\n- Place transitive `Grant` entries (caps and `allow_ffi: true`) printed by\n  `blood pkg add` into your consumer `workspace.blood` (or `package.blood` if\n  there is no workspace). Fetched packages' own `grants` do not count, and a\n  direct `Dep` cannot also have a `Grant`.\n- For cutting a new `zrowui` library release, follow `skills/zrowui-lib-release/SKILL.md`.\n\nEarlier Releases\n----------------\n- v0.2.1 (repairs a crash, needs Blood 0.0.25): upgrades/v0.2.1.txt\n- v0.2.0 (packed Style, less work for every frame): upgrades/v0.2.0.txt\n- v0.1.0 (first tagged release): upgrades/v0.1.0.txt\n",
+  "upgradeGuide": "zrowui Upgrade Index\n====================\n\nThis file tracks release-to-release upgrade guides for downstream Blood consumers\nof `zrowui`. Per-version guides live under `upgrades/vX.Y.Z.txt` (newest first).\n\nLatest Release: v0.2.3\n----------------------\nVersion: v0.2.3\nFrom: v0.2.2\nBlood Toolchain: 0.0.25\nABI Hashes: ABI_HASH = 0x9dd9a725 (unchanged), EXT_ABI_HASH = 0x0f18d535 (unchanged)\nFull Guide: upgrades/v0.2.3.txt\n\nMoving cards and text that changes its size cost half the instructions they did. On Windows, tabs and buttons at the very top of a window\nwithout a title bar get their clicks. No change of the API is needed, but on Windows such a window is now dragged by the app.\n\nQuick Remote Install (Blood 0.0.25):\n  blood pkg add github:zrowdev/zrowui@v0.2.3 --name zrowui_ui --path pkg/zrowui_ui --allow-ffi\n  blood pkg lock\n\nAgent Skills & Docs:\n  zrowui install-skills --dir . --llms\n  zrowui llms --full --out llms-full.txt\n\nNotes:\n- Place transitive `Grant` entries (caps and `allow_ffi: true`) printed by\n  `blood pkg add` into your consumer `workspace.blood` (or `package.blood` if\n  there is no workspace). Fetched packages' own `grants` do not count, and a\n  direct `Dep` cannot also have a `Grant`.\n- For cutting a new `zrowui` library release, follow `skills/zrowui-lib-release/SKILL.md`.\n\nEarlier Releases\n----------------\n- v0.2.2 (windows on Linux and Windows 11): upgrades/v0.2.2.txt\n- v0.2.1 (repairs a crash, needs Blood 0.0.25): upgrades/v0.2.1.txt\n- v0.2.0 (packed Style, less work for every frame): upgrades/v0.2.0.txt\n- v0.1.0 (first tagged release): upgrades/v0.1.0.txt\n",
   "upgrades": [
+    {
+      "version": "v0.2.3",
+      "file": "upgrades/v0.2.3.txt",
+      "content": "zrowui Upgrade Guide: v0.2.3\n============================\nVersion: v0.2.3\nFrom: v0.2.2\nBlood Toolchain: 0.0.25\nABI Hashes: ABI_HASH = 0x9dd9a725 (unchanged), EXT_ABI_HASH = 0x0f18d535 (unchanged)\n\nNew:\n- Frames in which `translate`, `scale` or `opacity` change on many nodes need half the instructions: 4.8 instead of 9.7 million for 150 cards.\n- Frames in which `font_size` changes need half the instructions: 3.8 instead of 7.8 million for 12 long paragraphs. Shapes and glyphs of\n  more sizes are kept, which took 16 MB more memory at the peak of that scene.\n- `zrowui release` reports its stages, their times and long waits on stderr. `--quiet` hides them, `--verbose` says more. The JSON result\n  stays alone on stdout.\n\nFixed:\n- Windows: the first 32 points of a window without a title bar took every press, so tabs and buttons there got no click.\n\nBreaking Changes:\n- None in the API of `zrowui_ui`.\n- Windows: a window without a title bar is dragged by the app. Call `desktop_win_drag_start` for a press on empty ground at its top, as\n  on macOS. The second click of two fills the screen or goes back.\n\nRenamed / Removed Symbols:\n- None.\n\nBefore -> After Migration:\n- None needed on macOS and Linux.\n\nRemote Dependency Pin:\n- CLI:\n  blood pkg add github:zrowdev/zrowui@v0.2.3 --name zrowui_ui --path pkg/zrowui_ui --allow-ffi\n  blood pkg lock\n- Manifest (Dep):\n  Dep { name: \"zrowui_ui\", source: .Git { url: \"https://github.com/zrowdev/zrowui.git\", tag: \"v0.2.3\", path: \"pkg/zrowui_ui\" }, allow_ffi: true }\n- Transitive Grants:\n  `blood pkg add` prints the `Grant` lines your workspace.blood (or package.blood without a workspace) needs.\n  Fetched packages' own grants do not count; direct deps cannot also have a Grant.\n\nVerify:\n- blood check\n- blood test pkg/zrowui_ui\n- zrowui install-skills --dir . --llms\n"
+    },
     {
       "version": "v0.2.2",
       "file": "upgrades/v0.2.2.txt",
@@ -48190,7 +48195,7 @@
           "signature": "pub struct TextLit { pub node: u32, pub generation: u32, pub start: u32, pub end: u32 }",
           "doc": "The characters `start..end` of `node` are a link and the pointer is on it: they are underlined in their own ink.",
           "file": "pkg/core_tree/text_runs.blood",
-          "line": 150,
+          "line": 154,
           "members": [
             "pub node: u32",
             "pub generation: u32",
@@ -49101,7 +49106,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 896
+              "line": 932
             },
             {
               "name": "check_splice_range",
@@ -49125,7 +49130,18 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_direct.blood",
-              "line": 448
+              "line": 542
+            },
+            {
+              "name": "clear_patch_dirty",
+              "receiver": "Tree",
+              "signature": "pub fn Tree.clear_patch_dirty(mut t: Tree)",
+              "doc": "Clears the accumulated xo-dirty node list after a frame consumes it (via patch or full capture).",
+              "needs": [],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/core_tree/tree_node.blood",
+              "line": 522
             },
             {
               "name": "container_reg_remove",
@@ -49136,7 +49152,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 710
+              "line": 746
             },
             {
               "name": "container_reg_set",
@@ -49147,7 +49163,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 691
+              "line": 727
             },
             {
               "name": "depart_count_update",
@@ -49246,7 +49262,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 628
+              "line": 664
             },
             {
               "name": "ensure_hi",
@@ -49257,7 +49273,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 766
+              "line": 802
             },
             {
               "name": "ensure_paint",
@@ -49268,7 +49284,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 590
+              "line": 626
             },
             {
               "name": "ensure_query",
@@ -49279,7 +49295,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 650
+              "line": 686
             },
             {
               "name": "ensure_svg_tiles",
@@ -49290,7 +49306,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 670
+              "line": 706
             },
             {
               "name": "ensure_text",
@@ -49301,7 +49317,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 810
+              "line": 846
             },
             {
               "name": "free_hi",
@@ -49312,7 +49328,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 800
+              "line": 836
             },
             {
               "name": "free_paint",
@@ -49323,7 +49339,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 720
+              "line": 756
             },
             {
               "name": "free_text",
@@ -49334,7 +49350,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 832
+              "line": 868
             },
             {
               "name": "get_index",
@@ -49347,7 +49363,7 @@
               ],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 500
+              "line": 536
             },
             {
               "name": "handle_of",
@@ -49358,7 +49374,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 508
+              "line": 544
             },
             {
               "name": "has_links",
@@ -49415,7 +49431,7 @@
               ],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 516
+              "line": 552
             },
             {
               "name": "is_live",
@@ -49426,7 +49442,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 492
+              "line": 528
             },
             {
               "name": "layer_changed",
@@ -49494,7 +49510,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_direct.blood",
-              "line": 461
+              "line": 555
             },
             {
               "name": "leave_drop",
@@ -49582,7 +49598,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 871
+              "line": 907
             },
             {
               "name": "link_span",
@@ -49593,7 +49609,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/text_runs.blood",
-              "line": 164
+              "line": 168
             },
             {
               "name": "lit_of",
@@ -49604,7 +49620,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/text_runs.blood",
-              "line": 158
+              "line": 162
             },
             {
               "name": "modal_remove",
@@ -49626,7 +49642,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 368
+              "line": 371
             },
             {
               "name": "next_create_handle",
@@ -49637,7 +49653,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 988
+              "line": 1024
             },
             {
               "name": "node_bytes",
@@ -49649,6 +49665,28 @@
               "exportSym": null,
               "file": "pkg/core_tree/tree_text.blood",
               "line": 11
+            },
+            {
+              "name": "note_patch_other",
+              "receiver": "Tree",
+              "signature": "pub fn Tree.note_patch_other(mut t: Tree)",
+              "doc": "Records a non-xo mutation (layout, structure, text, non-transform/opacity paint) that invalidates `PatchPlan.try_patch`.",
+              "needs": [],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/core_tree/tree_node.blood",
+              "line": 515
+            },
+            {
+              "name": "note_patch_xo",
+              "receiver": "Tree",
+              "signature": "pub fn Tree.note_patch_xo(mut t: Tree, idx: u32)",
+              "doc": "Records an opacity-only or 2D transform-only paint update on `idx` for retained `PatchPlan.try_patch`.",
+              "needs": [],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/core_tree/tree_node.blood",
+              "line": 497
             },
             {
               "name": "owner_reg_add",
@@ -49703,7 +49741,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/text_runs.blood",
-              "line": 109
+              "line": 110
             },
             {
               "name": "place_enter",
@@ -49749,7 +49787,7 @@
               ],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 532
+              "line": 568
             },
             {
               "name": "prop_mask",
@@ -49762,7 +49800,7 @@
               ],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 555
+              "line": 591
             },
             {
               "name": "propagate_bits_direct",
@@ -49773,7 +49811,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 927
+              "line": 963
             },
             {
               "name": "propagate_dirty",
@@ -49784,7 +49822,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 921
+              "line": 957
             },
             {
               "name": "propagate_dirty_links",
@@ -49795,7 +49833,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 945
+              "line": 981
             },
             {
               "name": "propagate_dirty_prop",
@@ -49806,7 +49844,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 933
+              "line": 969
             },
             {
               "name": "push_node",
@@ -49817,7 +49855,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 571
+              "line": 607
             },
             {
               "name": "release_direct",
@@ -49828,7 +49866,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_direct.blood",
-              "line": 469
+              "line": 563
             },
             {
               "name": "remove_with_exit",
@@ -49883,7 +49921,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/text_runs.blood",
-              "line": 176
+              "line": 180
             },
             {
               "name": "set_picks",
@@ -49894,7 +49932,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/text_runs.blood",
-              "line": 124
+              "line": 125
             },
             {
               "name": "set_prop_direct",
@@ -49905,7 +49943,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_direct.blood",
-              "line": 247
+              "line": 278
             },
             {
               "name": "set_runs",
@@ -49971,7 +50009,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 485
+              "line": 488
             },
             {
               "name": "structural_stamp",
@@ -49982,7 +50020,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 481
+              "line": 484
             },
             {
               "name": "submit",
@@ -50006,7 +50044,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 905
+              "line": 941
             },
             {
               "name": "text_shimmer",
@@ -50074,7 +50112,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_node.blood",
-              "line": 846
+              "line": 882
             },
             {
               "name": "unset_prop_direct",
@@ -50085,7 +50123,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/core_tree/tree_direct.blood",
-              "line": 370
+              "line": 463
             },
             {
               "name": "z_touch",
@@ -52581,7 +52619,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/core_tree/tree_direct.blood",
-          "line": 187
+          "line": 218
         },
         {
           "name": "undo_tag_raw",
@@ -64712,7 +64750,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_direct_api.blood",
-              "line": 415
+              "line": 422
             },
             {
               "name": "dispatch_pointer",
@@ -64723,7 +64761,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_direct_api.blood",
-              "line": 401
+              "line": 408
             },
             {
               "name": "dispatch_raw_input",
@@ -65627,7 +65665,7 @@
               ],
               "exportSym": null,
               "file": "pkg/engine/engine_direct_api.blood",
-              "line": 375
+              "line": 382
             },
             {
               "name": "light_link",
@@ -66520,7 +66558,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_direct_api.blood",
-              "line": 298
+              "line": 305
             },
             {
               "name": "set_append_enter",
@@ -66578,7 +66616,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_direct_api.blood",
-              "line": 319
+              "line": 326
             },
             {
               "name": "set_border",
@@ -66589,7 +66627,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_direct_api.blood",
-              "line": 327
+              "line": 334
             },
             {
               "name": "set_builtin_effect",
@@ -66614,7 +66652,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_direct_api.blood",
-              "line": 363
+              "line": 370
             },
             {
               "name": "set_clip",
@@ -66625,7 +66663,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_direct_api.blood",
-              "line": 343
+              "line": 350
             },
             {
               "name": "set_enter",
@@ -66658,7 +66696,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_direct_api.blood",
-              "line": 294
+              "line": 301
             },
             {
               "name": "set_font_family",
@@ -66680,7 +66718,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_direct_api.blood",
-              "line": 355
+              "line": 362
             },
             {
               "name": "set_frame_time",
@@ -66702,7 +66740,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_direct_api.blood",
-              "line": 314
+              "line": 321
             },
             {
               "name": "set_gpu_backend",
@@ -66761,7 +66799,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_direct_api.blood",
-              "line": 302
+              "line": 309
             },
             {
               "name": "set_layout_transition",
@@ -66805,7 +66843,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_direct_api.blood",
-              "line": 338
+              "line": 345
             },
             {
               "name": "set_padding",
@@ -66816,7 +66854,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_direct_api.blood",
-              "line": 306
+              "line": 313
             },
             {
               "name": "set_pan_zoom",
@@ -66838,7 +66876,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_direct_api.blood",
-              "line": 323
+              "line": 330
             },
             {
               "name": "set_reduced_motion",
@@ -66893,7 +66931,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_direct_api.blood",
-              "line": 289
+              "line": 296
             },
             {
               "name": "set_state_transition",
@@ -66915,7 +66953,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_direct_api.blood",
-              "line": 242
+              "line": 243
             },
             {
               "name": "set_text",
@@ -66937,7 +66975,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_direct_api.blood",
-              "line": 359
+              "line": 366
             },
             {
               "name": "set_text_context",
@@ -67060,7 +67098,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_direct_api.blood",
-              "line": 273
+              "line": 280
             },
             {
               "name": "subgrid_resource",
@@ -67254,7 +67292,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_direct_api.blood",
-              "line": 261
+              "line": 268
             },
             {
               "name": "update_image_rgba",
@@ -105509,7 +105547,7 @@
           "signature": "pub struct BundleResult { pub app_path: str, pub bundle_version: str, pub channel: str, pub signing: SigningMode, pub helpers: Vec<str>, pub resources: Vec<str>, ... }",
           "doc": "",
           "file": "pkg/pack/bundle.blood",
-          "line": 132,
+          "line": 138,
           "members": [
             "pub app_path: str",
             "pub bundle_version: str",
@@ -106154,7 +106192,7 @@
           "signature": "pub struct PreflightReport { pub codesign_ok: bool, pub spctl_ok: bool, pub syspolicy_checked: bool, pub syspolicy_ok: bool, pub messages: Vec<str> }",
           "doc": "",
           "file": "pkg/pack/notary.blood",
-          "line": 114,
+          "line": 145,
           "members": [
             "pub codesign_ok: bool",
             "pub spctl_ok: bool",
@@ -106265,6 +106303,20 @@
             "pub components: Vec<str>",
             "pub notes: str = \"\"",
             "pub version: str = \"\""
+          ],
+          "methods": []
+        },
+        {
+          "kind": "enum",
+          "name": "ReleaseProgress",
+          "signature": "pub enum ReleaseProgress { Stage(str), Info(str), Detail(str) }",
+          "doc": "Report only release milestones, never credentials, command lines or child output.",
+          "file": "pkg/pack/release.blood",
+          "line": 882,
+          "members": [
+            "Stage(str)",
+            "Info(str)",
+            "Detail(str)"
           ],
           "methods": []
         },
@@ -106629,7 +106681,7 @@
           ],
           "exportSym": null,
           "file": "pkg/pack/bundle.blood",
-          "line": 170
+          "line": 176
         },
         {
           "name": "assemble_windows_bundle",
@@ -107003,7 +107055,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/pack/bundle.blood",
-          "line": 142
+          "line": 148
         },
         {
           "name": "effective_macos_icon_file",
@@ -107811,7 +107863,7 @@
           ],
           "exportSym": null,
           "file": "pkg/pack/notary.blood",
-          "line": 78
+          "line": 89
         },
         {
           "name": "notarize_standalone_binary",
@@ -107829,7 +107881,7 @@
           ],
           "exportSym": null,
           "file": "pkg/pack/notary.blood",
-          "line": 94
+          "line": 115
         },
         {
           "name": "notary_auth_args",
@@ -108017,7 +108069,7 @@
           ],
           "exportSym": null,
           "file": "pkg/pack/notary.blood",
-          "line": 122
+          "line": 153
         },
         {
           "name": "query_codesigning_identities",
@@ -108236,7 +108288,25 @@
           ],
           "exportSym": null,
           "file": "pkg/pack/release.blood",
-          "line": 881
+          "line": 884
+        },
+        {
+          "name": "run_release_with_progress",
+          "receiver": null,
+          "signature": "pub fn run_release_with_progress(raw_cfg: PackConfig, opts: ReleaseOptions, report: (move ReleaseProgress) -> ()) -> ReleaseResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock } fails { PackError }",
+          "doc": "",
+          "needs": [
+            "std.sys.Fs",
+            "std.sys.Process",
+            "std.sys.Env",
+            "std.sys.Clock"
+          ],
+          "fails": [
+            "PackError"
+          ],
+          "exportSym": null,
+          "file": "pkg/pack/release.blood",
+          "line": 891
         },
         {
           "name": "s3_creds_from_env",
@@ -134554,7 +134624,7 @@
       "path": "pkg/render",
       "namespace": "zrowui_render",
       "category": "Rendering & GPU",
-      "summary": "High-level display list builder, text/image batching, film renderer, and GPU backend abstraction. (Showing top 80 of 85 public constants.)",
+      "summary": "High-level display list builder, text/image batching, film renderer, and GPU backend abstraction. (Showing top 80 of 91 public constants.)",
       "readmeMarkdown": "",
       "fileCount": 75,
       "types": [
@@ -134925,7 +134995,7 @@
           "signature": "pub struct ColorPatchNode { pub is_live: bool, pub node: u32, pub generation: u32, pub paint_slot: u32, pub gfx_raw: u8, pub vis_raw: u8, ... }",
           "doc": "",
           "file": "pkg/render/frame_patch.blood",
-          "line": 148,
+          "line": 151,
           "members": [
             "pub is_live: bool",
             "pub node: u32",
@@ -134950,7 +135020,7 @@
           "signature": "pub struct ColorPatchUpdate { pub cn_idx: u64, pub inst_idx: u64, pub color: zrowui_core_tree.Color }",
           "doc": "",
           "file": "pkg/render/frame_patch.blood",
-          "line": 166,
+          "line": 169,
           "members": [
             "pub cn_idx: u64",
             "pub inst_idx: u64",
@@ -137717,7 +137787,8 @@
             "pub painted_scroll_bar_dark: bool",
             "pub painted_scroll_bar_v: bool",
             "pub painted_scroll_bar_h: bool",
-            "pub painted_scroll_clean: bool"
+            "pub painted_scroll_clean: bool",
+            "pub sub_clean: bool"
           ],
           "methods": [
             {
@@ -137729,7 +137800,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/paint_walk.blood",
-              "line": 215
+              "line": 218
             },
             {
               "name": "live_fx_listens",
@@ -137762,7 +137833,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/paint_walk.blood",
-              "line": 148
+              "line": 150
             },
             {
               "name": "reset_caches",
@@ -137773,7 +137844,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/paint_walk.blood",
-              "line": 201
+              "line": 204
             },
             {
               "name": "shimmer_moving",
@@ -137812,11 +137883,30 @@
         },
         {
           "kind": "struct",
+          "name": "PatchNodeWork",
+          "signature": "pub struct PatchNodeWork { pub points: zrowui_core_anim.Mat, pub points_inv: zrowui_core_anim.Mat, pub composed: zrowui_core_anim.Mat, pub gpu_m: zrowui_core_anim.Mat, pub tr: zrowui_core_anim.TransformValues, pub new_o: f32, ... }",
+          "doc": "",
+          "file": "pkg/render/frame_patch.blood",
+          "line": 205,
+          "members": [
+            "pub points: zrowui_core_anim.Mat",
+            "pub points_inv: zrowui_core_anim.Mat",
+            "pub composed: zrowui_core_anim.Mat",
+            "pub gpu_m: zrowui_core_anim.Mat",
+            "pub tr: zrowui_core_anim.TransformValues",
+            "pub new_o: f32",
+            "pub dx_px: f32",
+            "pub dy_px: f32"
+          ],
+          "methods": []
+        },
+        {
+          "kind": "struct",
           "name": "PatchPlan",
           "signature": "pub struct PatchPlan { pub valid: bool, pub patched_any: bool, pub root: zrowui_core_wire.Handle, pub w_px: u32, pub h_px: u32, pub scale: f32, ... }",
           "doc": "",
           "file": "pkg/render/frame_patch.blood",
-          "line": 218,
+          "line": 247,
           "members": [
             "pub valid: bool",
             "pub patched_any: bool",
@@ -137852,6 +137942,8 @@
             "pub slot_of: Vec<u32>",
             "pub mark_of: Vec<u32>",
             "pub op_to_patch: Vec<u32>",
+            "pub work_nodes: Vec<PatchNodeWork>",
+            "pub work_targets: Vec<PatchTargetWork>",
             "pub last_texts_written: u64",
             "pub text_churn_streak: u32",
             "pub stats: PatchStats"
@@ -137866,7 +137958,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/frame_patch.blood",
-              "line": 795
+              "line": 908
             },
             {
               "name": "capture",
@@ -137877,7 +137969,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/frame_patch.blood",
-              "line": 320
+              "line": 353
             },
             {
               "name": "invalidate",
@@ -137888,7 +137980,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/frame_patch.blood",
-              "line": 308
+              "line": 341
             },
             {
               "name": "new",
@@ -137899,7 +137991,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/frame_patch.blood",
-              "line": 266
+              "line": 297
             },
             {
               "name": "try_color_patch",
@@ -137910,7 +138002,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/frame_patch.blood",
-              "line": 662
+              "line": 775
             },
             {
               "name": "try_patch",
@@ -137921,7 +138013,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/frame_patch.blood",
-              "line": 868
+              "line": 981
             }
           ]
         },
@@ -137931,7 +138023,7 @@
           "signature": "pub struct PatchSlot { pub node: u32, pub generation: u32, pub eligible: bool, pub visible: bool, pub parent_identity: bool, pub is_proj: bool, ... }",
           "doc": "",
           "file": "pkg/render/frame_patch.blood",
-          "line": 196,
+          "line": 223,
           "members": [
             "pub node: u32",
             "pub generation: u32",
@@ -137939,6 +138031,8 @@
             "pub visible: bool",
             "pub parent_identity: bool",
             "pub is_proj: bool",
+            "pub has_glyphs: bool",
+            "pub zoom_bucket: i8",
             "pub origin: [f32; 2]",
             "pub box_rect: [f32; 4]",
             "pub cull_in: [f32; 4]",
@@ -137961,7 +138055,7 @@
           "signature": "pub struct PatchStats { pub hits: u64 = 0u64, pub misses: u64 = 0u64, pub captures: u64 = 0u64, pub patched_nodes: u64 = 0u64, pub color_hits: u64 = 0u64 }",
           "doc": "",
           "file": "pkg/render/frame_patch.blood",
-          "line": 173,
+          "line": 176,
           "members": [
             "pub hits: u64 = 0u64",
             "pub misses: u64 = 0u64",
@@ -137974,21 +138068,40 @@
         {
           "kind": "struct",
           "name": "PatchTarget",
-          "signature": "pub struct PatchTarget { pub batch: u32, pub inst_first: u32, pub desc: u32, pub cov: u32, pub ext: u32, pub is_proj: bool, ... }",
+          "signature": "pub struct PatchTarget { pub kind: u8, pub batch: u32, pub inst_first: u32, pub inst_count: u32, pub desc: u32, pub cov: u32, ... }",
           "doc": "",
           "file": "pkg/render/frame_patch.blood",
-          "line": 182,
+          "line": 185,
           "members": [
+            "pub kind: u8",
             "pub batch: u32",
             "pub inst_first: u32",
+            "pub inst_count: u32",
             "pub desc: u32",
             "pub cov: u32",
             "pub ext: u32",
+            "pub glyph_stride: u8",
             "pub is_proj: bool",
             "pub base_rect: [f32; 4]",
+            "pub glyph_bounds: [f64; 4]",
+            "pub glyph_bounds_ok: bool",
             "pub is_occluder_shape: bool",
             "pub area: f32",
-            "pub color_a: u8"
+            "pub color_a: u8",
+            "pub ext_always: bool"
+          ],
+          "methods": []
+        },
+        {
+          "kind": "struct",
+          "name": "PatchTargetWork",
+          "signature": "pub struct PatchTargetWork { pub fringe: f32, pub fp: zrowui_render_raster.Scissor }",
+          "doc": "",
+          "file": "pkg/render/frame_patch.blood",
+          "line": 217,
+          "members": [
+            "pub fringe: f32",
+            "pub fp: zrowui_render_raster.Scissor"
           ],
           "methods": []
         },
@@ -138027,6 +138140,51 @@
             "pub samples: u64"
           ],
           "methods": []
+        },
+        {
+          "kind": "struct",
+          "name": "ProfileCacheEntry",
+          "signature": "pub struct ProfileCacheEntry { pub tick: u64, pub hash: u64, pub meta: ShapeCacheMeta, pub wraps: bool, pub desc: Vec<u8>, pub runs: Vec<zrowui_text_engine.RichRun>, ... }",
+          "doc": "",
+          "file": "pkg/render/shape_cache.blood",
+          "line": 11,
+          "members": [
+            "pub tick: u64",
+            "pub hash: u64",
+            "pub meta: ShapeCacheMeta",
+            "pub wraps: bool",
+            "pub desc: Vec<u8>",
+            "pub runs: Vec<zrowui_text_engine.RichRun>",
+            "pub text: str",
+            "pub natural: [f32; 4]",
+            "pub narrow: [f32; 4]",
+            "pub bytes: u64",
+            "pub profile: Vec<zrowui_text_engine.TextProfile>"
+          ],
+          "methods": [
+            {
+              "name": "empty",
+              "receiver": "ProfileCacheEntry",
+              "signature": "pub fn ProfileCacheEntry.empty() -> ProfileCacheEntry",
+              "doc": "",
+              "needs": [],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/render/shape_cache.blood",
+              "line": 25
+            },
+            {
+              "name": "matches",
+              "receiver": "ProfileCacheEntry",
+              "signature": "pub fn ProfileCacheEntry.matches(e: ProfileCacheEntry, m: ShapeCacheMeta, wraps: bool, desc: [u8], runs: [zrowui_text_engine.RichRun], text: str) -> bool",
+              "doc": "",
+              "needs": [],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/render/shape_cache.blood",
+              "line": 45
+            }
+          ]
         },
         {
           "kind": "struct",
@@ -138746,7 +138904,7 @@
           "signature": "pub enum RootRefusal { None, LayoutLimit, Busy, Unsupported, BadResult }",
           "doc": "",
           "file": "pkg/render/shape_cache.blood",
-          "line": 9,
+          "line": 63,
           "members": [
             "None",
             "LayoutLimit",
@@ -138962,7 +139120,7 @@
           "signature": "pub struct ShapeCache { pub opts: ShapeCacheOptions, pub stats: ShapeCacheStats, pub entries: Vec<ShapeCacheEntry>, pub sets: u64, pub tick: u64, pub sweep_cursor: u64, ... }",
           "doc": "",
           "file": "pkg/render/shape_cache.blood",
-          "line": 418,
+          "line": 476,
           "members": [
             "pub opts: ShapeCacheOptions",
             "pub stats: ShapeCacheStats",
@@ -138972,7 +139130,13 @@
             "pub sweep_cursor: u64",
             "pub max_sets: u64",
             "pub scratch_desc: Vec<u8>",
-            "pub scratch_glyphs: Vec<zrowui_text_engine.ShapedGlyphOut>"
+            "pub scratch_glyphs: Vec<zrowui_text_engine.ShapedGlyphOut>",
+            "pub profiles: Vec<ProfileCacheEntry>",
+            "pub profile_bytes: u64",
+            "pub profile_tick: u64",
+            "pub profile_sweep: u64",
+            "pub profile_hits: u64",
+            "pub profile_misses: u64"
           ],
           "methods": [
             {
@@ -138984,7 +139148,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/shape_cache.blood",
-              "line": 461
+              "line": 531
             },
             {
               "name": "new",
@@ -138995,7 +139159,22 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/shape_cache.blood",
-              "line": 430
+              "line": 494
+            },
+            {
+              "name": "profile_or_build",
+              "receiver": "ShapeCache",
+              "signature": "pub fn ShapeCache.profile_or_build(mut c: ShapeCache, mut engine: zrowui_text_engine.PortableEngine, s: str, font: zrowui_text_engine.Font, opts: zrowui_text_engine.ShapeOpts, ellipsis: bool, wraps: bool, inv: f32, generation: u64) -> (zrowui_text_engine.TextProfile, [f32; 4], [f32; 4]) needs { zrowui_text_engine.HbC } fails { zrowui_text_engine.EngineError }",
+              "doc": "Looks up or builds a `TextProfile` + `(natural, narrow)` in a bounded 4-way LRU cache on `ShapeCache`. Avoids re-running UAX#9/UAX#14/HarfBuzz analysis when wrapping texts revisit sizes/styles.",
+              "needs": [
+                "zrowui_text_engine.HbC"
+              ],
+              "fails": [
+                "zrowui_text_engine.EngineError"
+              ],
+              "exportSym": null,
+              "file": "pkg/render/shape_cache_ops.blood",
+              "line": 509
             },
             {
               "name": "shape",
@@ -139080,7 +139259,7 @@
           "signature": "pub struct ShapeCacheEntry { pub tick: u64, pub hash: u64, pub size_bits: u32, pub scale_bits: u32, pub line_height_bits: u32, pub max_width_bits: u32, ... }",
           "doc": "",
           "file": "pkg/render/shape_cache.blood",
-          "line": 75,
+          "line": 129,
           "members": [
             "pub tick: u64",
             "pub hash: u64",
@@ -139116,7 +139295,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/shape_cache.blood",
-              "line": 129
+              "line": 183
             },
             {
               "name": "empty",
@@ -139127,7 +139306,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/shape_cache.blood",
-              "line": 101
+              "line": 155
             },
             {
               "name": "matches",
@@ -139138,7 +139317,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/shape_cache.blood",
-              "line": 248
+              "line": 302
             },
             {
               "name": "matches_borrowed",
@@ -139149,7 +139328,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/shape_cache.blood",
-              "line": 219
+              "line": 273
             }
           ]
         },
@@ -139159,7 +139338,7 @@
           "signature": "pub struct ShapeCacheKey { pub hash: u64, pub size_bits: u32, pub scale_bits: u32, pub line_height_bits: u32, pub max_width_bits: u32, pub max_lines: u32, ... }",
           "doc": "",
           "file": "pkg/render/shape_cache.blood",
-          "line": 53,
+          "line": 107,
           "members": [
             "pub hash: u64",
             "pub size_bits: u32",
@@ -139189,7 +139368,7 @@
           "signature": "pub struct ShapeCacheMeta { pub hash: u64, pub size_bits: u32, pub scale_bits: u32, pub line_height_bits: u32, pub max_width_bits: u32, pub max_lines: u32, ... }",
           "doc": "",
           "file": "pkg/render/shape_cache.blood",
-          "line": 200,
+          "line": 254,
           "members": [
             "pub hash: u64",
             "pub size_bits: u32",
@@ -139216,7 +139395,7 @@
           "signature": "pub struct ShapeCacheOptions { pub max_entries: u32 = 4096u32, pub init_sets: u32 = 8u32, pub max_bytes: u64 = 8388608u64, pub max_entry_bytes: u64 = 65536u64, pub max_caret_entry_bytes: u64 = 1048576u64 }",
           "doc": "",
           "file": "pkg/render/shape_cache.blood",
-          "line": 18,
+          "line": 72,
           "members": [
             "pub max_entries: u32 = 4096u32",
             "pub init_sets: u32 = 8u32",
@@ -139234,7 +139413,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/shape_cache.blood",
-              "line": 26
+              "line": 80
             }
           ]
         },
@@ -139244,7 +139423,7 @@
           "signature": "pub struct ShapeCacheStats { pub hits: u64 = 0u64, pub misses: u64 = 0u64, pub rich_hits: u64 = 0u64, pub rich_misses: u64 = 0u64, pub evictions: u64 = 0u64, pub uncached: u64 = 0u64, ... }",
           "doc": "",
           "file": "pkg/render/shape_cache.blood",
-          "line": 37,
+          "line": 91,
           "members": [
             "pub hits: u64 = 0u64",
             "pub misses: u64 = 0u64",
@@ -139549,7 +139728,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/text_leaf.blood",
-              "line": 407
+              "line": 413
             }
           ]
         },
@@ -140510,7 +140689,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/frame_patch.blood",
-          "line": 9
+          "line": 12
         },
         {
           "name": "blur_halo",
@@ -141951,7 +142130,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/paint_walk.blood",
-          "line": 1427
+          "line": 1463
         },
         {
           "name": "paint_hole_for_node",
@@ -142102,7 +142281,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/frame_patch.blood",
-          "line": 315
+          "line": 348
         },
         {
           "name": "pending_request",
@@ -142383,7 +142562,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/text_leaf.blood",
-          "line": 388
+          "line": 394
         },
         {
           "name": "settle_text_leaf_bytes",
@@ -142451,7 +142630,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/shape_cache.blood",
-          "line": 385
+          "line": 443
         },
         {
           "name": "shape_key_meta",
@@ -142462,7 +142641,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/shape_cache.blood",
-          "line": 296
+          "line": 350
         },
         {
           "name": "shape_node_text",
@@ -143258,6 +143437,27 @@
           "line": 6
         },
         {
+          "name": "PATCH_KIND_FILL",
+          "signature": "pub const PATCH_KIND_FILL: u8 = 0u8",
+          "doc": "",
+          "file": "pkg/render/frame_patch.blood",
+          "line": 7
+        },
+        {
+          "name": "PATCH_KIND_SHADOW",
+          "signature": "pub const PATCH_KIND_SHADOW: u8 = 1u8",
+          "doc": "",
+          "file": "pkg/render/frame_patch.blood",
+          "line": 8
+        },
+        {
+          "name": "PATCH_KIND_GLYPHS",
+          "signature": "pub const PATCH_KIND_GLYPHS: u8 = 2u8",
+          "doc": "",
+          "file": "pkg/render/frame_patch.blood",
+          "line": 9
+        },
+        {
           "name": "IX_NO_FRAGMENT",
           "signature": "pub const IX_NO_FRAGMENT: u32 = 0xFFFF_FFFFu32",
           "doc": "",
@@ -143431,6 +143631,27 @@
           "doc": "",
           "file": "pkg/render/shape_cache.blood",
           "line": 6
+        },
+        {
+          "name": "PROFILE_CACHE_SETS",
+          "signature": "pub const PROFILE_CACHE_SETS: u64 = 128u64",
+          "doc": "",
+          "file": "pkg/render/shape_cache.blood",
+          "line": 7
+        },
+        {
+          "name": "PROFILE_CACHE_SLOTS",
+          "signature": "pub const PROFILE_CACHE_SLOTS: u64 = PROFILE_CACHE_SETS * SHAPE_CACHE_WAYS",
+          "doc": "",
+          "file": "pkg/render/shape_cache.blood",
+          "line": 8
+        },
+        {
+          "name": "PROFILE_CACHE_MAX_BYTES",
+          "signature": "pub const PROFILE_CACHE_MAX_BYTES: u64 = 2u64 << 20u64",
+          "doc": "",
+          "file": "pkg/render/shape_cache.blood",
+          "line": 9
         },
         {
           "name": "MAX_MEASURE_TEXT_BYTES",
@@ -143620,48 +143841,6 @@
           "doc": "",
           "file": "pkg/render/text_types.blood",
           "line": 17
-        },
-        {
-          "name": "ALIGN_RIGHT",
-          "signature": "pub const ALIGN_RIGHT: u8 = 4u8",
-          "doc": "",
-          "file": "pkg/render/text_types.blood",
-          "line": 18
-        },
-        {
-          "name": "ALIGN_JUSTIFY",
-          "signature": "pub const ALIGN_JUSTIFY: u8 = 5u8",
-          "doc": "",
-          "file": "pkg/render/text_types.blood",
-          "line": 19
-        },
-        {
-          "name": "ALIGN_MAX",
-          "signature": "pub const ALIGN_MAX: u8 = ALIGN_JUSTIFY",
-          "doc": "",
-          "file": "pkg/render/text_types.blood",
-          "line": 20
-        },
-        {
-          "name": "DEFAULT_TAB_SIZE",
-          "signature": "pub const DEFAULT_TAB_SIZE: u8 = zrowui_text_engine.DEFAULT_TAB_SIZE",
-          "doc": "",
-          "file": "pkg/render/text_types.blood",
-          "line": 22
-        },
-        {
-          "name": "MAX_TAB_SIZE",
-          "signature": "pub const MAX_TAB_SIZE: u8 = zrowui_text_engine.MAX_TAB_SIZE",
-          "doc": "",
-          "file": "pkg/render/text_types.blood",
-          "line": 23
-        },
-        {
-          "name": "FALLBACK_ITALIC",
-          "signature": "pub const FALLBACK_ITALIC: u32 = zrowui_text_engine.FALLBACK_ITALIC",
-          "doc": "",
-          "file": "pkg/render/text_types.blood",
-          "line": 25
         }
       ]
     },
@@ -143670,7 +143849,7 @@
       "path": "pkg/render_raster",
       "namespace": "zrowui_render_raster",
       "category": "Rendering & GPU",
-      "summary": "Software rasterizer and glyph/path rasterization utilities. (Showing top 80 of 94 public constants.)",
+      "summary": "Software rasterizer and glyph/path rasterization utilities. (Showing top 80 of 95 public constants.)",
       "readmeMarkdown": "",
       "fileCount": 26,
       "types": [
@@ -143997,7 +144176,7 @@
           "signature": "pub struct BatchFrame { pub wide: bool = false, pub effects: Vec<RenderEffect>, pub shades: Vec<RenderShade>, pub blocks: Vec<u32>, pub effect_pad: u32 = 0u32, pub fx_plan: EffectPlan, ... }",
           "doc": "",
           "file": "pkg/render_raster/batch.blood",
-          "line": 99,
+          "line": 101,
           "members": [
             "pub wide: bool = false",
             "pub effects: Vec<RenderEffect>",
@@ -144062,7 +144241,7 @@
           "signature": "pub struct BatchRun { pub has_open: bool = false, pub open: u64 = 0u64, pub join_small: bool = false, pub area: f32 = 0.0f32, pub fence: u64 = 0u64 }",
           "doc": "",
           "file": "pkg/render_raster/batch.blood",
-          "line": 937,
+          "line": 939,
           "members": [
             "pub has_open: bool = false",
             "pub open: u64 = 0u64",
@@ -144078,7 +144257,7 @@
           "signature": "pub struct BatchScene { pub wide: bool = false, pub w: u32 = 0u32, pub h: u32 = 0u32, pub clear: zrowui_core_anim.Color = zrowui_core_anim.COLOR_CLEAR, pub scale: f64 = 1.0f64, pub op_list: OpList }",
           "doc": "",
           "file": "pkg/render_raster/batch.blood",
-          "line": 224,
+          "line": 226,
           "members": [
             "pub wide: bool = false",
             "pub w: u32 = 0u32",
@@ -144225,7 +144404,7 @@
           "signature": "pub struct ClipLevel { pub scissor: Scissor, pub rect: [f32; 4], pub has_shape: bool = false, pub row: u32 = 0u32, pub inset: [f32; 4], pub cont: bool = false, ... }",
           "doc": "",
           "file": "pkg/render_raster/batch.blood",
-          "line": 747,
+          "line": 749,
           "members": [
             "pub scissor: Scissor",
             "pub rect: [f32; 4]",
@@ -144407,7 +144586,7 @@
           "signature": "pub struct ClipShape { pub rect: [f32; 4] = [0.0f32, 0.0f32, 0.0f32, 0.0f32], pub radii: [f32; 4] = [0.0f32, 0.0f32, 0.0f32, 0.0f32], pub continuous: bool = false }",
           "doc": "",
           "file": "pkg/render_raster/batch.blood",
-          "line": 709,
+          "line": 711,
           "members": [
             "pub rect: [f32; 4] = [0.0f32, 0.0f32, 0.0f32, 0.0f32]",
             "pub radii: [f32; 4] = [0.0f32, 0.0f32, 0.0f32, 0.0f32]",
@@ -144423,7 +144602,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render_raster/batch.blood",
-              "line": 722
+              "line": 724
             },
             {
               "name": "inset_corners",
@@ -144434,7 +144613,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render_raster/batch.blood",
-              "line": 715
+              "line": 717
             }
           ]
         },
@@ -145287,7 +145466,7 @@
           "signature": "pub struct InnerClip { pub rect: [f32; 4], pub radii: [f32; 4] }",
           "doc": "",
           "file": "pkg/render_raster/ops.blood",
-          "line": 556,
+          "line": 557,
           "members": [
             "pub rect: [f32; 4]",
             "pub radii: [f32; 4]"
@@ -145488,7 +145667,7 @@
           "signature": "pub struct MaskSlot { pub mask: ClipMask, pub dense: bool = false, pub payload: u64 = 0u64, pub used: u64 = 0u64, pub copied: u64 = 0u64, pub first: u32 = 0u32 }",
           "doc": "",
           "file": "pkg/render_raster/batch.blood",
-          "line": 85,
+          "line": 87,
           "members": [
             "pub mask: ClipMask",
             "pub dense: bool = false",
@@ -145559,7 +145738,8 @@
             "pub clips: bool = false",
             "pub visible: bool = true",
             "pub clean_sub: bool = false",
-            "pub check_values: bool = false"
+            "pub check_values: bool = false",
+            "pub zoom_bucket: i8 = 0i8"
           ],
           "methods": []
         },
@@ -145584,7 +145764,7 @@
           "signature": "pub struct OpList { pub scale: f64 = 1.0f64, pub effect_pad: u32 = 0u32, pub record_nodes: bool = false, pub node_marks: Vec<NodeMark>, pub marks_cap: u64 = 0u64, pub effects: Vec<RenderEffect>, ... }",
           "doc": "",
           "file": "pkg/render_raster/ops.blood",
-          "line": 384,
+          "line": 385,
           "members": [
             "pub scale: f64 = 1.0f64",
             "pub effect_pad: u32 = 0u32",
@@ -145612,7 +145792,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render_raster/ops.blood",
-              "line": 437
+              "line": 438
             },
             {
               "name": "clear",
@@ -145623,7 +145803,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render_raster/ops.blood",
-              "line": 422
+              "line": 423
             },
             {
               "name": "new",
@@ -145634,7 +145814,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render_raster/ops.blood",
-              "line": 402
+              "line": 403
             },
             {
               "name": "pad_effects",
@@ -145645,7 +145825,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render_raster/ops.blood",
-              "line": 497
+              "line": 498
             },
             {
               "name": "suffix",
@@ -145656,7 +145836,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render_raster/ops.blood",
-              "line": 442
+              "line": 443
             },
             {
               "name": "translate",
@@ -145667,7 +145847,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render_raster/ops.blood",
-              "line": 465
+              "line": 466
             }
           ]
         },
@@ -145705,7 +145885,7 @@
         {
           "kind": "struct",
           "name": "PatchOp",
-          "signature": "pub struct PatchOp { pub op: u32 = 0u32, pub batch: u32 = 0u32, pub inst_first: u32 = 0u32, pub desc: u32 = 0xFFFFFFFFu32, pub cov: u32 = 0xFFFFFFFFu32, pub ext: u32 = 0xFFFFFFFFu32, ... }",
+          "signature": "pub struct PatchOp { pub op: u32 = 0u32, pub batch: u32 = 0u32, pub inst_first: u32 = 0u32, pub inst_count: u32 = 0u32, pub desc: u32 = 0xFFFFFFFFu32, pub cov: u32 = 0xFFFFFFFFu32, ... }",
           "doc": "",
           "file": "pkg/render_raster/batch.blood",
           "line": 74,
@@ -145713,9 +145893,11 @@
             "pub op: u32 = 0u32",
             "pub batch: u32 = 0u32",
             "pub inst_first: u32 = 0u32",
+            "pub inst_count: u32 = 0u32",
             "pub desc: u32 = 0xFFFFFFFFu32",
             "pub cov: u32 = 0xFFFFFFFFu32",
             "pub ext: u32 = 0xFFFFFFFFu32",
+            "pub glyph_stride: u8 = 0u8",
             "pub is_proj: bool = false",
             "pub clipped: bool = false"
           ],
@@ -145844,7 +146026,7 @@
           "signature": "pub struct PicRef { pub img_ref: u32 = 0u32, pub levels: u32 = 0u32 }",
           "doc": "",
           "file": "pkg/render_raster/batch.blood",
-          "line": 946,
+          "line": 948,
           "members": [
             "pub img_ref: u32 = 0u32",
             "pub levels: u32 = 0u32"
@@ -146077,7 +146259,7 @@
           "signature": "pub struct RedactCoverage { pub rects: Vec<MaskRect>, pub area: u64 = 0u64, pub valid: bool = true }",
           "doc": "Conservative inspector redaction coverage for outermost secret subtrees.",
           "file": "pkg/render_raster/batch.blood",
-          "line": 1135,
+          "line": 1137,
           "members": [
             "pub rects: Vec<MaskRect>",
             "pub area: u64 = 0u64",
@@ -146093,7 +146275,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render_raster/batch.blood",
-              "line": 1145
+              "line": 1147
             }
           ]
         },
@@ -146636,7 +146818,7 @@
           "signature": "pub struct StoreSlot { pub mask: ClipMask, pub used: u64 = 0u64 }",
           "doc": "",
           "file": "pkg/render_raster/batch.blood",
-          "line": 94,
+          "line": 96,
           "members": [
             "pub mask: ClipMask",
             "pub used: u64 = 0u64"
@@ -147571,7 +147753,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 264
+          "line": 266
         },
         {
           "name": "atlas_new",
@@ -147595,7 +147777,7 @@
           ],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1427
+          "line": 1429
         },
         {
           "name": "batch_coverage",
@@ -147606,7 +147788,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1173
+          "line": 1175
         },
         {
           "name": "batch_emit",
@@ -147617,7 +147799,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 997
+          "line": 999
         },
         {
           "name": "batch_frame_new",
@@ -147628,7 +147810,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 157
+          "line": 159
         },
         {
           "name": "batch_join_last",
@@ -147639,7 +147821,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 961
+          "line": 963
         },
         {
           "name": "begin_projected",
@@ -147652,7 +147834,7 @@
           ],
           "exportSym": null,
           "file": "pkg/render_raster/batch_mask.blood",
-          "line": 751
+          "line": 777
         },
         {
           "name": "blank_set_new",
@@ -147779,7 +147961,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 893
+          "line": 895
         },
         {
           "name": "clip_level_push",
@@ -147790,7 +147972,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 775
+          "line": 777
         },
         {
           "name": "clip_level_root",
@@ -147801,7 +147983,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 760
+          "line": 762
         },
         {
           "name": "clip_outward",
@@ -147812,7 +147994,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 688
+          "line": 690
         },
         {
           "name": "clip_rect",
@@ -147823,7 +148005,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/ops.blood",
-          "line": 512
+          "line": 513
         },
         {
           "name": "color_pack",
@@ -147834,7 +148016,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 248
+          "line": 250
         },
         {
           "name": "color_unit",
@@ -147845,7 +148027,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 238
+          "line": 240
         },
         {
           "name": "cover_box",
@@ -148012,7 +148194,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1050
+          "line": 1052
         },
         {
           "name": "draw_rows",
@@ -148045,7 +148227,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 252
+          "line": 254
         },
         {
           "name": "effect_batch_scene_build",
@@ -148069,7 +148251,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch_mask.blood",
-          "line": 730
+          "line": 756
         },
         {
           "name": "effect_cost_fold",
@@ -148260,7 +148442,7 @@
           ],
           "exportSym": null,
           "file": "pkg/render_raster/batch_mask.blood",
-          "line": 833
+          "line": 861
         },
         {
           "name": "expanded_quad",
@@ -148271,7 +148453,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 831
+          "line": 833
         },
         {
           "name": "extent_of",
@@ -148370,7 +148552,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1046
+          "line": 1048
         },
         {
           "name": "finite_rect",
@@ -148381,7 +148563,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1042
+          "line": 1044
         },
         {
           "name": "fit_radii",
@@ -148392,7 +148574,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/ops.blood",
-          "line": 533
+          "line": 534
         },
         {
           "name": "fit_radius",
@@ -148403,7 +148585,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/ops.blood",
-          "line": 526
+          "line": 527
         },
         {
           "name": "fit_width",
@@ -148495,7 +148677,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 498
+          "line": 500
         },
         {
           "name": "glyph_row_count",
@@ -148506,7 +148688,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 577
+          "line": 579
         },
         {
           "name": "glyph_rows",
@@ -148517,7 +148699,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 591
+          "line": 593
         },
         {
           "name": "glyph_texture_store_new",
@@ -148552,7 +148734,7 @@
           ],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1065
+          "line": 1067
         },
         {
           "name": "held_rect",
@@ -148574,7 +148756,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 617
+          "line": 619
         },
         {
           "name": "inner_clip",
@@ -148585,7 +148767,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/ops.blood",
-          "line": 561
+          "line": 562
         },
         {
           "name": "instance_zero",
@@ -148596,7 +148778,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 272
+          "line": 274
         },
         {
           "name": "kept_bytes",
@@ -148697,7 +148879,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 701
+          "line": 703
         },
         {
           "name": "paint_svg_view",
@@ -148841,7 +149023,7 @@
           ],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1095
+          "line": 1097
         },
         {
           "name": "projected_op",
@@ -148854,7 +149036,7 @@
           ],
           "exportSym": null,
           "file": "pkg/render_raster/batch_mask.blood",
-          "line": 769
+          "line": 795
         },
         {
           "name": "projected_quad_with",
@@ -148867,7 +149049,7 @@
           ],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1127
+          "line": 1129
         },
         {
           "name": "pt_dist",
@@ -148889,7 +149071,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 846
+          "line": 848
         },
         {
           "name": "quad_of",
@@ -148900,7 +149082,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 835
+          "line": 837
         },
         {
           "name": "radii_rounded",
@@ -148911,7 +149093,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 268
+          "line": 270
         },
         {
           "name": "rasterizer_new",
@@ -148944,7 +149126,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1061
+          "line": 1063
         },
         {
           "name": "rect_nonempty",
@@ -148955,7 +149137,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 260
+          "line": 262
         },
         {
           "name": "redact_coverage_new",
@@ -148966,7 +149148,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1141
+          "line": 1143
         },
         {
           "name": "render_fx_default",
@@ -148999,7 +149181,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 927
+          "line": 929
         },
         {
           "name": "ring_core",
@@ -149021,7 +149203,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 391
+          "line": 393
         },
         {
           "name": "sample_box",
@@ -149043,7 +149225,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 469
+          "line": 471
         },
         {
           "name": "scissor_box",
@@ -149166,7 +149348,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 334
+          "line": 336
         },
         {
           "name": "shadow_sigma",
@@ -149177,7 +149359,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 233
+          "line": 235
         },
         {
           "name": "shadow_spec_casts",
@@ -149221,7 +149403,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1038
+          "line": 1040
         },
         {
           "name": "sides_of",
@@ -149243,7 +149425,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 256
+          "line": 258
         },
         {
           "name": "snap_out",
@@ -149254,7 +149436,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 680
+          "line": 682
         },
         {
           "name": "snap_rect",
@@ -149265,7 +149447,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/ops.blood",
-          "line": 506
+          "line": 507
         },
         {
           "name": "snap_stem",
@@ -149443,7 +149625,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/ops.blood",
-          "line": 522
+          "line": 523
         },
         {
           "name": "vector_dash_empty",
@@ -149630,7 +149812,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 860
+          "line": 862
         },
         {
           "name": "zoomed_font",
@@ -149738,7 +149920,7 @@
         },
         {
           "name": "GLYPH_HOT_LEN",
-          "signature": "pub const GLYPH_HOT_LEN: u64 = 1024u64",
+          "signature": "pub const GLYPH_HOT_LEN: u64 = 4096u64",
           "doc": "",
           "file": "pkg/render_raster/atlas.blood",
           "line": 130
@@ -149861,6 +150043,13 @@
           "doc": "",
           "file": "pkg/render_raster/batch_mask.blood",
           "line": 12
+        },
+        {
+          "name": "GLYPH_BATCH_PIXELS",
+          "signature": "pub const GLYPH_BATCH_PIXELS: i64 = 1i64 << 20i64",
+          "doc": "",
+          "file": "pkg/render_raster/batch_mask.blood",
+          "line": 15
         },
         {
           "name": "WAVE_LENGTH",
@@ -150197,13 +150386,6 @@
           "doc": "",
           "file": "pkg/render_raster/path_mask.blood",
           "line": 11
-        },
-        {
-          "name": "SVG_MAX_POINTS",
-          "signature": "pub const SVG_MAX_POINTS: u64 = 1u64 << 20u64",
-          "doc": "",
-          "file": "pkg/render_raster/svg_raster.blood",
-          "line": 5
         }
       ]
     },
@@ -173228,7 +173410,7 @@
           "signature": "pub struct Affine { pub a: f32, pub b: f32, pub c: f32, pub d: f32, pub e: f32, pub f: f32 }",
           "doc": "x' = a x + c y + e, y' = b x + d y + f",
           "file": "pkg/text_engine/paint.blood",
-          "line": 24,
+          "line": 53,
           "members": [
             "pub a: f32",
             "pub b: f32",
@@ -173247,7 +173429,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/text_engine/paint.blood",
-              "line": 33
+              "line": 62
             },
             {
               "name": "invert",
@@ -173258,7 +173440,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/text_engine/paint.blood",
-              "line": 49
+              "line": 78
             },
             {
               "name": "mul",
@@ -173269,7 +173451,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/text_engine/paint.blood",
-              "line": 38
+              "line": 67
             }
           ]
         },
@@ -174825,7 +175007,30 @@
             "ink: Vec<u32>",
             "must: Vec<u32>"
           ],
-          "methods": []
+          "methods": [
+            {
+              "name": "byte_size",
+              "receiver": "LineEnds",
+              "signature": "pub fn LineEnds.byte_size(e: LineEnds) -> u64",
+              "doc": "",
+              "needs": [],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/text_engine/line_ends.blood",
+              "line": 19
+            },
+            {
+              "name": "clone_ends",
+              "receiver": "LineEnds",
+              "signature": "pub fn LineEnds.clone_ends(e: LineEnds) -> LineEnds",
+              "doc": "",
+              "needs": [],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/text_engine/line_ends.blood",
+              "line": 15
+            }
+          ]
         },
         {
           "kind": "struct",
@@ -174930,7 +175135,7 @@
           "signature": "pub enum PaintError { OutOfMemory, Unsupported }",
           "doc": "",
           "file": "pkg/text_engine/paint.blood",
-          "line": 17,
+          "line": 46,
           "members": [
             "OutOfMemory",
             "Unsupported"
@@ -174943,7 +175148,7 @@
           "signature": "pub struct PaintStats { pub passes: u64, pub work: u64, pub segments: u64, pub depth: u32, pub live_bytes: u64 }",
           "doc": "",
           "file": "pkg/text_engine/paint.blood",
-          "line": 66,
+          "line": 95,
           "members": [
             "pub passes: u64",
             "pub work: u64",
@@ -174959,7 +175164,7 @@
           "signature": "pub struct Painter { priv paint_buf_h: u64, priv raster: Rasterizer, priv mask: Vec<u8>, priv w: u32, priv h: u32, priv layers: Vec<Vec<f32>>, ... }",
           "doc": "",
           "file": "pkg/text_engine/paint.blood",
-          "line": 509,
+          "line": 538,
           "members": [
             "priv paint_buf_h: u64",
             "priv raster: Rasterizer",
@@ -174976,6 +175181,9 @@
             "priv img_bytes: Vec<u8>",
             "priv grad_offsets: Vec<f32>",
             "priv grad_colors: Vec<Rgba>",
+            "priv strike_cache: Vec<StrikeCacheEntry>",
+            "priv strike_cache_bytes: u64",
+            "priv strike_cache_clock: u64",
             "priv failed: Option<PaintError>",
             "pub live_bytes: u64",
             "pub passes: u64",
@@ -174996,7 +175204,7 @@
               ],
               "exportSym": null,
               "file": "pkg/text_engine/paint.blood",
-              "line": 629
+              "line": 666
             },
             {
               "name": "deinit",
@@ -175009,7 +175217,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/text_engine/paint.blood",
-              "line": 569
+              "line": 604
             },
             {
               "name": "exec_cmd",
@@ -175022,7 +175230,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/text_engine/paint.blood",
-              "line": 953
+              "line": 1132
             },
             {
               "name": "finish",
@@ -175035,7 +175243,7 @@
               ],
               "exportSym": null,
               "file": "pkg/text_engine/paint.blood",
-              "line": 647
+              "line": 684
             },
             {
               "name": "new",
@@ -175048,7 +175256,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/text_engine/paint.blood",
-              "line": 561
+              "line": 596
             },
             {
               "name": "new_empty",
@@ -175059,7 +175267,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/text_engine/paint.blood",
-              "line": 534
+              "line": 566
             },
             {
               "name": "paint",
@@ -175074,7 +175282,7 @@
               ],
               "exportSym": null,
               "file": "pkg/text_engine/paint.blood",
-              "line": 1093
+              "line": 1272
             },
             {
               "name": "release",
@@ -175085,7 +175293,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/text_engine/paint.blood",
-              "line": 577
+              "line": 614
             }
           ]
         },
@@ -175287,7 +175495,7 @@
               ],
               "exportSym": null,
               "file": "pkg/text_engine/engine_shape.blood",
-              "line": 682
+              "line": 702
             },
             {
               "name": "begin_ascii_batch",
@@ -175510,7 +175718,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/text_engine/engine_shape.blood",
-              "line": 487
+              "line": 507
             },
             {
               "name": "layout_all",
@@ -175740,7 +175948,7 @@
               ],
               "exportSym": null,
               "file": "pkg/text_engine/engine_shape.blood",
-              "line": 525
+              "line": 545
             },
             {
               "name": "shape_runs",
@@ -175755,7 +175963,7 @@
               ],
               "exportSym": null,
               "file": "pkg/text_engine/engine_shape.blood",
-              "line": 631
+              "line": 651
             },
             {
               "name": "shape_token",
@@ -175770,7 +175978,7 @@
               ],
               "exportSym": null,
               "file": "pkg/text_engine/engine_shape.blood",
-              "line": 738
+              "line": 758
             },
             {
               "name": "shape_visual",
@@ -176015,7 +176223,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/text_engine/raster.blood",
-              "line": 55
+              "line": 60
             },
             {
               "name": "cube_to",
@@ -176026,7 +176234,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/text_engine/raster.blood",
-              "line": 165
+              "line": 222
             },
             {
               "name": "line_to",
@@ -176037,7 +176245,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/text_engine/raster.blood",
-              "line": 73
+              "line": 78
             },
             {
               "name": "mask",
@@ -176048,7 +176256,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/text_engine/raster.blood",
-              "line": 189
+              "line": 246
             },
             {
               "name": "move_to",
@@ -176059,7 +176267,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/text_engine/raster.blood",
-              "line": 64
+              "line": 69
             },
             {
               "name": "new",
@@ -176071,6 +176279,17 @@
               "exportSym": null,
               "file": "pkg/text_engine/raster.blood",
               "line": 15
+            },
+            {
+              "name": "quad_to",
+              "receiver": "Rasterizer",
+              "signature": "pub fn Rasterizer.quad_to(mut z: Rasterizer, bx: f32, by: f32, cx: f32, cy: f32)",
+              "doc": "",
+              "needs": [],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/text_engine/raster.blood",
+              "line": 183
             },
             {
               "name": "reset",
@@ -176607,6 +176826,28 @@
             "ends: Option<LineEnds>"
           ],
           "methods": [
+            {
+              "name": "byte_size",
+              "receiver": "TextProfile",
+              "signature": "pub fn TextProfile.byte_size(p: TextProfile) -> u64",
+              "doc": "",
+              "needs": [],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/text_engine/text_profile.blood",
+              "line": 323
+            },
+            {
+              "name": "clone_profile",
+              "receiver": "TextProfile",
+              "signature": "pub fn TextProfile.clone_profile(p: TextProfile) -> TextProfile",
+              "doc": "",
+              "needs": [],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/text_engine/text_profile.blood",
+              "line": 299
+            },
             {
               "name": "justifies",
               "receiver": "TextProfile",
@@ -177163,7 +177404,7 @@
           ],
           "exportSym": null,
           "file": "pkg/text_engine/paint.blood",
-          "line": 416
+          "line": 445
         },
         {
           "name": "default_windows_font_paths",
@@ -177509,7 +177750,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/text_engine/paint.blood",
-          "line": 209
+          "line": 238
         },
         {
           "name": "paint_stop_color",
@@ -177520,7 +177761,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/text_engine/paint.blood",
-          "line": 97
+          "line": 126
         },
         {
           "name": "push_face_id",
@@ -177566,7 +177807,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/text_engine/engine_types.blood",
-          "line": 893
+          "line": 950
         },
         {
           "name": "system_fonts_in",
@@ -177931,7 +178172,7 @@
         },
         {
           "name": "MAX_FACE_VARIED",
-          "signature": "pub const MAX_FACE_VARIED: u64 = 16",
+          "signature": "pub const MAX_FACE_VARIED: u64 = 64",
           "doc": "",
           "file": "pkg/text_engine/face.blood",
           "line": 47
@@ -196782,7 +197023,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 530
+              "line": 533
             },
             {
               "name": "set_time_ms",
@@ -200572,7 +200813,7 @@
               "name": "without_backdrop",
               "receiver": "LiveEffect",
               "signature": "pub fn LiveEffect.without_backdrop(move e: LiveEffect) -> LiveEffect",
-              "doc": "The program covers its node and reads nothing under it. Over a whole window it is then drawn straight into the frame, sharp at any size. Elsewhere it has a texture, and past the limit of one (4 million pixels) a lower resolution, where an effect over a backdrop would be left out.",
+              "doc": "The program covers its node with opaque colors and reads nothing under it: an answer with an alpha below 1 leaves a hole in the window. Over a whole window it is then drawn straight into the frame, sharp at any size. Elsewhere it has a texture, and past the limit of one (4 million pixels) a lower resolution, where an effect over a backdrop would be left out.",
               "needs": [],
               "fails": [],
               "exportSym": null,
@@ -200655,6 +200896,7 @@
             "pub listed: bool",
             "pub children: Vec<u32>",
             "plain: bool",
+            "keys_unique: bool",
             "bg_word_idx: u16"
           ],
           "methods": [
@@ -200667,7 +200909,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 97
+              "line": 98
             }
           ]
         },
@@ -201725,7 +201967,7 @@
           "signature": "pub struct Reconciler<Msg> { pub nodes: Vec<MountedNode<Msg>>, pub free_slots: Vec<u32>, pub handle_to_slot: Map<u64, u32>, pub test_id_to_slot: Map<str, u32>, previous_test_slot: Map<u32, u32>, pub vector_cache: Map<str, u64>, ... }",
           "doc": "",
           "file": "pkg/zrowui_ui/reconciler.blood",
-          "line": 145,
+          "line": 147,
           "members": [
             "pub nodes: Vec<MountedNode<Msg>>",
             "pub free_slots: Vec<u32>",
@@ -201781,7 +202023,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 211
+              "line": 213
             },
             {
               "name": "handle_of_test_id",
@@ -201792,7 +202034,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 215
+              "line": 217
             },
             {
               "name": "has_pending",
@@ -201814,7 +202056,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 207
+              "line": 209
             },
             {
               "name": "mark_handled",
@@ -201836,7 +202078,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 176
+              "line": 178
             },
             {
               "name": "next_delivery",
@@ -201860,7 +202102,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 1429
+              "line": 1545
             },
             {
               "name": "reconcile_pure",
@@ -201871,7 +202113,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 1486
+              "line": 1602
             },
             {
               "name": "resolve_node_handle",
@@ -201882,7 +202124,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 227
+              "line": 229
             },
             {
               "name": "sync_interaction_styles",
@@ -201893,7 +202135,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 1947
+              "line": 2063
             },
             {
               "name": "sync_shader_effects",
@@ -201907,7 +202149,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/reconciler.blood",
-              "line": 1911
+              "line": 2027
             }
           ]
         },
@@ -202701,7 +202943,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 908
+              "line": 956
             },
             {
               "name": "align_items",
@@ -202712,7 +202954,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 906
+              "line": 954
             },
             {
               "name": "align_self",
@@ -202723,7 +202965,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 907
+              "line": 955
             },
             {
               "name": "aspect_ratio",
@@ -202734,7 +202976,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 941
+              "line": 989
             },
             {
               "name": "backdrop_blur",
@@ -202745,7 +202987,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1004
+              "line": 1052
             },
             {
               "name": "backdrop_saturate",
@@ -202756,7 +202998,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1014
+              "line": 1062
             },
             {
               "name": "background_color",
@@ -202767,7 +203009,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 957
+              "line": 1005
             },
             {
               "name": "background_gradient",
@@ -202778,7 +203020,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 961
+              "line": 1009
             },
             {
               "name": "bold",
@@ -202789,7 +203031,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1042
+              "line": 1090
             },
             {
               "name": "border",
@@ -202800,7 +203042,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 988
+              "line": 1036
             },
             {
               "name": "border_bottom",
@@ -202822,7 +203064,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 996
+              "line": 1044
             },
             {
               "name": "border_left",
@@ -202844,7 +203086,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 982
+              "line": 1030
             },
             {
               "name": "border_radius_each",
@@ -202877,7 +203119,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 997
+              "line": 1045
             },
             {
               "name": "border_top",
@@ -202899,7 +203141,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 995
+              "line": 1043
             },
             {
               "name": "bottom",
@@ -202910,7 +203152,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 954
+              "line": 1002
             },
             {
               "name": "bottom_pct",
@@ -202932,7 +203174,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1030
+              "line": 1078
             },
             {
               "name": "col_gap",
@@ -202943,7 +203185,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 950
+              "line": 998
             },
             {
               "name": "col_reverse",
@@ -202954,7 +203196,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 896
+              "line": 944
             },
             {
               "name": "color",
@@ -202965,7 +203207,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1039
+              "line": 1087
             },
             {
               "name": "cursor",
@@ -202976,7 +203218,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1051
+              "line": 1099
             },
             {
               "name": "disabled_style",
@@ -202987,7 +203229,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1056
+              "line": 1104
             },
             {
               "name": "edge_fade",
@@ -202998,7 +203240,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1023
+              "line": 1071
             },
             {
               "name": "ellipsis",
@@ -203009,7 +203251,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1049
+              "line": 1097
             },
             {
               "name": "flex_basis",
@@ -203020,7 +203262,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 899
+              "line": 947
             },
             {
               "name": "flex_basis_pct",
@@ -203042,7 +203284,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 893
+              "line": 941
             },
             {
               "name": "flex_grow",
@@ -203053,7 +203295,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 897
+              "line": 945
             },
             {
               "name": "flex_row",
@@ -203064,7 +203306,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 894
+              "line": 942
             },
             {
               "name": "flex_shrink",
@@ -203075,7 +203317,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 898
+              "line": 946
             },
             {
               "name": "flex_wrap",
@@ -203086,7 +203328,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 905
+              "line": 953
             },
             {
               "name": "focus_border",
@@ -203097,7 +203339,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1060
+              "line": 1108
             },
             {
               "name": "focused",
@@ -203108,7 +203350,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1055
+              "line": 1103
             },
             {
               "name": "font_size",
@@ -203119,7 +203361,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1040
+              "line": 1088
             },
             {
               "name": "font_style",
@@ -203130,7 +203372,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1043
+              "line": 1091
             },
             {
               "name": "font_variant",
@@ -203152,7 +203394,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1041
+              "line": 1089
             },
             {
               "name": "gap",
@@ -203163,7 +203405,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 948
+              "line": 996
             },
             {
               "name": "get_align_items",
@@ -203174,7 +203416,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 794
+              "line": 842
             },
             {
               "name": "get_background_color",
@@ -203185,7 +203427,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 827
+              "line": 875
             },
             {
               "name": "get_border_radius",
@@ -203196,7 +203438,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 839
+              "line": 887
             },
             {
               "name": "get_col_gap",
@@ -203207,7 +203449,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 842
+              "line": 890
             },
             {
               "name": "get_cursor",
@@ -203218,7 +203460,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 821
+              "line": 869
             },
             {
               "name": "get_ellipsis",
@@ -203229,7 +203471,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 806
+              "line": 854
             },
             {
               "name": "get_flex_basis",
@@ -203240,7 +203482,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 837
+              "line": 885
             },
             {
               "name": "get_flex_dir",
@@ -203251,7 +203493,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 791
+              "line": 839
             },
             {
               "name": "get_flex_grow",
@@ -203262,7 +203504,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 835
+              "line": 883
             },
             {
               "name": "get_flex_shrink",
@@ -203273,7 +203515,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 836
+              "line": 884
             },
             {
               "name": "get_flex_wrap",
@@ -203284,7 +203526,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 852
+              "line": 900
             },
             {
               "name": "get_font_size",
@@ -203295,7 +203537,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 838
+              "line": 886
             },
             {
               "name": "get_font_style",
@@ -203306,7 +203548,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 815
+              "line": 863
             },
             {
               "name": "get_font_weight",
@@ -203317,7 +203559,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 824
+              "line": 872
             },
             {
               "name": "get_grid_cols",
@@ -203328,7 +203570,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 848
+              "line": 896
             },
             {
               "name": "get_height",
@@ -203339,7 +203581,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 834
+              "line": 882
             },
             {
               "name": "get_hidden",
@@ -203350,7 +203592,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 809
+              "line": 857
             },
             {
               "name": "get_justify_content",
@@ -203361,7 +203603,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 797
+              "line": 845
             },
             {
               "name": "get_max_lines",
@@ -203372,7 +203614,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 844
+              "line": 892
             },
             {
               "name": "get_min_width",
@@ -203383,7 +203625,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 843
+              "line": 891
             },
             {
               "name": "get_motion",
@@ -203394,7 +203636,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 849
+              "line": 897
             },
             {
               "name": "get_no_wrap",
@@ -203405,7 +203647,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 803
+              "line": 851
             },
             {
               "name": "get_opacity",
@@ -203416,7 +203658,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 840
+              "line": 888
             },
             {
               "name": "get_overflow",
@@ -203427,7 +203669,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 800
+              "line": 848
             },
             {
               "name": "get_position",
@@ -203438,7 +203680,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 846
+              "line": 894
             },
             {
               "name": "get_rare",
@@ -203460,7 +203702,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 841
+              "line": 889
             },
             {
               "name": "get_shadow",
@@ -203471,7 +203713,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 851
+              "line": 899
             },
             {
               "name": "get_text_align",
@@ -203482,7 +203724,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 818
+              "line": 866
             },
             {
               "name": "get_text_color",
@@ -203493,7 +203735,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 830
+              "line": 878
             },
             {
               "name": "get_user_select",
@@ -203504,7 +203746,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 847
+              "line": 895
             },
             {
               "name": "get_width",
@@ -203515,7 +203757,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 833
+              "line": 881
             },
             {
               "name": "get_z_index",
@@ -203526,7 +203768,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 850
+              "line": 898
             },
             {
               "name": "grid_col_span",
@@ -203570,7 +203812,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 853
+              "line": 901
             },
             {
               "name": "height",
@@ -203581,7 +203823,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 916
+              "line": 964
             },
             {
               "name": "height_pct",
@@ -203603,7 +203845,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1034
+              "line": 1082
             },
             {
               "name": "hit_slop",
@@ -203625,7 +203867,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1053
+              "line": 1101
             },
             {
               "name": "hover_bg",
@@ -203636,7 +203878,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1057
+              "line": 1105
             },
             {
               "name": "inset",
@@ -203658,7 +203900,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1044
+              "line": 1092
             },
             {
               "name": "justify_content",
@@ -203669,7 +203911,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 909
+              "line": 957
             },
             {
               "name": "justify_items",
@@ -203702,7 +203944,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 955
+              "line": 1003
             },
             {
               "name": "left_pct",
@@ -203724,7 +203966,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1047
+              "line": 1095
             },
             {
               "name": "line_height",
@@ -203735,7 +203977,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1046
+              "line": 1094
             },
             {
               "name": "margin",
@@ -203746,7 +203988,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 945
+              "line": 993
             },
             {
               "name": "margin_bottom",
@@ -203823,7 +204065,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 947
+              "line": 995
             },
             {
               "name": "margin_top",
@@ -203856,7 +204098,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 946
+              "line": 994
             },
             {
               "name": "max_height",
@@ -203867,7 +204109,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 940
+              "line": 988
             },
             {
               "name": "max_height_pct",
@@ -203889,7 +204131,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1050
+              "line": 1098
             },
             {
               "name": "max_width",
@@ -203900,7 +204142,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 938
+              "line": 986
             },
             {
               "name": "max_width_pct",
@@ -203922,7 +204164,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1066
+              "line": 1114
             },
             {
               "name": "min_height",
@@ -203933,7 +204175,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 939
+              "line": 987
             },
             {
               "name": "min_height_pct",
@@ -203955,7 +204197,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 932
+              "line": 980
             },
             {
               "name": "min_width_pct",
@@ -203977,7 +204219,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1052
+              "line": 1100
             },
             {
               "name": "new",
@@ -203999,7 +204241,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1048
+              "line": 1096
             },
             {
               "name": "opacity",
@@ -204010,7 +204252,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1019
+              "line": 1067
             },
             {
               "name": "origin_bottom",
@@ -204131,7 +204373,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1020
+              "line": 1068
             },
             {
               "name": "overflow_wrap",
@@ -204153,7 +204395,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 942
+              "line": 990
             },
             {
               "name": "padding_bottom",
@@ -204197,7 +204439,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 944
+              "line": 992
             },
             {
               "name": "padding_top",
@@ -204219,7 +204461,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 943
+              "line": 991
             },
             {
               "name": "pointer_events",
@@ -204241,7 +204483,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 951
+              "line": 999
             },
             {
               "name": "press_bg",
@@ -204252,7 +204494,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1058
+              "line": 1106
             },
             {
               "name": "pressed",
@@ -204263,7 +204505,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1054
+              "line": 1102
             },
             {
               "name": "right",
@@ -204274,7 +204516,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 953
+              "line": 1001
             },
             {
               "name": "right_pct",
@@ -204307,7 +204549,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 949
+              "line": 997
             },
             {
               "name": "row_reverse",
@@ -204318,7 +204560,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 895
+              "line": 943
             },
             {
               "name": "scale",
@@ -204351,7 +204593,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1029
+              "line": 1077
             },
             {
               "name": "shadow",
@@ -204362,7 +204604,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 998
+              "line": 1046
             },
             {
               "name": "size",
@@ -204373,7 +204615,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 922
+              "line": 970
             },
             {
               "name": "skew",
@@ -204450,7 +204692,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1045
+              "line": 1093
             },
             {
               "name": "text_shimmer",
@@ -204461,7 +204703,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 1027
+              "line": 1075
             },
             {
               "name": "text_transform",
@@ -204494,7 +204736,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 952
+              "line": 1000
             },
             {
               "name": "top_pct",
@@ -204582,7 +204824,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 910
+              "line": 958
             },
             {
               "name": "width_pct",
@@ -204626,7 +204868,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/style.blood",
-              "line": 956
+              "line": 1004
             }
           ]
         },
@@ -211326,7 +211568,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/style.blood",
-          "line": 1200
+          "line": 1248
         },
         {
           "name": "f32_bits_eq",
@@ -211337,7 +211579,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/style.blood",
-          "line": 1132
+          "line": 1180
         },
         {
           "name": "flyout_screen_for_tray",
@@ -211373,7 +211615,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/reconciler.blood",
-          "line": 203
+          "line": 205
         },
         {
           "name": "head_button",
@@ -211637,7 +211879,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/style.blood",
-          "line": 1144
+          "line": 1192
         },
         {
           "name": "opt_f32_eq",
@@ -211648,7 +211890,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/style.blood",
-          "line": 1136
+          "line": 1184
         },
         {
           "name": "pack_anchor_padding",
@@ -211670,7 +211912,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/style.blood",
-          "line": 1204
+          "line": 1252
         },
         {
           "name": "pack_text_flags",
@@ -211681,7 +211923,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/style.blood",
-          "line": 1208
+          "line": 1256
         },
         {
           "name": "page",
@@ -211838,7 +212080,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/style.blood",
-          "line": 1153
+          "line": 1201
         },
         {
           "name": "rgb",
@@ -213326,7 +213568,7 @@
           "signature": "pub const VECTOR_CACHE_HIGH_WATER: u64 = 1024u64",
           "doc": "",
           "file": "pkg/zrowui_ui/reconciler.blood",
-          "line": 142
+          "line": 144
         },
         {
           "name": "FLYOUT_STYLE_VIBRANCY",
@@ -213344,140 +213586,140 @@
       "usage": "zrowui help [flags]",
       "summary": "zrowui help subcommand.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1036
+      "line": 1044
     },
     {
       "name": "new",
       "usage": "zrowui new <dir> [--name <package>] [--no-skills] [--from <git-address>] [--rev <commit>]",
       "summary": "zrowui new subcommand.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1045
+      "line": 1053
     },
     {
       "name": "shot",
       "usage": "zrowui shot --scene <name> --out <frame.png> [--gpu auto|metal|vulkan|d3d12] [--json <dom.json>] [--width 400] [--height 300] [--fonts <dir>]",
       "summary": "Render a headless scene to PNG with optional DOM JSON and SHA-256 RGBA telemetry.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1047
+      "line": 1055
     },
     {
       "name": "record",
       "usage": "zrowui record --scene <name> --frames <N> --fps <60> [--gpu auto|metal|vulkan|d3d12] [--filmstrip <p>] [--y4m <p>] [--gif <p>] [--json <p>] [--width 400] [--height 300] [--fonts <dir>]",
       "summary": "Capture an N-frame scene animation to filmstrip PNG, lossless Y4M, animated GIF, and JSON manifest.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1049
+      "line": 1057
     },
     {
       "name": "audit",
       "usage": "zrowui audit --scene <name> [--json <audit.json>] [--width 400] [--height 300] [--fonts <dir>]",
       "summary": "Run automated layout, hit-target, A11y label, WCAG 2.1 contrast, and focus-trap checks on a scene.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1051
+      "line": 1059
     },
     {
       "name": "diff",
       "usage": "zrowui diff --a <a.png> --b <b.png> --heatmap <diff.png> [--tolerance 0]",
       "summary": "Compare two PNG renders with configurable tolerance and emit a magenta diff heatmap.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1053
+      "line": 1061
     },
     {
       "name": "replay",
       "usage": "zrowui replay --repro <file.zrepro> --frame <N> --out <frame.png> [--gpu auto|metal|vulkan|d3d12] [--fonts <dir>]",
       "summary": "Deterministically replay a .zrepro interaction bundle and render a target frame.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1055
+      "line": 1063
     },
     {
       "name": "bench",
       "usage": "zrowui bench --suite <all|name> --rounds <N> [--gpu auto|metal|vulkan|d3d12] [--warmups 2] [--width 400] [--height 300] [--json <p>] [--compare <base.json>] [--fonts <dir>]",
       "summary": "Run headless UI/engine benchmarks locally or on iOS, Android, and Linux devices with delta comparison.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1057
+      "line": 1065
     },
     {
       "name": "stalls",
       "usage": "zrowui stalls --log <stalls.log>",
       "summary": "Analyze main-thread stall logs and summarize slow spans.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1061
+      "line": 1069
     },
     {
       "name": "codegen",
       "usage": "zrowui codegen --out-dir <DIR>",
       "summary": "Emit TypeScript, C11, GLSL, Metal, and WGSL bindings from zrowui_abi and zrowui_vulkan_gen.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1063
+      "line": 1071
     },
     {
       "name": "ext-init",
       "usage": "zrowui ext-init --name <name> --out-dir <DIR> [--ext-id <id>]",
       "summary": "Scaffold a pure-Blood Extension ABI 1.5 plugin package and manifest.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1065
+      "line": 1073
     },
     {
       "name": "ext-codegen",
       "usage": "zrowui ext-codegen --manifest <path-or-dir> --out-dir <DIR> [--target ts|c|all] [--platform macos|windows|linux]",
       "summary": "Generate TypeScript (Bun/Solid) and C11 bindings from an Extension ABI plugin manifest or directory.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1067
+      "line": 1075
     },
     {
       "name": "install-skills",
       "usage": "zrowui install-skills [--dir <path>] [--llms]",
       "summary": "Install packaged Agent Skills and optional llms.txt guides into a project directory.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1069
+      "line": 1077
     },
     {
       "name": "llms",
       "usage": "zrowui llms [--full] [--out <path>]",
       "summary": "Emit compact llms.txt or complete llms-full.txt API reference to stdout or a file.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1071
+      "line": 1079
     },
     {
       "name": "run",
       "usage": "zrowui run <ios|android> [PACKAGE | --config <path>] [--device <name|id>] [--logs] [--release] [--headless] [--engine <dir>] [-- ARGS...]",
       "summary": "Build, install, and launch an iOS or Android app package on a device, simulator, or emulator.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1073
+      "line": 1081
     },
     {
       "name": "pack",
       "usage": "zrowui pack <ios|android> [PACKAGE | --config <path>] [--out <dir>] [--simulator] [--engine <dir>] | zrowui pack --config <path> [--platform macos|windows] [--arch x64|arm64] [--profile local|canary|stable] [--out <dir>] [--identity <cert> | --ad-hoc] [--no-build] [--dry-run]",
       "summary": "Package a desktop (macOS/Windows) or mobile (iOS/Android) application bundle.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1075
+      "line": 1083
     },
     {
       "name": "install-local",
       "usage": "zrowui install-local --config <path> [--profile local|canary|stable] [--dest /Applications] [--identity <cert> | --ad-hoc] [--open] [--no-build] [--dry-run]",
       "summary": "Build, sign, and install a macOS app bundle locally (for example into /Applications).",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1079
+      "line": 1087
     },
     {
       "name": "dmg",
       "usage": "zrowui dmg --config <path> --app <path.app> --out <path.dmg> [--identity <cert> | --ad-hoc] [--dry-run]",
       "summary": "Create and optionally sign a macOS DMG installer from a built .app bundle.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1081
+      "line": 1089
     },
     {
       "name": "release",
-      "usage": "zrowui release --config <path> --channel <canary|stable> [--profile <name>] [--build-num <N>] [--version <v>] [--out <dir>] [--component <id|all>]... [--notes <file>] [--notarize] [--upload] [--dmg] [--no-build] [--identity <cert> | --ad-hoc] [--dry-run]",
+      "usage": "zrowui release --config <path> --channel <canary|stable> [--profile <name>] [--build-num <N>] [--version <v>] [--out <dir>] [--component <id|all>]... [--notes <file>] [--notarize] [--upload] [--dmg] [--no-build] [--identity <cert> | --ad-hoc] [--dry-run] [--quiet | --verbose]",
       "summary": "Build, package, optionally notarize, and assemble channel release artifacts.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1083
+      "line": 1091
     },
     {
       "name": "assets",
       "usage": "zrowui assets --config <path> --platform <macos|windows|linux|ios|android|all> --out <dir> [--profile <name>]",
       "summary": "Generate platform icon and asset catalogs for macOS, Windows, Linux, iOS, or Android.",
       "file": "app/zrowui_cli/main.blood",
-      "line": 1085
+      "line": 1093
     }
   ],
   "platforms": [

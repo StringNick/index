@@ -1,5 +1,12 @@
 [
  {
+  "version": "v0.2.3",
+  "url": "https://github.com/zrowdev/zrowui/releases/tag/v0.2.3",
+  "at": "2026-12-28T19:42:56Z",
+  "early": false,
+  "notes": "Frames with a lot of motion cost half of what they did, and so does text that changes its size. On Windows the top of a window takes clicks again.\n\n### Faster\n\n- **Many things that move.** 150 cards that move, scale and fade take 4.8 million processor instructions a frame, 9.7 million before.\n- **Text that changes its size.** 12 long paragraphs take 3.8 million, 7.8 before.\n- [The comparison with Rune, NSH and MyGo](https://ui.zrow.dev/compare/) has three new scenes. zrowui needs the fewest instructions in all six moving ones. NSH needs less processor time in the two lists, and less memory at rest and while cards move.\n\n### New\n\n- **`zrowui release` says what it does.** Its stages, their times and long waits come on stderr, the JSON result stays alone on stdout. `--quiet` and `--verbose` change how much.\n\n### Fixed\n\n- **Windows:** in a window without a title bar, tabs and buttons in the first 32 points got no click.\n\n### Before you update\n\n- The API of `zrowui_ui` breaks nowhere, and you still need Blood 0.0.25.\n- On Windows the app now drags a window without a title bar itself: call `desktop_win_drag_start` for a press on empty ground at its top, as on a Mac.\n- Text that is shown in many sizes keeps more in memory: 16 MB more at the peak of our scene.\n- The ready `zrowui` tool is for Macs with Apple silicon. Everywhere else build it from the source.\n\nEvery change is in `upgrades/v0.2.3.txt`."
+ },
+ {
   "version": "v0.2.2",
   "url": "https://github.com/zrowdev/zrowui/releases/tag/v0.2.2",
   "at": "2026-12-28T17:44:49Z",
