@@ -6,7 +6,7 @@ Site: https://ui.zrow.dev. Documentation: https://ui.zrow.dev/docs/.
 
 ## Three Modes
 
-- **Pure Blood Native UI (`pkg/zrowui_ui`)**: Declarative flat-arena `View<Msg>`, RN-canonical fluent `Style`, keyed `Reconciler<Msg>`, `Theme.dark()/light()`, `AppSession`, live macOS `NSWindow` + `CAMetalLayer` host (`run`, Retina `2.0x`, `NSTextInputClient` IME, `--gui-smoke`), embedded prebuilt Metal `.metallib` (`ZRMTLLB\0` + 18 builtin effects), and `<100ms` JSON-preserving cdylib `HotReloader`. Zero JS/TS, zero Bun/Node, zero wire encoding.
+- **Pure Blood Native UI (`pkg/zrowui_ui`)**: Declarative flat-arena `View<Msg>`, RN-canonical fluent `Style`, keyed `Reconciler<Msg>`, `Theme.dark()/light()`, `AppSession`, live macOS `NSWindow` + `CAMetalLayer` host (`run`, Retina `2.0x`, `NSTextInputClient` IME, `--gui-smoke`), embedded prebuilt Metal `.metallib` (`ZRMTLLB\0` + 23 builtin effects), and `<100ms` JSON-preserving cdylib `HotReloader`. Zero JS/TS, zero Bun/Node, zero wire encoding.
 - **Headless AI-First DevTools (`app/zrowui_cli` + `pkg/ai_harness`, 11 subcommands)**: Zero OS windows, zero Screen Recording permissions, zero JS runtime. Screenshot + DOM JSON, automated WCAG 2.1 / A11y / layout audit, magenta diff heatmap, filmstrip PNG + lossless `.y4m` + animated GIF89a recording, deterministic `.zrepro` replay, p50/p95/p99 UI benchmarks, Blood-as-SSOT codegen, and modular Extension ABI `1.5` plugin SDK (`ext-init` / `ext-codegen --target ts|c|all`). Supports `--gpu auto|metal|vulkan`.
 - **Drop-in C ABI (`pkg/root_abi`)**: `libzrowui.dylib` (~4.5 MB, `120` `@export` symbols incl. `zrowui_platform_request/cancel/poll/take`, `zrowui_window_*`, `zrowui_gpu_backend_set`, real macOS shims `servicesBuilt = 0x3ea9f`, `ABI_HASH = 0x9dd9a725`, `18` domains, `EXT_ABI_HASH = 0x0f18d535` v1.5) for TypeScript / Bun / Solid via `bun:ffi` with 256 KiB zero-copy `EventRing`, Worker thread hooks (`zrowui_brt_thread_enter/leave`), and trap firewall (`zrowui_brt_last_trap_code`).
 
@@ -28,7 +28,7 @@ Site: https://ui.zrow.dev. Documentation: https://ui.zrow.dev/docs/.
 
 Add `zrowui-ui` as a remote Blood package (Blood `0.0.23+`), or install skills into a project (`.agents/skills`, linked from `.claude/skills`):
 ```sh
-blood pkg add github:zrowdev/zrowui@v0.2.1 --name zrowui_ui --path pkg/zrowui_ui --allow-ffi
+blood pkg add github:zrowdev/zrowui@v0.2.2 --name zrowui_ui --path pkg/zrowui_ui --allow-ffi
 blood pkg lock
 zrowui install-skills --dir . --llms
 zrowui llms --full --out llms-full.txt
@@ -63,7 +63,7 @@ Temporary reverse TS->Blood ABI generator scripts have been removed; Blood is th
 - `pkg/zrowui_ui` (`zrowui_ui`): Fluent `Style`, flat `View<Msg>` arena, keyed `Reconciler<Msg>`, `Theme`, `AppSession`, `HotReloader`.
 - `pkg/ai_harness` (`zrowui_ai_harness`): Headless `shot`, `diff`, `record`, `video_codecs` (PNG/filmstrip/Y4M/GIF89a), `audit`, `repro`, `ui_bench`, `codegen`, `ext_codegen` (`--target ts|c|all`), `skills_docs`.
 - `pkg/root_abi` (`zrowui_root_abi`): `120` C ABI `@export` functions + generational handle table (`libzrowui.dylib`).
-- `pkg/gpu_metal` / `pkg/gpu_vulkan` / `pkg/gpu_webgl2`: Metal (embedded `ZRMTLLB\0` `.metallib` + 18 builtin effects), Vulkan (full image batches + FX6a), WebGL2 (WASM32) backends.
+- `pkg/gpu_metal` / `pkg/gpu_vulkan` / `pkg/gpu_webgl2`: Metal (embedded `ZRMTLLB\0` `.metallib` + 23 builtin effects), Vulkan (full image batches + FX6a), WebGL2 (WASM32) backends.
 - `pkg/image` (`zrowui_image`): PNG, multi-frame APNG, and Animated WebP codecs.
 - `pkg/update` (`zrowui_update`): Signed updates + pure-Blood `>8 MiB` RFC 8878 Zstd `--patch-from` encoder (`window_log <= 27`).
 - `pkg/terminal` (`zrowui_terminal`): Pure-Blood terminal emulator built on `pkg/vt` + `pkg/pty`.

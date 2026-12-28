@@ -1,5 +1,12 @@
 [
  {
+  "version": "v0.2.2",
+  "url": "https://github.com/zrowdev/zrowui/releases/tag/v0.2.2",
+  "at": "2026-12-28T17:44:49Z",
+  "early": false,
+  "notes": "zrowui opens a window on Linux and on Windows now. On both, 0.2.1 lost frames or did not build. If you build for them, update.\n\n### New\n\n- **Windows 11.** `run` opens a real window with keyboard, clipboard, live resize and Direct3D 12.\n- **Linux on Wayland.** The same with Vulkan: keyboard, input methods, touchpad, clipboard, and a title bar of its own where the desktop draws none.\n- **Built-in effects on both.** Glass, shimmer and the other built-in effects that work on a Mac are drawn there too.\n- **Carry things between windows on a Mac.** A window can be dragged by its own views, and `CarryPanel` hangs from the pointer above every window.\n- **Notifications on a Mac** tell which one was clicked.\n- **A list inside a list** can hand the wheel on at its edge, with `take_wheel`.\n\n### Fixed\n\n- **Windows:** a frame with a blur or an effect was lost.\n- **Linux and Android:** a frame with a picture was lost. Android has the same repair and was not run again.\n- **Italic text** in a font without an italic face leans, as in a browser. It used to stay upright.\n- **A scrolled virtual list** keeps its rows when the whole window is built again.\n\n### Before you update\n\n- The API of `zrowui_ui` breaks nowhere, and you still need Blood 0.0.25.\n- On Linux the build compiles HarfBuzz, so it needs a C++ library with headers. On Debian that is `g++`.\n- Italic text can look different. Check pictures you compare against.\n- Tested on macOS arm64, Windows 11 x86_64 and Linux arm64 in a container. Linux x86_64 and Windows arm64 were not run.\n- Not there yet on Linux: X11, file dialogs, tray, sounds and screen readers. On Windows a shader of your own needs an HLSL text.\n- The ready `zrowui` tool is for Macs with Apple silicon. Everywhere else build it from the source.\n\nEvery change is in `upgrades/v0.2.2.txt`."
+ },
+ {
   "version": "v0.2.1",
   "url": "https://github.com/zrowdev/zrowui/releases/tag/v0.2.1",
   "at": "2026-12-28T09:37:30Z",

@@ -35,7 +35,7 @@ const FRAME_ABOUT = [
 ];
 
 const HOW = [
-  `zrowui is ${results.versions.zrowui}: a commit after version 0.2.1 that is not released yet.`,
+  `zrowui is ${results.versions.zrowui}: a commit that is part of version 0.2.2.`,
   'Rune, NSH and MyGo run the apps that the author of MyGo wrote for their own comparison. We changed only what the newest versions of the three needed to build. We wrote the zrowui app after the same description, with the same words, sizes and colours.',
   'The runner comes from there as well. It starts one app at a time, takes turns between the engines, and reads the time, the memory and the instructions of the whole process from macOS. We added the count of instructions. It can also wait for a calmer Mac, but this time it did not.',
   'Three runs of the MyGo list were repeated. One did not finish, and in two the window changed its size.',

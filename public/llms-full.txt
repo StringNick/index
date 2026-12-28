@@ -19,7 +19,7 @@
   - `EXT_HOST_API_SIZE = 496` bytes (1.0: 440B, 1.1: 464B, 1.2–1.3: 480B, 1.4: 488B, 1.5: 496B)
 - **Zero-copy EventRing (`pkg/core_wire`, `pkg/ffi_shims`)**: `EVENT_RING_BYTES = 262144` (256 KiB); `ShmEventRing.ring_doorbell()` returns `1i32` (rung/queued), `0i32` (closed peer), `-1i32` (invalid handle).
 - **C ABI Shared Library (`pkg/root_abi`)**: `libzrowui.dylib` (~4.5 MB), `120` `@export` functions (incl. `zrowui_platform_request/cancel/poll/take`, `zrowui_window_*`, `zrowui_gpu_backend_set`), real macOS shims (`servicesBuilt = 0x3ea9f`), runtime prefix `zrowui_brt_*` (`--rt-prefix zrowui_brt`), `zr_abi_*` generational handle shims.
-- **Wave 6/7 Runtime Milestones**: Live macOS native window `--gui-smoke` (`NSWindow` + `CAMetalLayer` + Retina `2.0x` + `NSTextInputClient` IME), embedded prebuilt Metal `.metallib` (`ZRMTLLB\0` + 18 builtin effects), full Vulkan image batches + FX6a, multi-frame APNG + Animated WebP, and pure-Blood `>8 MiB` RFC 8878 Zstd `--patch-from` encoder (`window_log <= 27`).
+- **Wave 6/7 Runtime Milestones**: Live macOS native window `--gui-smoke` (`NSWindow` + `CAMetalLayer` + Retina `2.0x` + `NSTextInputClient` IME), embedded prebuilt Metal `.metallib` (`ZRMTLLB\0` + 23 builtin effects), full Vulkan image batches + FX6a, multi-frame APNG + Animated WebP, and pure-Blood `>8 MiB` RFC 8878 Zstd `--patch-from` encoder (`window_log <= 27`).
 - **Single Source of Truth Codegen & Plugin SDK**: `zrowui codegen --out-dir <DIR>` emits TypeScript, C11, GLSL, Metal, and WGSL directly from `zrowui_abi` + `zrowui_vulkan_gen`. `zrowui ext-init` / `ext-codegen --target ts|c|all` scaffolds pure-Blood Extension ABI `1.5` plugins and emits modular Bun/Solid + C11 bindings (no Blisk AOT target yet).
 
 ### Three Execution Modes
@@ -103,7 +103,7 @@ Virtual clock freezes at `seed`, steps by `1e9 / fps` ns, and verifies bit-ident
 - `pkg/render_raster` (`zrowui_render_raster`): atlas, batching, culling, masking
 - `pkg/render` (`zrowui_render`): `TextContext`, paint pipeline, canvas paint, animation, attached budgets
 - `pkg/gpu_core` (`zrowui_gpu_core`): backend-agnostic GPU types & `FrameTimes` / `GpuError`
-- `pkg/gpu_metal` (`zrowui_gpu_metal`): Apple Silicon Metal backend (`MetalC`, `MetalShadersC`, embedded `ZRMTLLB\0` `.metallib` + 18 builtin effects, offscreen + native `CAMetalLayer`)
+- `pkg/gpu_metal` (`zrowui_gpu_metal`): Apple Silicon Metal backend (`MetalC`, `MetalShadersC`, embedded `ZRMTLLB\0` `.metallib` + 23 builtin effects, offscreen + native `CAMetalLayer`)
 - `pkg/gpu_vulkan` (`zrowui_gpu_vulkan`): Vulkan backend (`dlopen` loader bridge `vk_dl_bridge.c`, embedded SPIR-V `vk_spv_embed.c`, full image batches + FX6a, Android/Linux surfaces)
 - `pkg/gpu_webgl2` (`zrowui_gpu_webgl2`): WebGL2 atlas/sink/types for WASM32
 
@@ -567,6 +567,7 @@ pub fn view_json_encode<Msg>(title: str, tree: View<Msg>) -> str
 - `.link_at(x: f32, y: f32)`: The link drawn at a window point, empty when there is none.
 - `.cursor_kind()`: The cursor for where the pointer is, in the numbers of `ZROWUI_CURSOR_*`: what the nodes ask for, else a hand over a link and an I-beam over text that can be selected.
 - `.feed(ev: HostInput)`: Feeds one host event through the engine.
+- `.take_wheel(id: str, ev: HostInput)`: Before `feed`, ask whether the app should move the list with test id `id`.
 - `.note_wheel()`: For an app that moves a list itself when the wheel turns, instead of giving the event to `feed`: call it with every such event, or the rows that pass under the pointer light up one after the other.
 - `.wheel_taken()`: Whether the last wheel given to `feed` moved a scroll area or a pan-zoom area.
 - `.next_delivery()`: The next message with what happened, `.None` when nothing is left.
@@ -706,7 +707,7 @@ pub fn HotReloader.reload_if_changed<S: std.Json>(mut r: HotReloader, state: S) 
 ```blood
 // shot.blood
 pub const DEFAULT_FONTS_DIR: str
-pub enum HarnessError { RenderFailed, GpuUnavailable, EncodeFailed, DecodeFailed, IoFailed, SizeMismatch, InvalidInput, UnknownScene, JsonFailed }
+pub enum HarnessError { RenderFailed, GpuUnavailable, EncodeFailed, DecodeFailed, IoFailed, SizeMismatch, InvalidInput, UnknownScene, JsonFailed, NoFonts }
 pub fn make_text_ctx(fonts_dir: str) -> TextContext needs { HbC, std.sys.Fs } fails { HarnessError }
 pub fn make_default_text_ctx() -> TextContext needs { HbC, std.sys.Fs } fails { HarnessError }
 pub fn capture_shot(mut e: zrowui_engine.EngineContext, win: Handle, w_px: u32, h_px: u32, scale: f32, clear: AnimColor) -> ShotResult needs { HbC, MetalC, MetalShadersC } fails { HarnessError }

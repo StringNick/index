@@ -4,19 +4,19 @@ zrowui Upgrade Index
 This file tracks release-to-release upgrade guides for downstream Blood consumers
 of `zrowui`. Per-version guides live under `upgrades/vX.Y.Z.txt` (newest first).
 
-Latest Release: v0.2.1
+Latest Release: v0.2.2
 ----------------------
-Version: v0.2.1
-From: v0.2.0
+Version: v0.2.2
+From: v0.2.1
 Blood Toolchain: 0.0.25
 ABI Hashes: ABI_HASH = 0x9dd9a725 (unchanged), EXT_ABI_HASH = 0x0f18d535 (unchanged)
-Full Guide: upgrades/v0.2.1.txt
+Full Guide: upgrades/v0.2.2.txt
 
-Repairs a crash of v0.2.0 in apps with many text sizes. Needs Blood 0.0.25. Breaking: a type parameter `State` that you hand to a runner
-needs `std.Storable`.
+Opens a window on Linux (Wayland) and on Windows 11, and repairs lost frames there. No change of the API is needed. On Linux the build
+needs the headers of the C++ library.
 
 Quick Remote Install (Blood 0.0.25):
-  blood pkg add github:zrowdev/zrowui@v0.2.1 --name zrowui_ui --path pkg/zrowui_ui --allow-ffi
+  blood pkg add github:zrowdev/zrowui@v0.2.2 --name zrowui_ui --path pkg/zrowui_ui --allow-ffi
   blood pkg lock
 
 Agent Skills & Docs:
@@ -32,5 +32,6 @@ Notes:
 
 Earlier Releases
 ----------------
+- v0.2.1 (repairs a crash, needs Blood 0.0.25): upgrades/v0.2.1.txt
 - v0.2.0 (packed Style, less work for every frame): upgrades/v0.2.0.txt
 - v0.1.0 (first tagged release): upgrades/v0.1.0.txt
