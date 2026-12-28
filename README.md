@@ -11,7 +11,7 @@ Landing page and documentation of `zrowui`. The engine itself is in the reposito
   - `speed.ts`: the measured numbers. `hello.blood` is a copy of `zrowui/app/hello_demo/main.blood`.
 - `src/wasm/webgl2-effects.ts`, `frame-effects.ts`: effects, pictures and shaders of the application on the web. The frame comes as words packed by `zrowui/pkg/wasm_runtime/frame_effects.blood`; change both and their version together.
 - `src/wasm/host.ts`: the host of a module. It asks for a frame only when the module wants one, sleeps otherwise, and holds everything while the window is out of sight, the tab is hidden or the visitor paused it. `unload()` frees the instance.
-- `src/landing/measured.json`: download sizes shown on the page, written by `bun run measure:wasm`. The comparison with other engines is in `src/compare/results.json`.
+- `src/landing/measured.json`: download sizes shown on the page, written by `bun run measure:wasm`. The comparison with other engines is in `src/compare/results.json`, written by `bun run gen:compare <folder> <commit> <version>` from the `starts.json` and `frames.json` of the runner (`zrowui/app/compare_bench`).
 - `/docs/` (`docs/index.html`, `src/docs/`): the documentation. Its text is `public/docs/docs.json`, generated from the Blood sources; it is shaped only when a page is drawn. No shaders, nothing moves.
   - `content.ts`: what is written by hand: the groups and the order of the pages, their short names, a line about each, and the types to start with. A guide that is new in `docs.json` appears under "More" until it has a place here.
   - `page-start.ts` (overview, quickstart), `page-tools.ts` (guides, commands, platforms, cues, shaders, upgrades), `page-reference.ts` (packages and types). `write.ts` chooses among them. `about.ts` has the title and the description of every page.
@@ -101,7 +101,7 @@ Re-render the promo and the clips from `zrowui` (macOS, Metal). The film shows t
 export PATH="$HOME/.blood/bin:$PATH"; MEDIA="$PWD/public/media"
 cd ../zrowui
 blood build app/showcase_reel -o /tmp/reel && blood build app/promo_film -o /tmp/film
-/tmp/film --reel /tmp/reel --social --scale 1 --out "$MEDIA/promo.mp4" --out "$MEDIA/promo.webm"
+/tmp/film --reel /tmp/reel --social --scale 1 --fps 30 --out "$MEDIA/promo.mp4" --out "$MEDIA/promo.webm"
 /tmp/film --film agent --reel /tmp/reel --scale 1.5 --fps 60 --out "$MEDIA/agent.mp4" --out "$MEDIA/agent.webm"
 ```
 
