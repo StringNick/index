@@ -14,10 +14,6 @@ const LONGEST_S = 1.6;
 const FADE_S = 0.003;
 const SWEEP_EVERY = 32;
 
-const GLASS = 2.76;
-const SILK = 2.34;
-const WOOD = 1.82;
-
 const HOVER_EVERY_MS = 28;
 const SAME_EVERY_MS = 40;
 const RUSH_MS = 65;
@@ -82,131 +78,76 @@ function tone(at: number, gain: number, freq: number, attack: number, decay: num
   };
 }
 
-function breath(
-  voice: 'band' | 'low',
-  at: number,
-  gain: number,
-  freq: number,
-  q: number,
-  attack: number,
-  decay: number,
-): Tick {
-  return { ...tone(at, gain, freq, attack, decay), voice, q };
-}
-
 function glide(t: Tick, to: number, time: number): Tick {
   return { ...t, glideTo: to, glideTime: time };
 }
 
-function tri(t: Tick): Tick {
-  return { ...t, voice: 'triangle' };
+/** Wood under a finger: its pitch gives way by a sixth while it dies. */
+function knock(at: number, gain: number, freq: number, time: number): Tick {
+  return { ...glide(tone(at, gain, freq, 0.001, time), freq * 0.84, time * 0.5), voice: 'struck', ratio: 1.47, index: 1.3 };
 }
 
-function dropOf(gain: number, from: number, to: number, time: number, attack: number, decay: number): Tick {
-  return { ...glide(tone(0, gain, from, attack, decay), to, time), soft: true };
+/** The dust of a touch. */
+function dust(at: number, gain: number, freq: number, time: number): Tick {
+  return { ...tone(at, gain, freq, 0.001, time), voice: 'band', q: 0.9 };
 }
 
-function air(gain: number, from: number, to: number, q: number, attack: number, decay: number): Tick {
-  return { ...glide(breath('band', 0, gain, from, q, attack, decay), to, attack + decay), soft: true };
+/** A small bell that rings on. */
+function bell(at: number, gain: number, freq: number, time: number): Tick {
+  return { ...tone(at, gain, freq, 0.003, time), voice: 'struck', soft: true, ratio: 4, index: 0.22 };
 }
 
-function struck(
-  at: number,
-  gain: number,
-  from: number,
-  to: number,
-  ratio: number,
-  index: number,
-  time: number,
-): Tick {
-  return { ...glide(tone(at, gain, from, 0.002, time), to, time), voice: 'struck', soft: true, ratio, index };
+/** Air that is moved from one place to another. */
+function air(at: number, gain: number, from: number, to: number, rise: number, time: number): Tick {
+  return { ...glide(tone(at, gain, from, rise, time), to, rise + time), voice: 'band', soft: true, q: 1.1 };
 }
 
-function dry(ticks: Tick[]): Sound {
-  return { ticks, shimmer: null };
-}
+const dry = (ticks: Tick[]): Sound => ({ ticks, shimmer: null });
+const smallRoom = (ticks: Tick[]): Sound => ({ ticks, shimmer: { delay: 0.031, feedback: 0.28, wet: 0.14, lowpass: 3000 } });
+const hall = (ticks: Tick[]): Sound => ({ ticks, shimmer: { delay: 0.087, feedback: 0.4, wet: 0.22, lowpass: 2600 } });
 
-function wet(ticks: Tick[], delay: number, feedback: number, level: number, lowpass: number): Sound {
-  return { ticks, shimmer: { delay, feedback, wet: level, lowpass } };
-}
+const D4 = 293.66;
+const A4 = 440;
+const D5 = 587.33;
+const E5 = 659.26;
+const FS5 = 739.99;
+const A5 = 880;
+const B5 = 987.77;
+const D6 = 1174.66;
+const E6 = 1318.51;
+const FS6 = 1479.98;
+const A6 = 1760;
 
+/** The same table as in `pkg/feel/sound.blood` of zrowui. */
 const SOUNDS: Record<string, Sound> = {
-  chime: wet([tone(0, 0.36, 1046.5, 0.006, 0.226), tone(0.09, 0.32, 1568.0, 0.006, 0.266)], 0.12, 0.25, 0.18, 4000),
-  sparkle: wet(
-    [
-      tone(0, 0.18, 1760, 0.003, 0.093),
-      tone(0.045, 0.16, 2217, 0.003, 0.093),
-      tone(0.09, 0.152, 2637, 0.003, 0.103),
-      tone(0.135, 0.128, 3520, 0.003, 0.123),
-    ],
-    0.07,
-    0.35,
-    0.22,
-    6000,
-  ),
-  droplet: wet([glide(tone(0, 0.3, 1200, 0.004, 0.204), 550, 0.14)], 0.09, 0.2, 0.15, 3000),
-  bloom: wet([tone(0, 0.24, 528, 0.06, 0.38), tone(0, 0.2, 531.67, 0.06, 0.4)], 0.15, 0.2, 0.12, 2500),
-  whisper: dry([breath('low', 0, 0.16, 1600, 0.7, 0.025, 0.155), glide(tone(0.01, 0.1, 880, 0.012, 0.152), 660, 0.14)]),
-  tick: dry([breath('band', 0, 0.56, 5400, 1.8, 0.001, 0.019), tone(0, 0.072, 2600, 0.001, 0.013)]),
-  press: dry([breath('band', 0, 0.52, 1700, 1.4, 0.001, 0.021)]),
-  release: dry([breath('band', 0, 0.48, 4600, 1.8, 0.001, 0.017), tone(0.006, 0.08, 3200, 0.001, 0.051)]),
-  toggle: dry([breath('band', 0, 0.48, 2200, 1.6, 0.001, 0.017), breath('band', 0.024, 0.4, 3800, 1.6, 0.001, 0.021)]),
-  success: wet(
-    [tone(0, 0.24, 880, 0.004, 0.094), tone(0.06, 0.24, 1108.73, 0.004, 0.104), tone(0.12, 0.28, 1318.51, 0.004, 0.184)],
-    0.1,
-    0.22,
-    0.16,
-    4500,
-  ),
-  error: dry([
-    breath('band', 0, 0.52, 850, 1.1, 0.001, 0.036),
-    tri(tone(0.025, 0.18, 440, 0.004, 0.094)),
-    tri(tone(0.1, 0.16, 349.23, 0.004, 0.144)),
-  ]),
-  page: dry([
-    breath('low', 0, 0.44, 1800, 0.7, 0.006, 0.086),
-    breath('band', 0.04, 0.32, 4200, 1.2, 0.004, 0.069),
-    tone(0.075, 0.08, 2400, 0.002, 0.047),
-  ]),
-  loading: wet([breath('low', 0, 0.14, 1400, 0.6, 0.035, 0.175), glide(tone(0, 0.2, 420, 0.025, 0.205), 630, 0.18)], 0.11, 0.18, 0.12, 2800),
-  ready: wet(
-    [
-      breath('band', 0, 0.44, 3600, 1.8, 0.001, 0.021),
-      tri(glide(tone(0.012, 0.22, 330, 0.004, 0.164), 660, 0.12)),
-      tone(0.13, 0.24, 990, 0.004, 0.224),
-    ],
-    0.1,
-    0.16,
-    0.1,
-    4200,
-  ),
-  pulse: dry([breath('band', 0, 0.32, 2600, 2.4, 0.001, 0.023), tri(glide(tone(0, 0.22, 620, 0.002, 0.087), 1240, 0.07))]),
-  scan: wet([tone(0, 0.2, 740, 0.002, 0.057), tone(0.045, 0.18, 1110, 0.002, 0.057), tone(0.09, 0.16, 1665, 0.002, 0.072)], 0.065, 0.16, 0.1, 4200),
-  arrival: wet(
-    [
-      breath('low', 0, 0.14, 900, 0.8, 0.05, 0.29),
-      glide(tone(0, 0.22, 220, 0.04, 0.38), 440, 0.32),
-      tone(0.12, 0.16, 659.25, 0.045, 0.365),
-      tone(0.19, 0.128, 987.77, 0.045, 0.385),
-    ],
-    0.16,
-    0.28,
-    0.18,
-    3200,
-  ),
-  open: dry([air(0.07, 2100, 3400, 1.0, 0.003, 0.038), struck(0, 0.12, 440, 659.25, SILK, 0.65, 0.075)]),
-  close: dry([air(0.065, 2800, 1600, 1.0, 0.003, 0.032), struck(0, 0.11, 659.25, 440, SILK, 0.58, 0.068)]),
-  on: dry([air(0.1, 1800, 3400, 1.0, 0.002, 0.022), dropOf(0.09, 440, 700, 0.04, 0.002, 0.06)]),
-  off: dry([air(0.1, 3400, 1600, 1.0, 0.002, 0.022), dropOf(0.09, 700, 340, 0.04, 0.002, 0.06)]),
-  up: dry([air(0.11, 4000, 0, 1.4, 0.001, 0.014), dropOf(0.11, 440, 587.33, 0.03, 0.001, 0.038)]),
-  down: dry([air(0.11, 2400, 0, 1.4, 0.001, 0.014), dropOf(0.11, 587.33, 440, 0.03, 0.001, 0.038)]),
-  note: dry([air(0.05, 3200, 2200, 1.3, 0.001, 0.01), struck(0, 0.12, 622.25, 622.25, GLASS, 0.5, 0.05)]),
-  put: dry([air(0.12, 3400, 0, 1.4, 0.001, 0.018), struck(0, 0.13, 523.25, 523.25, GLASS, 1.0, 0.042)]),
-  deny: dry([
-    air(0.11, 1300, 0, 1.2, 0.001, 0.022),
-    struck(0, 0.12, 220, 196, WOOD, 0.95, 0.045),
-    struck(0.038, 0.1, 196, 174.61, WOOD, 0.85, 0.05),
-  ]),
+  graze: dry([dust(0, 0.5, 3400, 0.014), tone(0, 0.16, A6, 0.001, 0.018)]),
+  'tap-in': dry([knock(0, 0.6, D4, 0.045), dust(0, 0.22, 1900, 0.009)]),
+  'tap-out': dry([knock(0, 0.5, A4, 0.032), dust(0, 0.2, 3000, 0.007)]),
+  dull: dry([knock(0, 0.6, 147, 0.05), knock(0.075, 0.4, 131, 0.06)]),
+  peg: dry([knock(0, 0.5, A4, 0.03), tone(0.004, 0.2, A5, 0.002, 0.05)]),
+  'latch-on': dry([knock(0, 0.5, A4, 0.026), tone(0.034, 0.42, D6, 0.002, 0.075)]),
+  'latch-off': dry([knock(0, 0.5, A4, 0.026), tone(0.034, 0.42, D5, 0.002, 0.075)]),
+  'step-up': dry([glide(tone(0, 0.4, A5, 0.002, 0.055), D6, 0.03)]),
+  'step-down': dry([glide(tone(0, 0.4, A5, 0.002, 0.055), FS5, 0.03)]),
+  land: smallRoom([knock(0, 0.65, 220, 0.07), dust(0, 0.25, 1200, 0.016)]),
+  note: dry([tone(0, 0.45, D5, 0.002, 0.07), tone(0, 0.1, D6, 0.002, 0.03)]),
+  'fan-out': dry([air(0, 0.3, 900, 2600, 0.02, 0.05), tone(0.012, 0.18, E6, 0.008, 0.06)]),
+  'fan-in': dry([air(0, 0.3, 2400, 800, 0.012, 0.045), tone(0.006, 0.18, B5, 0.006, 0.05)]),
+  'lid-up': smallRoom([air(0, 0.34, 420, 1900, 0.05, 0.07), glide(tone(0.03, 0.26, D5, 0.02, 0.13), A5, 0.09)]),
+  'lid-down': smallRoom([air(0, 0.3, 1700, 380, 0.02, 0.06), glide(tone(0, 0.24, A5, 0.012, 0.11), D5, 0.08)]),
+  brush: dry([air(0, 0.4, 1500, 2900, 0.035, 0.05)]),
+  leaf: dry([air(0, 0.4, 2900, 1300, 0.012, 0.035), air(0.055, 0.28, 1700, 3300, 0.01, 0.03)]),
+  seek: smallRoom([air(0, 0.3, 700, 3200, 0.06, 0.06), tone(0.05, 0.2, B5, 0.01, 0.09), tone(0.1, 0.2, E6, 0.008, 0.1)]),
+  away: smallRoom([air(0, 0.42, 600, 3600, 0.03, 0.06), glide(tone(0, 0.34, A4, 0.004, 0.13), A5, 0.1)]),
+  nod: smallRoom([bell(0, 0.36, D5, 0.06), bell(0.07, 0.3, A5, 0.09)]),
+  start: smallRoom([bell(0, 0.26, A4, 0.07), bell(0.08, 0.28, D5, 0.07), bell(0.16, 0.3, E5, 0.1)]),
+  twin: smallRoom([bell(0, 0.3, FS6, 0.045), bell(0.052, 0.3, FS6, 0.07)]),
+  welcome: hall([bell(0, 0.3, D5, 0.12), bell(0.06, 0.26, FS5, 0.12), bell(0.12, 0.28, A5, 0.17)]),
+  farewell: smallRoom([bell(0, 0.28, A5, 0.07), bell(0.07, 0.28, E5, 0.1)]),
+  word: hall([bell(0, 0.34, B5, 0.14), bell(0.11, 0.26, FS5, 0.2)]),
+  done: hall([bell(0, 0.3, A4, 0.15), bell(0.09, 0.3, E5, 0.15), bell(0.18, 0.36, A5, 0.26)]),
+  ask: hall([bell(0, 0.34, E5, 0.14), bell(0.13, 0.36, B5, 0.24), bell(0.13, 0.12, E6, 0.2)]),
+  trouble: smallRoom([bell(0, 0.4, 233.08, 0.16), bell(0, 0.3, 246.94, 0.16), bell(0.17, 0.44, 185, 0.24)]),
 };
 
 function makeCue(
@@ -239,36 +180,36 @@ const MINIMAL_BLOCKED = new Set([
 
 function lookupCue(name: string): CueDef | null {
   switch (name) {
-    case 'hover': return makeCue('hover', 'tick', 1.0, -38, 3, false);
-    case 'hover-any': return makeCue('hover', 'tick', 0.84, -42, 3, false);
-    case 'step': return makeCue('control', 'tick', 1.0, -33, 3, true);
-    case 'press': return makeCue('control', 'press', 1.0, -29, 3, true);
-    case 'release': return makeCue('control', 'release', 1.0, -29, 3, true);
-    case 'dead': return makeCue('control', 'deny', 1.0, -33, 1, false);
-    case 'pick': return makeCue('control', 'toggle', 1.0, -27, 3, true);
-    case 'switch-on': return makeCue('control', 'on', 1.0, -25, 3, true);
-    case 'switch-off': return makeCue('control', 'off', 1.0, -26, 3, true);
-    case 'up': return makeCue('control', 'up', 1.0, -27, 3, true);
-    case 'down': return makeCue('control', 'down', 1.0, -27, 3, true);
-    case 'unfold': return makeCue('control', 'bloom', 1.8, -34, 3, true);
-    case 'fold': return makeCue('control', 'droplet', 1.35, -34, 3, true);
-    case 'layer-open': return makeCue('control', 'open', 1.0, -28, 1, false);
-    case 'layer-close': return makeCue('control', 'close', 1.0, -30, 1, false);
-    case 'card': return makeCue('hover', 'whisper', 1.0, -38, 1, false);
-    case 'page': return makeCue('control', 'page', 1.0, -30, 1, false);
-    case 'arrive': return makeCue('control', 'arrival', 1.0, -28, 1, false);
-    case 'leave': return makeCue('control', 'droplet', 0.8, -31, 1, false);
-    case 'find': return makeCue('control', 'scan', 1.0, -30, 1, false);
-    case 'send': return makeCue('control', 'pulse', 1.0, -23, 1, false);
-    case 'confirm': return makeCue('control', 'pulse', 0.8, -26, 1, false);
-    case 'begin': return makeCue('control', 'loading', 1.0, -29, 1, false);
-    case 'copied': return makeCue('control', 'sparkle', 1.0, -31, 1, false);
-    case 'lift': return makeCue('control', 'press', 1.35, -29, 1, false);
-    case 'drop': return makeCue('control', 'put', 1.0, -25, 1, false);
-    case 'finished': return makeCue('notice', 'ready', 1.0, -20, 1, false);
-    case 'needs-input': return makeCue('notice', 'chime', 1.0, -18, 1, false);
-    case 'failure': return makeCue('notice', 'error', 1.0, -20, 1, false);
-    case 'notification': return makeCue('notice', 'success', 1.0, -23, 1, false);
+    case 'hover': return makeCue('hover', 'graze', 1, -38, 3, false);
+    case 'hover-any': return makeCue('hover', 'graze', 0.84, -42, 3, false);
+    case 'step': return makeCue('control', 'graze', 1, -33, 3, true);
+    case 'press': return makeCue('control', 'tap-in', 1, -29, 3, true);
+    case 'release': return makeCue('control', 'tap-out', 1, -29, 3, true);
+    case 'dead': return makeCue('control', 'dull', 1, -33, 1, false);
+    case 'pick': return makeCue('control', 'peg', 1, -27, 3, true);
+    case 'switch-on': return makeCue('control', 'latch-on', 1, -25, 3, true);
+    case 'switch-off': return makeCue('control', 'latch-off', 1, -26, 3, true);
+    case 'up': return makeCue('control', 'step-up', 1, -27, 3, true);
+    case 'down': return makeCue('control', 'step-down', 1, -27, 3, true);
+    case 'unfold': return makeCue('control', 'fan-out', 1, -34, 3, true);
+    case 'fold': return makeCue('control', 'fan-in', 1, -34, 3, true);
+    case 'layer-open': return makeCue('control', 'lid-up', 1, -28, 1, false);
+    case 'layer-close': return makeCue('control', 'lid-down', 1, -30, 1, false);
+    case 'card': return makeCue('hover', 'brush', 1, -38, 1, false);
+    case 'page': return makeCue('control', 'leaf', 1, -30, 1, false);
+    case 'arrive': return makeCue('control', 'welcome', 1, -28, 1, false);
+    case 'leave': return makeCue('control', 'farewell', 1, -31, 1, false);
+    case 'find': return makeCue('control', 'seek', 1, -30, 1, false);
+    case 'send': return makeCue('control', 'away', 1, -23, 1, false);
+    case 'confirm': return makeCue('control', 'nod', 1, -26, 1, false);
+    case 'begin': return makeCue('control', 'start', 1, -29, 1, false);
+    case 'copied': return makeCue('control', 'twin', 1, -31, 1, false);
+    case 'lift': return makeCue('control', 'tap-in', 1.35, -29, 1, false);
+    case 'drop': return makeCue('control', 'land', 1, -25, 1, false);
+    case 'finished': return makeCue('notice', 'done', 1, -20, 1, false);
+    case 'needs-input': return makeCue('notice', 'ask', 1, -18, 1, false);
+    case 'failure': return makeCue('notice', 'trouble', 1, -20, 1, false);
+    case 'notification': return makeCue('notice', 'word', 1, -23, 1, false);
     default: {
       if (name.startsWith('note:') && name.length === 6) {
         const idx = name.charCodeAt(5) - 48;
