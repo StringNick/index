@@ -40,7 +40,7 @@ function buildHero(given: HTMLElement | null): HTMLElement {
     el(
       'p',
       'hero-lead',
-      'Build any interface in one language and draw it on the GPU. A whole native app is 6.1 MiB, and it draws nothing while nothing changes.',
+      'Build any interface in one language and draw it on the GPU. A whole native app is 6.0 MiB, and it draws nothing while nothing changes.',
     ),
     el('div', 'hero-actions', tryIt, REPO_IS_PUBLIC ? command(INSTALL) : link('#start', 'Install it', 'hero-docs')),
   );
