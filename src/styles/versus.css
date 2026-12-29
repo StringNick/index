@@ -1,4 +1,4 @@
-/* The table with one column for each engine, in the landing and in /compare/. */
+/* The table with one column for each engine, in the landing and in /compare/. `--sides` is the number of columns. */
 .versus {
   width: 100%;
   border-collapse: collapse;
@@ -36,6 +36,15 @@
   font-weight: 700;
 }
 
+/* The lowest and the highest run, under the median. */
+.versus-range {
+  display: block;
+  color: var(--quiet);
+  font-size: 13px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
 .only-read {
   position: absolute;
   width: 1px;
@@ -50,7 +59,7 @@
   .versus :is(thead, tbody, tr, th, td) { display: block; }
   .versus tr {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--sides, 4), minmax(0, 1fr));
     gap: 4px 8px;
     padding: 12px 0;
     border-top: 1px solid var(--hair);
@@ -60,4 +69,5 @@
   .versus :is(th, td) { padding: 0; border: 0; }
   .versus tbody th { grid-column: 1 / -1; }
   .versus thead th { font-size: 14px; }
+  .versus-range { font-size: 12px; line-height: 1.35; white-space: normal; text-wrap: balance; }
 }

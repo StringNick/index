@@ -1,0 +1,287 @@
+{
+ "date": "2026-12-29",
+ "device": {
+  "model": "25098PN5AC",
+  "android": "17",
+  "chip": "SM8850",
+  "display": "1220x2656"
+ },
+ "versions": {
+  "zrowui": "0.3.0",
+  "commit": "ba79ea2",
+  "expo": "58.1.5",
+  "react-native": "0.88.2",
+  "react": "19.3.0",
+  "@shopify/flash-list": "2.3.2",
+  "react-native-reanimated": "4.7.1"
+ },
+ "repeated": 0,
+ "rows": {
+  "Ordinary start, from the start command: the page can be recognised": {
+   "zrowui": {
+    "median": 167,
+    "low": 152,
+    "high": 180,
+    "runs": 10
+   },
+   "expo": {
+    "median": 248.5,
+    "low": 225,
+    "high": 265,
+    "runs": 10
+   }
+  },
+  "Ordinary start, from the start command: the page is complete and rests": {
+   "zrowui": {
+    "median": 667,
+    "low": 652,
+    "high": 689,
+    "runs": 10
+   },
+   "expo": {
+    "median": 673.5,
+    "low": 659,
+    "high": 706,
+    "runs": 10
+   }
+  },
+  "Start with cleared data, from the start command: the page can be recognised": {
+   "zrowui": {
+    "median": 180,
+    "low": 170,
+    "high": 201,
+    "runs": 5
+   },
+   "expo": {
+    "median": 252,
+    "low": 244,
+    "high": 296,
+    "runs": 5
+   }
+  },
+  "Start with cleared data, from the start command: the page is complete and rests": {
+   "zrowui": {
+    "median": 662,
+    "low": 657,
+    "high": 692,
+    "runs": 5
+   },
+   "expo": {
+    "median": 651,
+    "low": 644,
+    "high": 661,
+    "runs": 5
+   }
+  },
+  "10,000 rows, thrown, at 120 Hz: late frames": {
+   "zrowui": {
+    "median": 0,
+    "low": 0,
+    "high": 0.09,
+    "runs": 5
+   },
+   "expo": {
+    "median": 0.43,
+    "low": 0.26,
+    "high": 0.51,
+    "runs": 5
+   }
+  },
+  "10,000 rows, thrown, at 120 Hz: longest gap between two frames": {
+   "zrowui": {
+    "median": 8.3,
+    "low": 8.3,
+    "high": 16.6,
+    "runs": 5
+   },
+   "expo": {
+    "median": 16.6,
+    "low": 16.6,
+    "high": 16.6,
+    "runs": 5
+   }
+  },
+  "10,000 rows, thrown, at 120 Hz: CPU time per second": {
+   "zrowui": {
+    "median": 247.9,
+    "low": 240.9,
+    "high": 250.8,
+    "runs": 5
+   },
+   "expo": {
+    "median": 518.3,
+    "low": 507.8,
+    "high": 553.6,
+    "runs": 5
+   }
+  },
+  "streamed answer, at 120 Hz: gaps of more than 50 ms": {
+   "zrowui": {
+    "median": 0,
+    "low": 0,
+    "high": 0,
+    "runs": 5
+   },
+   "expo": {
+    "median": 0,
+    "low": 0,
+    "high": 0,
+    "runs": 5
+   }
+  },
+  "streamed answer, at 120 Hz: CPU time per second": {
+   "zrowui": {
+    "median": 238,
+    "low": 237,
+    "high": 246.3,
+    "runs": 5
+   },
+   "expo": {
+    "median": 368.2,
+    "low": 365.1,
+    "high": 390.2,
+    "runs": 5
+   }
+  },
+  "60 moving cards, at 120 Hz: late frames": {
+   "zrowui": {
+    "median": 0,
+    "low": 0,
+    "high": 0,
+    "runs": 5
+   },
+   "expo": {
+    "median": 0,
+    "low": 0,
+    "high": 0,
+    "runs": 5
+   }
+  },
+  "60 moving cards, at 120 Hz: longest gap between two frames": {
+   "zrowui": {
+    "median": 8.3,
+    "low": 8.3,
+    "high": 8.5,
+    "runs": 5
+   },
+   "expo": {
+    "median": 8.5,
+    "low": 8.3,
+    "high": 8.5,
+    "runs": 5
+   }
+  },
+  "60 moving cards, at 120 Hz: CPU time per second": {
+   "zrowui": {
+    "median": 278.4,
+    "low": 273.9,
+    "high": 282.9,
+    "runs": 5
+   },
+   "expo": {
+    "median": 859.7,
+    "low": 853.6,
+    "high": 874,
+    "runs": 5
+   }
+  },
+  "60 moving cards, a finger resting on the glass, at 120 Hz: late frames": {
+   "zrowui": {
+    "median": 0,
+    "low": 0,
+    "high": 0,
+    "runs": 5
+   },
+   "expo": {
+    "median": 0,
+    "low": 0,
+    "high": 0.09,
+    "runs": 5
+   }
+  },
+  "60 moving cards, a finger resting on the glass, at 120 Hz: longest gap between two frames": {
+   "zrowui": {
+    "median": 8.3,
+    "low": 8.3,
+    "high": 8.6,
+    "runs": 5
+   },
+   "expo": {
+    "median": 8.3,
+    "low": 8.3,
+    "high": 16.6,
+    "runs": 5
+   }
+  },
+  "60 moving cards, a finger resting on the glass, at 120 Hz: CPU time per second": {
+   "zrowui": {
+    "median": 387.6,
+    "low": 383.5,
+    "high": 397.4,
+    "runs": 5
+   },
+   "expo": {
+    "median": 908.5,
+    "low": 893.2,
+    "high": 911.7,
+    "runs": 5
+   }
+  },
+  "10,000 rows, thrown: film pictures with a place not drawn yet": {
+   "zrowui": {
+    "median": 0,
+    "low": 0,
+    "high": 0,
+    "runs": 5
+   },
+   "expo": {
+    "median": 0,
+    "low": 0,
+    "high": 0,
+    "runs": 5
+   }
+  },
+  "Memory 6 s after the start (PSS)": {
+   "zrowui": {
+    "median": 67.2,
+    "low": 67.1,
+    "high": 73.6,
+    "runs": 5
+   },
+   "expo": {
+    "median": 95.5,
+    "low": 95,
+    "high": 97.6,
+    "runs": 5
+   }
+  },
+  "Memory after the list (PSS)": {
+   "zrowui": {
+    "median": 61.9,
+    "low": 61.8,
+    "high": 62.1,
+    "runs": 5
+   },
+   "expo": {
+    "median": 134.4,
+    "low": 133.5,
+    "high": 134.9,
+    "runs": 5
+   }
+  },
+  "Size of the APK": {
+   "zrowui": {
+    "median": 7.1,
+    "low": 7.1,
+    "high": 7.1,
+    "runs": 1
+   },
+   "expo": {
+    "median": 25.1,
+    "low": 25.1,
+    "high": 25.1,
+    "runs": 1
+   }
+  }
+ }
+}

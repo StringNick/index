@@ -1,4 +1,4 @@
-import { FILE, FRAME_CPU, REST_CPU, REST_MEMORY, results, START } from '../compare/data';
+import { MAC, results } from '../compare/data';
 import { resultTable } from '../compare/table';
 import { formatBytes, type DemoStudio } from './demo-studio';
 import { el, link, section } from './dom';
@@ -12,7 +12,7 @@ function versus(): HTMLElement {
   return el(
     'article',
     'card card-versus',
-    resultTable('The same scenes in four engines. The best number of a row is marked.', [START, REST_CPU, REST_MEMORY, ...FRAME_CPU, FILE]),
+    resultTable('The same scenes in four engines. The best number of a row is marked.', [MAC.start, MAC.restCpu, MAC.restMemory, ...MAC.frameCpu, MAC.file]),
     el(
       'p',
       'card-foot',

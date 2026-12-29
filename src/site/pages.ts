@@ -45,8 +45,8 @@ export const PAGES: PageMeta[] = [
   },
   {
     path: '/compare/',
-    title: 'Native UI engines compared: zrowui, Rune, NSH and MyGo',
-    description: 'Benchmarks of four native UI engines in Blood, Rust and Go: start, memory and the cost of a frame, same scenes, one Mac. All numbers, also the ones we lose.',
+    title: 'Native UI engines compared: zrowui, Rune, NSH, MyGo, Expo',
+    description: 'Benchmarks of native UI engines on a Mac, on Linux and on an Android phone: start, memory and the cost of a frame. All numbers, also the ones we lose.',
     ...SHARE.compare,
     crumbs: [['Comparison', '/compare/']],
   },

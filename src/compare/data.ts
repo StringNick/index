@@ -1,17 +1,18 @@
-// The numbers of results.json, as the runner of the comparison has written them, and the words around them. The landing shows a few rows.
+// The numbers of the Mac, as the runner of the comparison has written them into results.json, and what every table is made of. The landing
+// shows a few rows. linux.ts and android.ts have the other two machines, so that the landing does not load them.
 import raw from './results.json';
 
 export type EngineId = 'zrowui' | 'rune' | 'nsh' | 'mygo';
 
-interface Series {
+export interface Series {
   median: number;
   low: number;
   high: number;
 }
 
-interface Results {
+export interface Results {
   date: string;
-  versions: { zrowui: string };
+  versions: Record<'zrowui' | 'nsh' | 'mygo', string>;
   machine: { os: string; cpu: string; cpus: number; display: string };
   load: string;
   /** How often the counter was started: a start is one moment, so it needs more of them. */
@@ -23,11 +24,16 @@ interface Results {
   frameworks: Record<EngineId, { size: number; scenes: Record<string, Record<string, Series>> }>;
 }
 
+/** A column of a table. */
+export interface Side {
+  id: string;
+  name: string;
+}
+
 export const results = raw as unknown as Results;
 
-export interface Engine {
+export interface Engine extends Side {
   id: EngineId;
-  name: string;
   url?: string;
   version: string;
   language: string;
@@ -37,7 +43,7 @@ export interface Engine {
 export const ENGINES: Engine[] = [
   { id: 'zrowui', name: 'zrowui', version: results.versions.zrowui, language: 'Blood', draws: 'Its own, on the GPU' },
   { id: 'rune', name: 'Rune', url: 'https://github.com/anomalyco/rune', version: 'a0965e8, 27 Dec 2026', language: 'Rust', draws: 'Its own, on the GPU' },
-  { id: 'nsh', name: 'NSH', url: 'https://github.com/longbridge/nsh', version: '0.11.1', language: 'Rust, or TSX', draws: 'Views of the system, AppKit here' },
+  { id: 'nsh', name: 'NSH', url: 'https://github.com/longbridge/nsh', version: '0.11.1', language: 'Rust, or TSX', draws: 'Views of the system' },
   { id: 'mygo', name: 'MyGo', url: 'https://github.com/egoist/mygo', version: '1.0.0-beta.17', language: 'Go', draws: 'Its own, on the GPU, or a web view' },
 ];
 
@@ -48,45 +54,59 @@ export interface Metric {
   unit: string;
   digits: number;
   better: 'less' | 'more';
-  of(id: EngineId): Series;
+  /** More than this is not better: the screen shows no more. */
+  enough?: number;
+  of(id: string): Series;
 }
 
 const MB = 1e6;
-const series = (scene: string, key: string, by = 1) => (id: EngineId): Series => {
-  const s = results.frameworks[id].scenes[scene][key];
-  return { median: s.median / by, low: s.low / by, high: s.high / by };
-};
-
-const SCENE_NAMES = { list: 'List', grid: 'Grid', document: 'Document', motion: 'Cards', text_zoom: 'Text size', unicode: 'Scripts', stream: 'Chat', reorder: 'Order', glass: 'Glass' } as const;
 const less = 'less' as const;
-const perScene = (key: string, name: string, about: string, unit: string, digits: number, by = 1, better: Metric['better'] = less): Metric[] =>
-  (Object.keys(SCENE_NAMES) as (keyof typeof SCENE_NAMES)[]).map((s) => ({ name: `${SCENE_NAMES[s]}, ${name}`, about, unit, digits, better, of: series(s, key, by) }));
+const SCENE_NAMES = { list: 'List', grid: 'Grid', document: 'Document', motion: 'Cards', text_zoom: 'Text size', unicode: 'Scripts', stream: 'Chat', reorder: 'Order', glass: 'Glass' } as const;
 
-export const START: Metric = { name: 'Start', about: 'From the launch until the window with its first picture is on the screen.', unit: 'ms', digits: 0, better: less, of: series('counter', 'startupMs') };
-export const REST_MEMORY: Metric = { name: 'Memory at rest', about: 'A counter with three buttons, left alone.', unit: 'MB', digits: 1, better: less, of: series('counter', 'idleMemory', MB) };
-export const REST_CPU: Metric = { name: 'Processor at rest', about: 'Work in each second in which nothing happens.', unit: 'ms', digits: 2, better: less, of: series('counter', 'idleCpuMsPerSec') };
-export const FILE: Metric = {
-  name: 'Size of the program',
-  about: 'One file with all ten scenes, built for release and stripped.',
-  unit: 'MB',
-  digits: 1,
-  better: less,
-  of: (id) => {
-    const v = results.frameworks[id].size / MB;
-    return { median: v, low: v, high: v };
-  },
-};
-export const FRAME_CPU = perScene('cpuMsPerFrame', 'processor time a frame', '', 'ms', 2);
-export const FRAME_WORK = perScene('instrPerFrame', 'instructions a frame', '', 'M', 1, 1e6);
-export const PEAK = perScene('peakMemory', 'memory at the peak', '', 'MB', 0, MB);
-export const RATE = perScene('fps', 'frames a second', '', '', 0, 1, 'more');
-export const SLOWEST = perScene('p99Ms', 'one frame in a hundred takes longer than', '', 'ms', 1);
+/** Every measure that a run on a computer has. */
+export function measures(r: Results) {
+  const series = (scene: string, key: string, by = 1) => (id: string): Series => {
+    const s = r.frameworks[id as EngineId].scenes[scene][key];
+    return { median: s.median / by, low: s.low / by, high: s.high / by };
+  };
+  const perScene = (key: string, name: string, unit: string, digits: number, by = 1, better: Metric['better'] = less): Metric[] =>
+    (Object.keys(SCENE_NAMES) as (keyof typeof SCENE_NAMES)[]).map((s) => ({ name: `${SCENE_NAMES[s]}, ${name}`, about: '', unit, digits, better, of: series(s, key, by) }));
+  const start: Metric = { name: 'Start', about: 'From the launch until the window with its first picture is on the screen.', unit: 'ms', digits: 0, better: less, of: series('counter', 'startupMs') };
+  const restMemory: Metric = { name: 'Memory at rest', about: 'A counter with three buttons, left alone.', unit: 'MB', digits: 1, better: less, of: series('counter', 'idleMemory', MB) };
+  const restCpu: Metric = { name: 'Processor at rest', about: 'Work in each second in which nothing happens.', unit: 'ms', digits: 2, better: less, of: series('counter', 'idleCpuMsPerSec') };
+  const file: Metric = {
+    name: 'Size of the program',
+    about: 'One file with all ten scenes, built for release and stripped.',
+    unit: 'MB',
+    digits: 1,
+    better: less,
+    of: (id) => {
+      const v = r.frameworks[id as EngineId].size / MB;
+      return { median: v, low: v, high: v };
+    },
+  };
+  return {
+    series,
+    start,
+    restMemory,
+    restCpu,
+    file,
+    frameCpu: perScene('cpuMsPerFrame', 'processor time a frame', 'ms', 2),
+    frameWork: perScene('instrPerFrame', 'instructions a frame', 'M', 1, 1e6),
+    peak: perScene('peakMemory', 'memory at the peak', 'MB', 0, MB),
+    rate: perScene('fps', 'frames a second', '', 0, 1, 'more'),
+    slowest: perScene('p99Ms', 'one frame in a hundred takes longer than', 'ms', 1),
+    longest: perScene('maxMs', 'the longest frame', 'ms', 1),
+  };
+}
+
+export const MAC = measures(results);
 
 export const show = (m: Metric, v: number): string => v.toFixed(m.digits);
 
-/** The engines with the best number, as it is shown: two that read the same are both best. */
-export function best(m: Metric): Set<EngineId> {
-  const shown = ENGINES.map((e) => Number(show(m, m.of(e.id).median)));
+/** The columns with the best number, as it is shown: two that read the same are both best. */
+export function best(m: Metric, sides: Side[] = ENGINES): Set<string> {
+  const shown = sides.map((e) => Math.min(m.enough ?? Infinity, Number(show(m, m.of(e.id).median))));
   const top = m.better === 'less' ? Math.min(...shown) : Math.max(...shown);
-  return new Set(ENGINES.filter((_, i) => shown[i] === top).map((e) => e.id));
+  return new Set(sides.filter((_, i) => shown[i] === top).map((e) => e.id));
 }
