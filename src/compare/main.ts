@@ -69,7 +69,7 @@ const crashed = new Set(linux.repeated.map((r) => r.split(' ')[0]));
 if (crashed.size !== 1 || !crashed.has('mygo')) throw new Error('the text says that only runs of MyGo were repeated');
 
 const HOW_LINUX = [
-  `All four engines were measured in one go, in five rounds, with zrowui ${linux.versions.zrowui} (commit ba79ea2). The engines take turns within a round.`,
+  `All four engines were measured in one go, in five rounds, with zrowui ${linux.versions.zrowui} shortly before its release (commit ba79ea2). The engines take turns within a round.`,
   'The apps and the ten scenes are those of the Mac, built on this computer for x86_64. NSH draws with GTK 4 here.',
   'The windows are 800 by 600 points on a screen of 1920 by 1080 at 120 Hz that Sway keeps in memory. The graphics card draws it, but no monitor hangs on it.',
   'While a part of a round ran, the processor was held at full speed, and a script wrote down what else worked on the computer. It would have thrown a part away in which other programs used more than 0.3 of a core. That never happened.',

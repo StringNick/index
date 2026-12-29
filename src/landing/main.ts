@@ -99,7 +99,7 @@ function buildShaders(): HTMLElement {
     el(
       'p',
       'fine',
-      'A Blood app draws all five in this page. The same shader text runs on Metal on a Mac. Windows takes its own HLSL text, and Linux and Android do not draw app shaders yet.',
+      'A Blood app draws all five in this page. The same shader text runs on macOS, iOS, Linux and Android: the command zrowui shaders compiles it for each of them before you ship. It writes the HLSL for Windows too, which we have not tried there yet.',
     ),
   );
 }
