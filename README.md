@@ -20,7 +20,7 @@ Landing page and documentation of `zrowui`. The engine itself is in the reposito
   - `search.ts` finds and ranks, `search-box.ts` shows it (`/` or Cmd+K). `symbols.ts` turns names in the text into links.
   - `bar.ts` with `src/styles/docs-frame.css` is the bar at the top and the colours, for a page beside the docs. The body needs the class `page-docs`.
 - `public/wasm/zrowui_demo.wasm`: eight scenes in pure Blood, built from `zrowui/app/web_demo`, the scenes themselves are in `app/showcase`: controls, flex layout, a list of up to 1,000,000 rows, input and vectors, the shader lab (4), the UI kits (5), the style studio (6) and the wall of motions (7). The code beside a kit is the code that runs, copied by `tools/gen_kit_code.py` there.
-- `public/media/`: the promo and the short clips, each as webm, mp4 and a poster. All of them are rendered by `zrowui/app/promo_film` with `pkg/film`. A clip with a `-tall` twin shows that one on a phone.
+- `public/media/`: the promo and the short clips, each as webm, mp4 and a poster. All of them are rendered by `zrowui-promo/film/promo_film` with `pkg/film`. A clip with a `-tall` twin shows that one on a phone.
 - `public/wasm/zrow3_workbench.wasm`: Pure-memory mock desktop workbench built from `zrow3` branch `wasm-demo` (`app/web_demo_wasm`).
 - `public/wasm/zrowui_material.wasm`: the Material 3 gallery of `zrowui-material` (`app/material_web`, the views are in `pkg/material_gallery_views`, the same ones as the native app). It runs on `/material/` in a window and on `/material/full/` in all of the window. Its notices are in `public/material/LICENSES.txt`. The browser draws its text with `public/fonts/roboto-gallery.woff2`.
 - `public/wasm/zrowui_fluidkit.wasm`: the gallery of `zrowui-fluidkit` (`app/web`, the views are in `pkg/gallery`), an independent port of Fluid Functionalism. It runs on `/fluid/` and `/fluid/full/`. Its notices are in `public/fluid/LICENSES.txt`, its text is drawn with `public/fonts/inter-gallery.woff2`.
@@ -112,14 +112,13 @@ export BLOOD_WASM_LD="$(pwd)/scripts/wasm-ld.sh"
 SITE="$PWD"; (cd "$ZROW3" && blood build app/web_demo_wasm --target wasm32-unknown-unknown --emit cdylib --opt z -o "$SITE/public/wasm/zrow3_workbench.wasm")
 ```
 
-Re-render the promo and the clips from `zrowui` (macOS, Metal). The film shows the scenes of `app/showcase` through a program of its own, `app/showcase_reel`:
+Re-render the promo and the clips from `zrowui-promo` beside `zrowui` (macOS, Metal). The film shows the scenes of `app/showcase` through a program of its own, `app/showcase_reel`:
 
 ```sh
 MEDIA="$PWD/public/media"
-cd ../zrowui
-blood build app/showcase_reel -o /tmp/reel && blood build app/promo_film -o /tmp/film
-/tmp/film --reel /tmp/reel --social --scale 1 --fps 30 --out "$MEDIA/promo.mp4" --out "$MEDIA/promo.webm"
-/tmp/film --film agent --reel /tmp/reel --scale 1.5 --fps 60 --out "$MEDIA/agent.mp4" --out "$MEDIA/agent.webm"
+cd ../zrowui-promo/film && ./build.sh
+target/promo_film --reel target/showcase_reel --social --scale 1 --fps 30 --out "$MEDIA/promo.mp4" --out "$MEDIA/promo.webm"
+target/promo_film --film agent --reel target/showcase_reel --scale 1.5 --fps 60 --out "$MEDIA/agent.mp4" --out "$MEDIA/agent.webm"
 ```
 
 The other clips are `agent-tall`, `update`, `measure`, `phone`, `fuzz`, `fuzz-tall`, `code` and `code-tall`. Keep `--scale` at 1.5: the sky of a clip is a shader, and the engine leaves a shader out above 4,194,304 pixels.

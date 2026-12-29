@@ -17,7 +17,7 @@ const REPLAY =
   '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 8a5.2 5.2 0 1 1-1.6-3.8"/><path d="M13.4 1.9v2.9h-2.9"/></svg>';
 
 /**
- * A silent clip made by `zrowui/app/promo_film`. It loads near the screen, plays once in sight and stays on its last frame. With reduced
+ * A silent clip made by `zrowui-promo/film/promo_film`. It loads near the screen, plays once in sight and stays on its last frame. With reduced
  * motion the last frame is all there is, until the button is pressed.
  */
 export function mountClip(c: Clip): HTMLElement {
