@@ -9,9 +9,3 @@ export const FLUID: Gallery = {
   alsoDraws: ['Martian Mono'],
   size: measured.wasm.fluid.brotli,
 };
-
-/** How many components the kit has. The page gives no number while it is null. */
-export const COMPONENTS: number | null = 59;
-
-/** The address of the kit's own repository. The page has no link to it while it is empty. */
-export const KIT_REPOSITORY: string = '';

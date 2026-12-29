@@ -9,6 +9,7 @@ import { mountDemoStudio, mountWindow, SHADER_LAB, STUDIO } from './demo-studio'
 import { el, link, section } from './dom';
 import { mountFilm } from './film-player';
 import HELLO from './hello.blood?raw';
+import { buildKits, KITS } from './kits';
 import { buildSpeed } from './speed';
 import { mountWall } from './wall';
 
@@ -16,6 +17,7 @@ function buildNav(): HTMLElement {
   const nav = el(
     'nav',
     'top-links',
+    link('#kits', 'UI kits'),
     link('#demo', 'Demos'),
     link('#shaders', 'Shaders'),
     link('#agents', 'For AI'),
@@ -72,7 +74,6 @@ function buildStudio(): HTMLElement {
     'Make it look like yours',
     el('p', 'part-lead', 'Corners, room, colour and motion are values of a style, not a theme to fight. Pick a look, move the sliders, turn the pages. The Blood code goes along.'),
     wide(STUDIO),
-    el('p', 'fine', 'A whole design system fits as well. ', link('./material/', 'Open the Material 3 gallery'), ' with its 38 demos, or the ', link('./fluid/', 'Fluid Functionalism gallery'), '.'),
   );
 }
 
@@ -315,6 +316,7 @@ function boot(): void {
   if (!given) app.append(main);
   const studio = mountDemoStudio(demo);
   main.append(
+    buildKits(),
     buildStudio(),
     buildMotion(),
     buildAgents(),
@@ -326,7 +328,12 @@ function boot(): void {
     buildPlatforms(),
     buildStart(),
   );
-  app.append(el('footer', 'foot', 'zrowui is written in Blood 0.0.25. ', link('./material/', 'Material 3 gallery'), ', ', link('./fluid/', 'Fluid Functionalism gallery'), '.'));
+  app.append(el(
+      'footer',
+      'foot',
+      el('p', '', 'zrowui is written in Blood 0.0.26.'),
+      el('p', '', 'Material 3: ', link('./material/', 'gallery'), ', ', link(KITS.material.repository, 'source'), '. Fluid Functionalism: ', link('./fluid/', 'gallery'), ', ', link(KITS.fluid.repository, 'source'), '.'),
+    ));
 
   bindFeelDelegation(document.body);
 }

@@ -1,4 +1,5 @@
 /* The page of a live gallery and its full screen address: src/gallery/. The font of a gallery is in a file of its own, such as material.css. */
+@import './command.css';
 
 .gallery-page {
   max-width: 1280px;
@@ -45,6 +46,27 @@
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius-lg);
   background: var(--bg-elevated);
+}
+
+.gallery-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+}
+
+.gallery-take {
+  margin-top: 44px;
+}
+
+.gallery-take h2 {
+  margin: 0;
+  font-size: 1.6rem;
+  letter-spacing: -0.02em;
+}
+
+.gallery-take > p {
+  margin: 8px 0 16px;
 }
 
 .gallery-facts {
