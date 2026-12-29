@@ -6,9 +6,9 @@
       "brotli": 3016065
     },
     "gallery": {
-      "raw": 2915965,
-      "gzip": 1052131,
-      "brotli": 1010815
+      "raw": 2788671,
+      "gzip": 1001821,
+      "brotli": 968730
     },
     "material": {
       "raw": 4062444,

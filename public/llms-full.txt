@@ -1,6 +1,6 @@
 # zrowui — Full Reference (`llms-full.txt`)
 
-> Self-contained, verbatim-verified API and architecture reference for `zrowui` (Blood 0.0.23). Every symbol below matches the live Blood store (`blood map --sig ...`), `app/zrowui_cli/main.blood`, `pkg/root_abi/`, and `workspace.blood`.
+> Self-contained, verbatim-verified API and architecture reference for `zrowui` (Blood 0.0.26). Every symbol below matches the live Blood store (`blood map --sig ...`), `app/zrowui_cli/main.blood`, `pkg/root_abi/`, and `workspace.blood`.
 >
 > Site: https://ui.zrow.dev. Documentation: https://ui.zrow.dev/docs/.
 
@@ -8,7 +8,7 @@
 
 ## 1. Architecture & Constants
 
-- **Blood toolchain**: `blood 0.0.25`
+- **Blood toolchain**: `blood 0.0.26`
 - **Workspace**: `44` packages in `workspace.blood`
 - **Core ABI (`pkg/abi`, `zrowui_abi`)**:
   - `ABI_HASH = 0x9dd9a725` (`u32`)
@@ -19,7 +19,7 @@
   - `EXT_HOST_API_SIZE = 496` bytes (1.0: 440B, 1.1: 464B, 1.2–1.3: 480B, 1.4: 488B, 1.5: 496B)
 - **Zero-copy EventRing (`pkg/core_wire`, `pkg/ffi_shims`)**: `EVENT_RING_BYTES = 262144` (256 KiB); `ShmEventRing.ring_doorbell()` returns `1i32` (rung/queued), `0i32` (closed peer), `-1i32` (invalid handle).
 - **C ABI Shared Library (`pkg/root_abi`)**: `libzrowui.dylib` (~4.5 MB), `120` `@export` functions (incl. `zrowui_platform_request/cancel/poll/take`, `zrowui_window_*`, `zrowui_gpu_backend_set`), real macOS shims (`servicesBuilt = 0x3ea9f`), runtime prefix `zrowui_brt_*` (`--rt-prefix zrowui_brt`), `zr_abi_*` generational handle shims.
-- **Runtime**: Live macOS native window `--gui-smoke` (`NSWindow` + `CAMetalLayer` + Retina `2.0x` + `NSTextInputClient` IME), embedded prebuilt Metal `.metallib` (`ZRMTLLB\0` + 23 builtin effects), full Vulkan image batches + FX6a, multi-frame APNG + Animated WebP, and pure-Blood `>8 MiB` RFC 8878 Zstd `--patch-from` encoder (`window_log <= 27`).
+- **Runtime**: Live macOS native window (`NSWindow` + `CAMetalLayer` + Retina `2.0x` + `NSTextInputClient` IME), embedded prebuilt Metal `.metallib` (`ZRMTLLB\0` + 23 builtin effects), full Vulkan image batches + FX6a, multi-frame APNG + Animated WebP, and pure-Blood `>8 MiB` RFC 8878 Zstd `--patch-from` encoder (`window_log <= 27`).
 - **Single Source of Truth Codegen & Plugin SDK**: `zrowui codegen --out-dir <DIR>` emits TypeScript, C11, GLSL, Metal, and WGSL directly from `zrowui_abi` + `zrowui_vulkan_gen`. `zrowui ext-init` / `ext-codegen --target ts|c|all` scaffolds pure-Blood Extension ABI `1.5` plugins and emits modular Bun/Solid + C11 bindings (no Blisk AOT target yet).
 
 ### Three Execution Modes
@@ -132,7 +132,7 @@ Virtual clock freezes at `seed`, steps by `1e9 / fps` ns, and verifies bit-ident
 - `pkg/verify_suite` (`zrowui_verify_suite`): property-based & fuzz verification suite
 - `pkg/measure` (`zrowui_measure`): benchmarks, memory reporting, non-mutating kept/stale/identity/anchor/focus diagnostics, interaction lifecycle invariants, opt-in return contracts, and round-trip DOM-guided stateful UI fuzzing (`Subject`, `Scenario`, `Bench`, `Memory`, `Diag`, `Fuzz`, `fuzz`, `fuzz_with`, `fuzz_app`)
 - `pkg/bench_suite` (`zrowui_bench_suite`): reproducible engine & GPU benchmark runner (`zrowui-bench`)
-- `app/counter_demo` (`zrowui_counter_demo`): Mode 2 Counter demo (`--headless`, `--gui-smoke`, or native macOS window)
+- `app/counter_demo` (`zrowui_counter_demo`): Mode 2 Counter demo (`--headless` or a window)
 - `app/gallery_demo` (`zrowui_gallery_demo`): Mode 2 Component Gallery demo (`--headless` or native macOS window)
 - `app/zrowui_cli` (`zrowui_cli`): standalone native Blood CLI (`11` subcommands)
 
@@ -178,7 +178,7 @@ pub fn AppSession.save_png<Msg>(s: AppSession<Msg>, path: str) needs { std.sys.F
 
 pub fn diff_rgba_region(a: [u8], b: [u8], width: u32, x0: u32, y0: u32, x1: u32, y1: u32, threshold: u32) -> u64
 pub fn load_default_text_context(dir: str) -> TextContext needs { HbC, std.sys.Fs } fails { EngineError }
-pub fn run<State, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update_fn: fn(mut State, move Msg)) -> i32 needs { UiRuntimeC, MacosC, HbC, MetalC, MetalShadersC, EventRingC, ThreadShimC, std.sys.Fs }
+pub fn run<State, Msg: std.Clone + std.Storable>(config: AppConfig, move initial_state: State, view_fn: fn(State) -> View<Msg>, update_fn: fn(mut State, move Msg)) -> i32 needs { Native, std.sys.Fs }
 ```
 
 ### Slow functions: `pkg/lane` & `run_jobs`
@@ -452,6 +452,7 @@ pub fn view_json_encode<Msg>(title: str, tree: View<Msg>) -> str
 - `.node_test_id(idx: u64)`
 - `.adopt(at: u64)`: `child` becomes the last child of node `at`.
 - `.with_key(k: str)`
+- `.with_key_id(id: u64)`: Sets a zero-allocation integer sibling key (`KEY_ID_NONE` clears the key).
 - `.with_style(s: Style)`
 - `.merge_style(s: Style)`
 - `.with_test_id(id: str)`
@@ -501,7 +502,8 @@ pub fn view_json_encode<Msg>(title: str, tree: View<Msg>) -> str
 - `.register_shader(name: str, msl: str)`: Registers a Metal fragment shader of the application for `LiveEffect.new(name, ..)`; see `EngineContext.register_effect`.
 - `.register_shader_hlsl(name: str, hlsl: str)`: Registers an HLSL fragment shader of the application for D3D12 on Windows.
 - `.register_shader_portable(name: str, msl: str, hlsl: str)`: Registers both Metal MSL and D3D12 HLSL fragment shader sources under `name`.
-- `.register_shader_body(name: str, body: str)`: Registers one shader written once for Metal and the browser: `body` is GLSL ES 3.00 with `vec4 effect(vec2 p)` and without a frame.
+- `.register_built_shader(shader: BuiltShader)`: Registers a shader that `zrowui shaders` compiled from a `.glsl` file for every system, under its own name.
+- `.register_shader_body(name: str, body: str)`: Registers one shader written once for Metal and the browser, to edit it while the program runs (Vulkan and Direct3D 12 refuse it): `body` is GLSL ES 3.00 with `vec4 effect(vec2 p)` and without a frame.
 - `.register_shader_sources(name: str, src: ShaderSources)`: Registers the texts of one shader, one per backend; "" where it has none.
 - `.shader_error()`: What the compiler said about the last registered shader it refused, "" when none was.
 - `.upload_image_rgba(width: u32, height: u32, rgba: [u8])`: Uploads raw RGBA8 pixels (`width * height * 4` bytes) for use with `image_view` / `View.with_image`.
@@ -513,6 +515,8 @@ pub fn view_json_encode<Msg>(title: str, tree: View<Msg>) -> str
 - `.layout_only()`
 - `.layout_only_hb()`
 - `.present_layer(laid_out: bool, mode: PresentMode, mut capture: [u8])`: Draws one frame on the bound window layer, with everything the views ask for.
+- `.present_cpu_boot(laid_out: bool)`: Attempts to paint and present the current frame on the CPU (`wl_shm` on Linux Wayland) before Vulkan is ready.
+- `.raster_cpu_boot_rgba(mut out_rgba: [u8])`: Rasterizes the current mounted view via the cross-platform CPU boot rasterizer into `out_rgba` (premultiplied RGBA8).
 - `.step_frame()`: Computes Flexbox/Grid layout and renders on the configured GPU backend (Metal, D3D12, or Vulkan) into `s.last_rgba`.
 - `.step_frame_laid_out(laid_out: bool)`: Like `step_frame`, skipping a redundant HarfBuzz layout pass when `laid_out == true` (caller already ran `layout_only_hb`).
 - `.box_of_test_id(test_id: str)`: Window box of a node as it is drawn, scrolled areas included.
@@ -533,18 +537,17 @@ pub fn view_json_encode<Msg>(title: str, tree: View<Msg>) -> str
 - `.pixel_at(x: u32, y: u32)`
 - `.render_png()`
 - `.save_png(path: str)`
-- `.open_native_desktop_window(host: u64, params: DesktopWinParams, title: str)`: Opens a native desktop window (AppKit + `CAMetalLayer` on macOS, Win32 HWND + D3D12 swapchain on Windows).
-- `.open_native_window(host: u64, params: RawWinParams, title: str)`: Opens a macOS AppKit window that shows this session (backward-compatible wrapper over `open_native_desktop_window`).
+- `.open_native_desktop_window(host: u64, params: DesktopWinParams, title: str)`: Opens a native desktop window (AppKit + `CAMetalLayer` on macOS, Win32 HWND + D3D12 swapchain on Windows, Wayland + Vulkan on Linux).
 - `.reset_surface()`: Resets transient GPU presentation state (Metal on macOS, D3D12 on Windows) after sleep/wake or a transient present error.
-- `.reset_metal_surface()`: Backward-compatible alias forwarding to `reset_surface`.
 - `.device_lost()`: Returns true if the active GPU device (Metal on macOS, D3D12 on Windows) has been lost/removed.
-- `.metal_device_lost()`: Backward-compatible alias forwarding to `device_lost`.
 - `.focus_in_layer()`: Whether the focus is in a layer (`on_dismiss`, `with_focus_trap`): an app that sets the focus from its state leaves it there.
 - `.sync_ax(host: u64, win_id: u64)`: Walks the live laid-out tree and publishes its NSAccessibility snapshot to `ui_host_shim.c`.
 - `.ax_pack()`: The accessible tree when it is another one than the last time, else `.None`.
 - `.camera()`: The camera that the mounted view shows.
 - `.takes_back()`: The app has something to go back from.
 - `.take_back(mut t: Touch, phase: BackPhase, part: f32, travel: f32, now: u64)`: The way back of the system.
+- `.bind_window(native: u64)`: Draws this session on the surface that `desktop_win_open` gave: the layer of AppKit, the HWND of Windows, the surface of Wayland.
+- `.unbind_window()`
 - `.set_feel(on: bool)`: Turns the cues of this window on or off.
 - `.take_cues()`: What happened since the last call, in order.
 - `.cue_side()`: Where the pointer is across the window, -1 at the left edge and 1 at the right one: a sound may come from there.
