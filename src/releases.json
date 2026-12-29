@@ -1,5 +1,12 @@
 [
  {
+  "version": "v0.2.6",
+  "url": "https://github.com/StringNick/zrowui/releases/tag/v0.2.6",
+  "at": "2026-12-29T01:01:47Z",
+  "early": false,
+  "notes": "Frames cost less, above all where many things change at once. Your code stays as it is.\n\n### Faster without a change in your code\n\n- **Text that is being written.** When a paragraph only grows at its end, as the answer of an agent does, only the new part is shaped.\n- **Things that change places.** Rows and cards that move by whole pixels or take another place use their text again.\n- **Many small cards, several blurred panels.** Fewer draw calls, and fewer passes on the GPU of a Mac.\n\n### New\n\n- **`ViewBuilder`.** It writes a view into nodes that are used again in the next frame. It is for a trading screen or a wall of meters, where hundreds of nodes differ every time. A normal `View` stays the usual way, and fits inside a builder. With it and the points above, 150 moving cards take 3.1 million instructions a frame instead of 9.7, and text that changes its size 3.7 instead of 7.8. See the guide [Long lists](https://ui.zrow.dev/docs/guide/zrowui-lists/).\n- **Three more scenes in the comparison** with Rune, NSH and MyGo: an answer that is being written, cards that change their order, and blurred panels. All ten were measured again in one go: [ui.zrow.dev/compare](https://ui.zrow.dev/compare/).\n\n### Coming from 0.2.5\n\nNothing breaks. If you follow `latest`, run `blood pkg update`. The steps are in [the upgrade guide](https://github.com/StringNick/zrowui/blob/main/upgrades/v0.2.6.txt)."
+ },
+ {
   "version": "v0.2.5",
   "url": "https://github.com/StringNick/zrowui/releases/tag/v0.2.5",
   "at": "2026-12-28T21:44:36Z",

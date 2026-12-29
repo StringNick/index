@@ -32,10 +32,10 @@ test('a guide comes from the tag of its release, and a missing one is left out',
 });
 
 test('an answer from before the build hides no release that the build knows', async () => {
-  const [last, before] = RELEASES;
-  const old = [{ ...before, notes: 'as GitHub has it now' }];
+  const [last, ...before] = RELEASES;
+  const old = before.map((r) => ({ ...r, notes: 'as GitHub has it now' }));
   // From GitHub, or from what the tab has kept.
-  globalThis.fetch = (async () => Response.json([raw(before.version, before.at)])) as unknown as typeof fetch;
+  globalThis.fetch = (async () => Response.json(before.map((r) => raw(r.version, r.at)))) as unknown as typeof fetch;
   expect((await loadReleases()).map((r) => r.version)).toEqual(RELEASES.map((r) => r.version));
   const store = globalThis.sessionStorage;
   Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: () => JSON.stringify({ at: Date.now(), list: old }), setItem() {} } });

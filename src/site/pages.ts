@@ -23,7 +23,7 @@ export const SHARE = {
   home: { share: 'home', shareAlt: 'zrowui: The UI engine for apps that feel instant. Two small pixel creatures walk along a hill at dusk.' },
   docs: { share: 'docs', shareAlt: 'zrowui docs: Build an app with zrowui.' },
   reference: { share: 'reference', shareAlt: 'zrowui reference: Every package, type and command.' },
-  compare: { share: 'compare', shareAlt: 'zrowui next to Rune, NSH and MyGo: four engines, the same seven scenes, one Mac.' },
+  compare: { share: 'compare', shareAlt: 'zrowui next to Rune, NSH and MyGo: four engines, the same ten scenes, one Mac.' },
   changelog: { share: 'changelog', shareAlt: 'zrowui changelog: What is new in zrowui.' },
   material: { share: 'material', shareAlt: 'zrowui: Material 3, live in the page.' },
 };
