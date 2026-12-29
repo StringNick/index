@@ -1,5 +1,12 @@
 [
  {
+  "version": "v0.3.0",
+  "url": "https://github.com/StringNick/zrowui/releases/tag/v0.3.0",
+  "at": "2026-12-29T23:09:13Z",
+  "early": false,
+  "notes": "We tried this version on real devices: a PC with an NVIDIA card, on Linux and on Windows, an Android phone and an iPhone. What we found is fixed.\n\n### New\n\n- **Apps with several windows.** Say from your state which windows there are, and `run_windows` opens and closes them. A tray and a menu bar on macOS, workers and watched processes belong to it. Several windows at once work on macOS, Linux and Windows.\n- **Linux starts at once.** The processor draws the first picture while the graphics card gets ready: about 10 ms after the start in our test app on a GeForce RTX 3070 Ti. A new shadow or gradient no longer stops the window there. The first glass still does once, for about half a second, after an install or a new driver.\n- **Passwords and tokens.** `zrowui_secrets` keeps them in the store of the system, with one API on macOS, iOS, Windows, Linux and Android.\n- **Your shaders on every platform.** `zrowui shaders` compiles them for macOS, iOS, Linux, Android and Windows before you ship.\n- **Phone controls are felt.** Switches, tabs, sliders and sheets give a haptic by themselves.\n- **Smaller updates.** After a small change to an app, its update was 36 KB instead of 230 KB. `zrowui release` picks the smaller patch, on a Mac with Apple silicon.\n- **`zrowui run ios --device`** installs and starts your app on a real iPhone.\n\n### Good to know\n\n- On Windows a new app opens in 0.33 to 0.39 s at its first start and in 0.25 to 0.31 s later, on our PC. If its first picture already has a shadow or a photo, that first start waits up to about 0.7 s longer.\n- On Linux we tried NVIDIA and drawing without a graphics card, not AMD or Intel.\n\n### Coming from 0.2.6\n\nThis version needs Blood 0.0.26, and some names change:\n\n- `run_native`, `run_native_text`, `run_native_events` and `run_native_jobs` are `run`, `run_text`, `run_events` and `run_jobs`. The arguments stay.\n- `desktop_keychain_*` is now the package `zrowui_secrets`. What was kept is found again.\n- A `match` over `SystemEvent` needs an arm for `Files`.\n\nThe steps are in [the upgrade guide](https://github.com/StringNick/zrowui/blob/main/upgrades/v0.3.0.txt)."
+ },
+ {
   "version": "v0.2.6",
   "url": "https://github.com/StringNick/zrowui/releases/tag/v0.2.6",
   "at": "2026-12-29T01:01:47Z",
