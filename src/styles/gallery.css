@@ -1,0 +1,174 @@
+/* The page of a live gallery and its full screen address: src/gallery/. The font of a gallery is in a file of its own, such as material.css. */
+
+.gallery-page {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: clamp(32px, 5vh, 60px) var(--edge) 96px;
+}
+
+.gallery-page h1 {
+  font-size: clamp(2.4rem, 4.6vw, 3.8rem);
+  line-height: 1;
+}
+
+.gallery-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px 48px;
+  margin: 20px 0 32px;
+}
+
+.gallery-top .lead {
+  max-width: 58ch;
+  margin: 0;
+}
+
+.gallery-page .gallery-open {
+  padding: 10px 18px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-pill);
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.gallery-page .gallery-open:hover {
+  background: var(--tint);
+}
+
+.gallery-window {
+  height: min(820px, 82vh);
+  min-height: 460px;
+  position: relative;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+}
+
+.gallery-facts {
+  max-width: 68ch;
+  margin-top: 28px;
+}
+
+.gallery-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.gallery-window .gallery-stage {
+  border-radius: calc(var(--radius-lg) - 1px);
+  overflow: hidden;
+}
+
+.gallery-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: none;
+}
+
+.gallery-ime {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.gallery-poster {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  background: var(--bg-elevated);
+  color: var(--ink-secondary);
+}
+
+.gallery-poster-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 20px;
+}
+
+.gallery-note {
+  margin: 0;
+  max-width: 40ch;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.gallery-start {
+  padding: 10px 18px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gallery-start:focus-visible,
+.gallery-back:focus-visible,
+.gallery-full a:focus-visible {
+  outline: 2px solid var(--ice);
+  outline-offset: 2px;
+}
+
+/* Full screen: the gallery is the whole window, and one quiet link leads back. */
+.gallery-full-body {
+  margin: 0;
+  overflow: hidden;
+}
+
+.gallery-full {
+  position: fixed;
+  inset: 0;
+  background: var(--bg-ground);
+}
+
+.gallery-full .gallery-stage,
+.gallery-full-box .gallery-stage {
+  height: 100%;
+}
+
+.gallery-back {
+  color: #fff;
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  /* It lies on the gallery, which is light or dark by its own switch, so it brings its own ground. */
+  background: rgb(29 27 32 / 0.82);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.gallery-back:hover,
+.gallery-back:focus-visible {
+  background: rgb(29 27 32);
+}
+
+@media (max-width: 600px) {
+  .gallery-window {
+    height: 72vh;
+    min-height: 420px;
+  }
+}
+
+
+.gallery-full-box {
+  width: 100%;
+  height: 100%;
+}

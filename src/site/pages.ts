@@ -26,6 +26,7 @@ export const SHARE = {
   compare: { share: 'compare', shareAlt: 'zrowui next to Rune, NSH and MyGo: four engines, the same ten scenes, one Mac.' },
   changelog: { share: 'changelog', shareAlt: 'zrowui changelog: What is new in zrowui.' },
   material: { share: 'material', shareAlt: 'zrowui: Material 3, live in the page.' },
+  fluid: { share: 'fluid', shareAlt: 'zrowui Fluid Functionalism: Fluid motion, live in the page.' },
 };
 
 export const PAGES: PageMeta[] = [
@@ -71,6 +72,21 @@ export const PAGES: PageMeta[] = [
     // Nothing but a canvas. The page before it has the words.
     noindex: true,
     crumbs: [['Material 3 gallery', '/material/'], ['Full screen', '/material/full/']],
+  },
+  {
+    path: '/fluid/',
+    title: 'Fluid Functionalism in Blood, a live gallery',
+    description: 'An independent port of the Fluid Functionalism components to native apps in Blood with zrowui. Try the whole gallery live in the page as WebAssembly.',
+    ...SHARE.fluid,
+    crumbs: [['Fluid Functionalism gallery', '/fluid/']],
+  },
+  {
+    path: '/fluid/full/',
+    title: 'Fluid Functionalism gallery, full screen',
+    description: 'The Fluid Functionalism gallery of zrowui across the whole window, run as WebAssembly. It follows the size of the window and works on a phone.',
+    ...SHARE.fluid,
+    noindex: true,
+    crumbs: [['Fluid Functionalism gallery', '/fluid/'], ['Full screen', '/fluid/full/']],
   },
 ];
 

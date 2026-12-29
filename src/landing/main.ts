@@ -72,7 +72,7 @@ function buildStudio(): HTMLElement {
     'Make it look like yours',
     el('p', 'part-lead', 'Corners, room, colour and motion are values of a style, not a theme to fight. Pick a look, move the sliders, turn the pages. The Blood code goes along.'),
     wide(STUDIO),
-    el('p', 'fine', 'A whole design system fits as well. ', link('./material/', 'Open the Material 3 gallery'), ' with its 38 demos.'),
+    el('p', 'fine', 'A whole design system fits as well. ', link('./material/', 'Open the Material 3 gallery'), ' with its 38 demos, or the ', link('./fluid/', 'Fluid Functionalism gallery'), '.'),
   );
 }
 
@@ -326,7 +326,7 @@ function boot(): void {
     buildPlatforms(),
     buildStart(),
   );
-  app.append(el('footer', 'foot', 'zrowui is written in Blood 0.0.25. ', link('./material/', 'Material 3 gallery'), '.'));
+  app.append(el('footer', 'foot', 'zrowui is written in Blood 0.0.25. ', link('./material/', 'Material 3 gallery'), ', ', link('./fluid/', 'Fluid Functionalism gallery'), '.'));
 
   bindFeelDelegation(document.body);
 }

@@ -108,11 +108,11 @@
 /* What the word goes behind. */
 .slide,
 .wall,
-.material-window { isolation: isolate; }
+.gallery-window { isolation: isolate; }
 
 /* Room for it: beside the button of the tiles, below the one of the gallery, and below the names of the demos on a narrow screen. */
 .wall .live-mark { right: 112px; }
-.material-page .material-top { margin-bottom: 92px; }
+.gallery-page .gallery-top { margin-bottom: 92px; }
 
 @media (max-width: 1200px) {
   .track .slide { padding-top: 80px; }

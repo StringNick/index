@@ -1,12 +1,5 @@
-import { el } from '../landing/dom';
+import { mountGalleryFull } from '../gallery/full';
 import { takeOver } from '../shared/take-over';
-import { mountGallery } from './window';
+import { MATERIAL } from './gallery';
 
-const root = takeOver('material-full');
-if (root) {
-  const title = el('h1', 'sr-only', 'Material 3 gallery, full screen');
-  const box = el('div', 'material-full-box');
-  root.classList.add('material-full');
-  root.replaceChildren(title, box);
-  mountGallery(box, true);
-}
+mountGalleryFull(takeOver('material-full'), MATERIAL);

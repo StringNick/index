@@ -1,0 +1,8 @@
+/* Only the gallery is drawn with it, the page around it keeps its own font. Licence: public/fluid/LICENSES.txt. README.md says how it is made. */
+@font-face {
+  font-family: 'Inter Gallery';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: block;
+  src: url('/fonts/inter-gallery.woff2') format('woff2');
+}

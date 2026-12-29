@@ -120,8 +120,9 @@ const CURSOR_CSS: Record<number, string> = {
   [CursorKind.NotAllowed]: 'not-allowed',
 };
 
+const UI_FONT = 0;
 const FONT_STACKS: Record<number, string> = {
-  0: "'Schibsted Grotesk', -apple-system, BlinkMacSystemFont, sans-serif",
+  [UI_FONT]: "'Schibsted Grotesk', -apple-system, BlinkMacSystemFont, sans-serif",
   1: "'Martian Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
   2: "Georgia, 'Times New Roman', serif",
 };
@@ -176,6 +177,7 @@ export class ZrowuiWasmHost {
   private activity: HostActivity = 'empty';
   private leaves = false;
   private pageScrolls = false;
+  private uiFont?: string;
   private controlIsCommand = false;
   private touch: { id: number; x: number; y: number; moved: boolean } | null = null;
 
@@ -190,6 +192,8 @@ export class ZrowuiWasmHost {
       onStatus?: (s: HostStatus) => void;
       /** Nothing in the demo scrolls: the wheel and a finger always move the page. */
       pageScrolls?: boolean;
+      /** The family of the module's interface text. It goes before the font of the page, and has to be loaded before the module starts. */
+      uiFont?: string;
     },
   ) {
     this.canvas = canvas;
@@ -197,6 +201,7 @@ export class ZrowuiWasmHost {
     this.onTelemetry = opts?.onTelemetry;
     this.onStatus = opts?.onStatus;
     this.pageScrolls = opts?.pageScrolls ?? false;
+    this.uiFont = opts?.uiFont;
     try {
       this.renderer = new ZrowuiWebGL2Renderer(canvas);
     } catch {
@@ -223,7 +228,8 @@ export class ZrowuiWasmHost {
   private fontCss(fontId: number, sizePx: number, weight: number): string {
     const w = weight > 0 ? Math.max(100, Math.min(900, Math.round(weight))) : 400;
     const fam = FONT_STACKS[fontId] ?? FONT_STACKS[0];
-    return `${w} ${sizePx.toFixed(2)}px ${fam}`;
+    const own = this.uiFont && fontId === UI_FONT ? `'${this.uiFont}', ` : '';
+    return `${w} ${sizePx.toFixed(2)}px ${own}${fam}`;
   }
 
   private makeEnv(): ZrowuiWasmEnvImports {
@@ -573,11 +579,36 @@ export class ZrowuiWasmHost {
     this.wake();
   }
 
+  /** A browser lets a page write to the clipboard only while a press or a key is handled, so this is asked right after them. */
+  private passCopy(): void {
+    const wasm = this.exports;
+    const size = wasm?.zrowui_wasm_copy_size?.() ?? 0;
+    if (!wasm?.zrowui_wasm_copy || size <= 0) return;
+    const ptr = wasm.blood_alloc(size, 16);
+    if (ptr === 0) return;
+    let text = '';
+    try {
+      const n = wasm.zrowui_wasm_copy(ptr, size);
+      text = decoder.decode(new Uint8Array(wasm.memory.buffer, ptr, n));
+    } finally {
+      wasm.blood_free(ptr, size);
+    }
+    const tell = (ok: boolean): void => {
+      // Another module may be there by now.
+      if (this.exports !== wasm) return;
+      wasm.zrowui_wasm_command?.(WasmCommand.Copied, ok ? 1 : 0);
+      this.wake();
+    };
+    if (!text || !navigator.clipboard) return tell(false);
+    navigator.clipboard.writeText(text).then(() => tell(true), () => tell(false));
+  }
+
   private point(kind: PointerKind, e: PointerEvent, button = e.button): void {
     const wasm = this.live();
     if (!wasm) return;
     const [x, y] = this.pointerCoords(e);
     wasm.zrowui_wasm_pointer(kind, x, y, button, modifierBits(e));
+    if (kind === PointerKind.Up) this.passCopy();
     this.wake();
   }
 
@@ -668,6 +699,7 @@ export class ZrowuiWasmHost {
     e.preventDefault();
     wasm.zrowui_wasm_key(1, domKeyCodeForWasm(e), this.keyBits(e));
     if (e.key.length === 1 && !held) this.pushText(e.key);
+    this.passCopy();
     this.wake();
   };
 

@@ -82,6 +82,8 @@ function sameList(actual: string[], expected: string[]): boolean {
   return true;
 }
 
+const COPY_EXPORTS = ['zrowui_wasm_copy', 'zrowui_wasm_copy_size'];
+
 async function createHarness(fileName: string) {
   const fullPath = resolve(import.meta.dir, '..', 'public', 'wasm', fileName);
   const bytes = await Bun.file(fullPath).arrayBuffer();
@@ -100,11 +102,13 @@ async function createHarness(fileName: string) {
     sameList(imports, IMPORTS),
     `${imports.length} imports${sameList(imports, IMPORTS) ? '' : ` (got: ${imports.join(', ')})`}`,
   );
+  // A module that puts text on the clipboard has two more, never only one of them.
+  const wanted = exportsList.some((e) => COPY_EXPORTS.includes(e)) ? [...EXPECTED_EXPORTS, ...COPY_EXPORTS].sort() : EXPECTED_EXPORTS;
   record(
     fileName,
-    'ABI exports (13)',
-    sameList(exportsList, EXPECTED_EXPORTS),
-    `${exportsList.length} exports${sameList(exportsList, EXPECTED_EXPORTS) ? '' : ` (got: ${exportsList.join(', ')})`}`,
+    `ABI exports (${wanted.length})`,
+    sameList(exportsList, wanted),
+    `${exportsList.length} exports${sameList(exportsList, wanted) ? '' : ` (got: ${exportsList.join(', ')})`}`,
   );
 
   let exports!: WasmExports;
@@ -564,10 +568,114 @@ async function testMaterialWasm(): Promise<void> {
   record(name, 'at its end the file gives the wheel to the page', past === 0, `further=${past}`);
 }
 
+async function testFluidWasm(): Promise<void> {
+  const name = 'zrowui_fluidkit.wasm';
+  const h = await createHarness(name);
+  const settle = (): void => {
+    for (let i = 0; i < 90; i++) h.tick();
+  };
+  const rc = h.exports.zrowui_wasm_init(960, 640, 1, 1);
+  h.tick();
+  const f0 = h.frame();
+  record(name, 'init OK & non-zero frame', rc === 0 && f0.instCount > 0 && f0.batchCount > 0, `rc=${rc}, inst=${f0.instCount}, batch=${f0.batchCount}`);
+  const root = f0.rootRect;
+  record(
+    name,
+    'the ground covers the window from its corner',
+    root !== null && root.x === 0 && root.y === 0 && root.w === 960 && root.h === 640,
+    `root=(${root?.x}, ${root?.y}, ${root?.w}, ${root?.h})`,
+  );
+
+  // Theme flip: command 2, 0 is dark.
+  h.exports.zrowui_wasm_command(2, 1);
+  h.tick();
+  const lightLum = luminance(h.frame().clear);
+  h.exports.zrowui_wasm_command(2, 0);
+  h.tick();
+  const darkLum = luminance(h.frame().clear);
+  record(name, 'SetTheme flips dark/light clear color', lightLum > 0.7 && darkLum < 0.2, `lightLum=${lightLum.toFixed(3)}, darkLum=${darkLum.toFixed(3)}`);
+
+  // Narrow, the list of components gives way to a button.
+  settle();
+  const wide = h.frame();
+  h.exports.zrowui_wasm_resize(390, 640, 1);
+  settle();
+  const narrow = h.frame();
+  record(
+    name,
+    'resize lays the gallery out again',
+    narrow.rootRect?.w === 390 && narrow.instCount < wide.instCount,
+    `root ${wide.rootRect?.w} -> ${narrow.rootRect?.w}, inst ${wide.instCount} -> ${narrow.instCount}`,
+  );
+  h.exports.zrowui_wasm_resize(960, 640, 1);
+  settle();
+  record(name, 'and back again', h.frame().rootRect?.w === 960 && h.frame().instCount === wide.instCount, `inst=${h.frame().instCount}`);
+
+  // The list of components scrolls, and gives the wheel to the page at both ends.
+  const up = h.exports.zrowui_wasm_wheel(120, 400, 0, -120, 0);
+  const down = h.exports.zrowui_wasm_wheel(120, 400, 0, 120, 0);
+  h.exports.zrowui_wasm_wheel(120, 400, 0, 1e9, 0);
+  settle();
+  const past = h.exports.zrowui_wasm_wheel(120, 400, 0, 120, 0);
+  record(name, 'the list takes the wheel while it can move, else the page', up === 0 && down === 1 && past === 0, `up at the top=${up}, down=${down}, further=${past}`);
+
+  // A tooltip comes after a pause in which nothing moves, so the module has to ask for a tick at a time (bit 2) or the page never wakes it.
+  h.exports.zrowui_wasm_pointer(0, 780, 23, 0, 0);
+  let later = h.tick();
+  for (let i = 0; i < 60 && (later & 2) !== 0; i++) later = h.tick();
+  const without = h.frame().instCount;
+  if ((later & 4) !== 0) h.tick(later >> 8);
+  settle();
+  record(name, 'a tooltip asks for its time and comes', (later & 4) !== 0 && h.frame().instCount > without, `wait=${later >> 8} ms, ${without} -> ${h.frame().instCount}`);
+  h.exports.zrowui_wasm_pointer(3, 0, 0, 0, 0);
+
+  // What is typed in the search field filters the list: a word that no component has leaves next to nothing of it.
+  h.click(123, 70);
+  settle();
+  const all = h.frame().instCount;
+  h.pushText('zzqx');
+  settle();
+  const none = h.frame().instCount;
+  for (let i = 0; i < 4; i++) {
+    h.exports.zrowui_wasm_key(1, 8, 0);
+    h.exports.zrowui_wasm_key(0, 8, 0);
+    h.tick();
+  }
+  settle();
+  const again = h.frame().instCount;
+  record(name, 'the search field filters the list, Backspace brings it back', none < all - 40 && again > none + 40, `${all} -> ${none} -> ${again}`);
+
+  // Every part of the window can be pressed.
+  h.cues.length = 0;
+  for (let y = 120; y <= 600; y += 40) {
+    for (let x = 60; x <= 900; x += 70) {
+      h.click(x, y);
+      h.tick();
+    }
+  }
+  record(name, 'pointer clicks draw and emit feel cues', h.cues.length > 0 && h.frame().instCount > 0, `cues=${h.cues.length}`);
+
+  // At rest: a new start, so that no demo is running, without the pointer and the keyboard. A tick always draws here, so what counts is
+  // that the module asks for no other one, now (bit 1) or later (bit 2).
+  h.exports.zrowui_wasm_init(960, 640, 1, 1);
+  h.exports.zrowui_wasm_command(5, 0);
+  h.exports.zrowui_wasm_pointer(3, 0, 0, 0, 0);
+  for (let i = 0; i < 40; i++) h.tick(100);
+  let asked = 0;
+  for (let i = 0; i < 600; i++) if ((h.tick() & 6) !== 0) asked += 1;
+  record(name, 'at rest: asks for no frame and no timer for 10 s', asked === 0, `asked ${asked} times`);
+  h.exports.zrowui_wasm_pointer(0, 120, 340, 0, 0);
+  const woke = (h.tick() & 2) !== 0;
+  let steps = 0;
+  while (steps < 200 && (h.tick() & 6) !== 0) steps += 1;
+  record(name, 'the pointer wakes it, and it rests again', woke && steps > 3 && steps < 200, `woke=${woke}, ${steps} frames`);
+}
+
 async function main(): Promise<void> {
   await testDemoWasm();
   await testWorkbenchWasm();
   await testMaterialWasm();
+  await testFluidWasm();
 
   const targetW = Math.max('Binary'.length, ...results.map((r) => r.target.length));
   const checkW = Math.max('Check'.length, ...results.map((r) => r.check.length));

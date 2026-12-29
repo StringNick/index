@@ -1,4 +1,4 @@
-// Sizes of the demo modules as they are downloaded, for the numbers on the page: `bun run measure:wasm` after either module changes.
+// Sizes of the demo modules as they are downloaded, for the numbers on the page: `bun run measure:wasm` after a module changes.
 // Cloudflare compresses while it sends, which is weaker than Brotli at its best. Once the modules are out, `bun run measure:wasm
 // https://ui.zrow.dev` counts the bytes that really travel.
 import { resolve } from 'node:path';
@@ -7,7 +7,7 @@ import { hashedName } from './hashed-name';
 
 const root = resolve(import.meta.dir, '..');
 const out = resolve(root, 'src/landing/measured.json');
-const MODULES = { zrow3: 'zrow3_workbench.wasm', gallery: 'zrowui_demo.wasm', material: 'zrowui_material.wasm' } as const;
+const MODULES = { zrow3: 'zrow3_workbench.wasm', gallery: 'zrowui_demo.wasm', material: 'zrowui_material.wasm', fluid: 'zrowui_fluidkit.wasm' } as const;
 
 const site = process.argv[2];
 

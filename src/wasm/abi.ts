@@ -35,6 +35,8 @@ export const enum WasmCommand {
   Reset = 4,
   /** 1 when the canvas has the keyboard, 0 when it loses it. A module that does not know it ignores it. */
   TakeKeys = 5,
+  /** What became of a copy: 1 when the text is on the clipboard, else 0. */
+  Copied = 6,
 }
 
 export interface ZrowuiWasmExports {
@@ -51,6 +53,10 @@ export interface ZrowuiWasmExports {
   zrowui_wasm_key: (down: number, keyCode: number, mods: number) => void;
   zrowui_wasm_text: (ptr: number, len: number) => void;
   zrowui_wasm_command?: (cmdId: number, arg0: number) => void;
+  /** Bytes of text that the module wants on the clipboard, 0 for nothing. Only modules that copy have these two. */
+  zrowui_wasm_copy_size?: () => number;
+  /** Writes that text to `ptr` and forgets it. The answer is its length. */
+  zrowui_wasm_copy?: (ptr: number, len: number) => number;
 }
 
 export interface ZrowuiWasmEnvImports {

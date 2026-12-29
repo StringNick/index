@@ -22,7 +22,9 @@ Landing page and documentation of `zrowui`. The engine itself is in the reposito
 - `public/wasm/zrowui_demo.wasm`: eight scenes in pure Blood, built from `zrowui/app/web_demo`, the scenes themselves are in `app/showcase`: controls, flex layout, a list of up to 1,000,000 rows, input and vectors, the shader lab (4), the UI kits (5), the style studio (6) and the wall of motions (7). The code beside a kit is the code that runs, copied by `tools/gen_kit_code.py` there.
 - `public/media/`: the promo and the short clips, each as webm, mp4 and a poster. All of them are rendered by `zrowui/app/promo_film` with `pkg/film`. A clip with a `-tall` twin shows that one on a phone.
 - `public/wasm/zrow3_workbench.wasm`: Pure-memory mock desktop workbench built from `zrow3` branch `wasm-demo` (`app/web_demo_wasm`).
-- `public/wasm/zrowui_material.wasm`: the Material 3 gallery of `zrowui-material` (`app/material_web`, the views are in `pkg/material_gallery_views`, the same ones as the native app). It runs on `/material/` in a window and on `/material/full/` in all of the window. Its notices are in `public/material/LICENSES.txt`. The browser draws its text with the page's own font, not Roboto.
+- `public/wasm/zrowui_material.wasm`: the Material 3 gallery of `zrowui-material` (`app/material_web`, the views are in `pkg/material_gallery_views`, the same ones as the native app). It runs on `/material/` in a window and on `/material/full/` in all of the window. Its notices are in `public/material/LICENSES.txt`. The browser draws its text with `public/fonts/roboto-gallery.woff2`.
+- `public/wasm/zrowui_fluidkit.wasm`: the gallery of `zrowui-fluidkit` (`app/web`, the views are in `pkg/gallery`), an independent port of Fluid Functionalism. It runs on `/fluid/` and `/fluid/full/`. Its notices are in `public/fluid/LICENSES.txt`, its text is drawn with `public/fonts/inter-gallery.woff2`.
+- `src/gallery/`, `src/styles/gallery.css`: what the live galleries share: the window with its poster (`window.ts`), the page around it (`page.ts`) and the full screen (`full.ts`). `src/material/gallery.ts` and `src/fluid/gallery.ts` say what one gallery is: its title, module, font and size. The one of Fluid also has the number of components and the address of the kit's repository; the page shows neither while it is empty.
 
 - `/changelog/` (`src/changelog/`): the releases of `StringNick/zrowui` on GitHub. `bun run gen:releases` writes them into `src/releases.json`: run it after a release. The page also asks GitHub itself, so a release shows without a new build. The upgrade notes do the same and take the guide of a new release from the repository. `next.md` holds notes of a version that is not out yet, and nothing is shown while it is empty.
 - Files of `public/wasm` and `public/media` get a hash in their names in the build. Code asks for them with `asset('wasm/x.wasm')` from `src/shared/asset.ts`; a name that is not there fails the build.
@@ -34,7 +36,7 @@ Landing page and documentation of `zrowui`. The engine itself is in the reposito
 - A type without a word of documentation and without a method has a page for the links to it, but it is marked `noindex` and is not in the sitemap.
 - `src/site/head.ts` writes the tags and the structured data.
 - `scripts/check-site.ts` (`bun run check:site`, part of `ci`) reads `dist` without scripts. It fails when a page has no title, description, canonical address, preview picture or `h1`, when two pages share a title or a description, and when a link inside the site leads nowhere.
-- `public/share/*.jpg` are the pictures of link previews. To take one again, run `bun run dev`, open `/scripts/share-card.html?card=home` in a window of 1200 by 630 with reduced motion, and save a picture of it as JPEG. The cards are `home`, `docs`, `reference`, `compare`, `material` and `changelog`.
+- `public/share/*.jpg` are the pictures of link previews. To take one again, run `bun run dev`, open `/scripts/share-card.html?card=home` in a window of 1200 by 630 with reduced motion, and save a picture of it as JPEG. The cards are `home`, `docs`, `reference`, `compare`, `material`, `fluid` and `changelog`.
 
 ## Deployment
 
@@ -58,7 +60,7 @@ bun run gen:docs
 bun run check:docs
 ```
 
-Run the headless WASM smoke suite verifying `public/wasm/zrowui_demo.wasm`, `public/wasm/zrow3_workbench.wasm` and `public/wasm/zrowui_material.wasm` (ABI imports/exports, scenes, theme flip, cues, scrolling, text input, origin bounds, and multi-frame streaming):
+Run the headless WASM smoke suite verifying `public/wasm/zrowui_demo.wasm`, `public/wasm/zrow3_workbench.wasm`, `public/wasm/zrowui_material.wasm` and `public/wasm/zrowui_fluidkit.wasm` (ABI imports/exports, scenes, theme flip, cues, scrolling, text input, origin bounds, and multi-frame streaming):
 
 ```sh
 bun run test:wasm
@@ -66,9 +68,9 @@ bun run test:wasm
 
 The answer of `zrowui_wasm_wheel` is 1 when something in the module scrolled and 0 when nothing could: then the wheel is for the page (`onWheel` in `src/wasm/host.ts`).
 
-The answer of `zrowui_wasm_tick` is a set of bits: 1 a frame was drawn, 2 another one is wanted at once, 4 ask again after the milliseconds in bits 8 and up. Command 5 tells a module that the canvas has the keyboard (1) or lost it (0).
+The answer of `zrowui_wasm_tick` is a set of bits: 1 a frame was drawn, 2 another one is wanted at once, 4 ask again after the milliseconds in bits 8 and up. Command 5 tells a module that the canvas has the keyboard (1) or lost it (0). A module may also export `zrowui_wasm_copy_size` and `zrowui_wasm_copy`: the page asks after a press or a key, puts the text on the clipboard and answers with command 6 (1 done, 0 refused).
 
-After a change of either module, measure the sizes on the page again:
+After a change of a module, measure the sizes on the page again:
 
 ```sh
 bun run measure:wasm
@@ -85,6 +87,22 @@ Rebuild `zrowui_material.wasm` from `zrowui-material`. Its manifests name the ve
 
 ```sh
 (cd ../zrowui-material && blood build app/material_web --target wasm32-unknown-unknown --emit cdylib --opt z -o ../zrowui-web/public/wasm/zrowui_material.wasm)
+```
+
+Rebuild `zrowui_fluidkit.wasm` from `zrowui-fluidkit`, with the version of Blood its README names, then measure and test it:
+
+```sh
+export BLOOD_WASM_LD="$(pwd)/scripts/wasm-ld.sh"
+(cd ../zrowui-fluidkit && blood build app/web --target wasm32-unknown-unknown --emit cdylib --opt z -o ../zrowui-web/public/wasm/zrowui_fluidkit.wasm)
+bun run measure:wasm && bun run ci
+```
+
+Make `inter-gallery.woff2` again from the Inter of `zrowui-fluidkit` (`pip install fonttools brotli`). It has the weights 400 to 700, because labels animate their weight, and Latin with the signs of an interface. The optical size stays at 14: a letter is measured at its size in points and drawn at its size in pixels, and on a dense screen the two would get different shapes. The engine places letters one by one, so kerning is left out.
+
+```sh
+fonttools varLib.instancer ../zrowui-fluidkit/fonts/inter/InterVariable.ttf wght=400:700 opsz=14 -o /tmp/inter.ttf
+pyftsubset /tmp/inter.ttf --flavor=woff2 --layout-features=ccmp,mark,mkmk --output-file=public/fonts/inter-gallery.woff2 \
+  --unicodes=U+0020-007E,U+00A0-017F,U+018F,U+0192,U+01A0-01A1,U+01AF-01B0,U+0218-021B,U+0259,U+02BB-02BC,U+02C6-02C7,U+02D8-02DD,U+0300-0304,U+0306-030C,U+0323,U+0326-0328,U+1E80-1E85,U+1E9E,U+1EA0-1EF9,U+2002-200B,U+2010-2015,U+2018-201E,U+2020-2022,U+2026,U+202F,U+2030,U+2032-2033,U+2039-203A,U+2044,U+20AC,U+20BD,U+2116,U+2122,U+2190-2199,U+21A9-21AA,U+21B5,U+21E7,U+2212,U+2215,U+2219,U+221E,U+2248,U+2260,U+2264-2265,U+2303,U+2318,U+2325-2326,U+232B,U+23CE,U+25A0-25A1,U+25B2,U+25B6,U+25BC,U+25C0,U+25CF,U+2713,U+2717,U+FEFF,U+FFFD
 ```
 
 Rebuild `zrow3_workbench.wasm` from a checkout of the `zrow3` repository, here in `$ZROW3`:

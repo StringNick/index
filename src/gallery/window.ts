@@ -2,33 +2,25 @@ import { ZrowuiWasmHost, type HostStatus } from '../wasm/host';
 import { liveMark } from '../shared/live-mark';
 import { asset } from '../shared/asset';
 import { el } from '../landing/dom';
-import measured from '../landing/measured.json';
 
-/** What the host draws text with: `font` of a 2D canvas for a font number of the engine. */
-interface TextFonts {
-  fontCss(fontId: number, sizePx: number, weight: number): string;
+/** What one gallery is: the window, the page and the full screen are the same for all of them. */
+export interface Gallery {
+  /** Its name, as on the page. */
+  title: string;
+  /** Its module in `public/wasm`. */
+  module: string;
+  /** The family it draws its text with. The other demos of this site keep the font of the page. */
+  font: string;
+  /** Other families of the page that it draws with, such as the one of code. */
+  alsoDraws?: string[];
+  /** What a visitor downloads, in bytes. */
+  size: number;
 }
 
-const UI_FONT = 0;
-const ROBOTO = "'Roboto Gallery'";
-
-/** Material 3 is set in Roboto: the gallery draws with it, the other demos of this site keep the font of the page. */
-function useRoboto(host: ZrowuiWasmHost): void {
-  const fonts = host as unknown as TextFonts;
-  const before = fonts.fontCss.bind(host);
-  fonts.fontCss = (fontId, sizePx, weight) => {
-    const css = before(fontId, sizePx, weight);
-    return fontId === UI_FONT ? css.replace('px ', `px ${ROBOTO}, `) : css;
-  };
-}
-
-/** The engine measures text once and keeps the result, so the font has to be there before the first frame. Without it the gallery still starts. */
-async function robotoReady(): Promise<void> {
-  try {
-    await Promise.all([document.fonts.load(`400 16px ${ROBOTO}`), document.fonts.load(`500 16px ${ROBOTO}`)]);
-  } catch {
-    // The font of the page is next in the list.
-  }
+/** The engine measures text once and keeps the result, so the fonts have to be there before the first frame. Without them the gallery still starts. */
+async function fontsReady(g: Gallery): Promise<void> {
+  // Each family is one file with all of its weights.
+  await Promise.allSettled([g.font, ...(g.alsoDraws ?? [])].map((family) => document.fonts.load(`16px '${family}'`)));
 }
 
 function megabytes(bytes: number): string {
@@ -40,23 +32,23 @@ function megabytes(bytes: number): string {
  * the screen, unless the visitor asked for less motion: then a poster waits for the button. Out of sight, or in a hidden tab, nothing runs.
  * Nothing is made before the window is near, so a page that is written without a screen has only the poster in it.
  */
-export function mountGallery(root: HTMLElement, full: boolean): void {
-  const size = megabytes(measured.wasm.material.brotli);
+export function mountGallery(root: HTMLElement, g: Gallery, full: boolean): void {
+  const size = megabytes(g.size);
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
-  const canvas = el('canvas', 'mat-canvas');
+  const canvas = el('canvas', 'gallery-canvas');
   canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', 'Material 3 gallery, a live window of zrowui. Click or touch it, then use the keys.');
-  const ime = el('input', 'mat-ime');
+  canvas.setAttribute('aria-label', `${g.title}, a live window of zrowui. Click or touch it, then use the keys.`);
+  const ime = el('input', 'gallery-ime');
   ime.setAttribute('aria-hidden', 'true');
   ime.tabIndex = -1;
-  const note = el('p', 'mat-note', reduced ? `The gallery moves a lot. It starts when you press the button. ${size} to load, once.` : `${size} to load, once.`);
-  const start = el('button', 'mat-start', 'Start the gallery');
+  const note = el('p', 'gallery-note', reduced ? `The gallery moves a lot. It starts when you press the button. ${size} to load, once.` : `${size} to load, once.`);
+  const start = el('button', 'gallery-start', 'Start the gallery');
   start.type = 'button';
-  const poster = el('div', 'mat-poster', el('p', 'mat-poster-title', 'Material 3 gallery'), note, start);
-  const stage = el('div', full ? 'mat-stage full' : 'mat-stage', canvas, ime, poster);
+  const poster = el('div', 'gallery-poster', el('p', 'gallery-poster-title', g.title), note, start);
+  const stage = el('div', full ? 'gallery-stage full' : 'gallery-stage', canvas, ime, poster);
   if (full) {
-    const back = el('a', 'mat-back', 'zrowui');
+    const back = el('a', 'gallery-back', 'zrowui');
     back.href = '../../';
     back.setAttribute('aria-label', 'Back to the zrowui page');
     stage.append(back);
@@ -92,8 +84,7 @@ export function mountGallery(root: HTMLElement, full: boolean): void {
   const make = (): ZrowuiWasmHost | null => {
     if (host || failed) return host;
     try {
-      host = new ZrowuiWasmHost(canvas, ime, { onStatus, onTelemetry: (t) => mark?.set(t.activity) });
-      useRoboto(host);
+      host = new ZrowuiWasmHost(canvas, ime, { onStatus, onTelemetry: (t) => mark?.set(t.activity), uiFont: g.font });
       host.hold('away');
     } catch {
       failed = true;
@@ -107,7 +98,7 @@ export function mountGallery(root: HTMLElement, full: boolean): void {
     if (!h || started) return;
     started = true;
     h.release('away');
-    void robotoReady().then(() => h.load(asset('wasm/zrowui_material.wasm'), true));
+    void fontsReady(g).then(() => h.load(asset(`wasm/${g.module}`), true));
   };
   start.addEventListener('click', load);
 
