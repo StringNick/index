@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "toolchain": "0.0.26",
-  "repoCommit": "662bee5",
+  "toolchain": "0.0.28",
+  "repoCommit": "917dfc4",
   "repoUrl": "https://github.com/StringNick/zrowui",
   "llmsTxtUrl": "./llms.txt",
   "llmsFullTxtUrl": "./llms-full.txt",
@@ -11,9 +11,9 @@
     "appCount": 22,
     "skillCount": 29,
     "cliCommandCount": 21,
-    "publicFnCount": 11208,
-    "documentedFnCount": 2734,
-    "structCount": 2752,
+    "publicFnCount": 11218,
+    "documentedFnCount": 2744,
+    "structCount": 2753,
     "enumCount": 829
   },
   "guides": [
@@ -212,7 +212,7 @@
       "category": "Release",
       "description": "Cut a new release of zrowui itself (vX.Y.Z) and publish it on GitHub with the ready `zrowui` tool. Covers versions, ABI hashes, UPGRADE.txt, generated docs, checks, tools/release.sh and the site. Use when releasing zrowui for apps that depend on it. For packaging and self-updating end-user macOS apps or DMGs use zrowui-release.",
       "sourceFile": "skills/zrowui-lib-release/SKILL.md",
-      "markdown": "# Release of zrowui (`vX.Y.Z`)\n\nA release is a tag of `github.com/StringNick/zrowui`, which apps depend on, and a GitHub release with the ready `zrowui` tool, which `https://ui.zrow.dev/install.sh` fetches. Do **not** use it to package or ship end-user macOS app bundles/DMGs or channel updaters — use `zrowui-release` for that.\n\n## Release Checklist\n\nRun everything from the root of the repository.\n\n### 1. Bump versions, check ABI hashes, guard symlinks\n\n1. Bump `version: \"X.Y.Z\"` across every `pkg/*/package.blood` and `app/*/package.blood`, and `VERSION` in `app/zrowui_cli/new_cmd.blood`: a new app depends on that tag.\n2. Inspect `ABI_HASH` in `pkg/abi/domains.blood` and `EXT_ABI_HASH` in `pkg/abi/ext_abi.blood`. Record both values; if either changed, mark the release breaking for C ABI / extension consumers.\n3. Confirm no symlinks exist inside `pkg/` (Blood refuses to load any package containing a symlink, including relative ones):\n\n```sh\ngrep -rn 'version:' pkg/*/package.blood app/*/package.blood\ngrep -E 'pub const (ABI_HASH|EXT_ABI_HASH):' pkg/abi/domains.blood pkg/abi/ext_abi.blood\nfind pkg -type l   # must print nothing\n```\n\n### 2. Write `upgrades/vX.Y.Z.txt` and prepend `UPGRADE.txt`\n\nCreate `upgrades/vX.Y.Z.txt` using the fixed plain-text template below, then prepend a concise summary section for `vX.Y.Z` to root `UPGRADE.txt` pointing to `upgrades/vX.Y.Z.txt`. Keep every heading literal so humans and agents can parse it deterministically.\n\nRequired fields:\n- `Version`\n- `From`\n- `Blood Toolchain`\n- `ABI Hashes`\n- `Breaking Changes`\n- `Renamed / Removed Symbols`\n- `Before -> After Migration`\n- `Remote Dependency Pin` (exact `blood pkg add` command + `Dep` snippet + transitive `Grant` note)\n- `Verify`\n\n### 3. Regenerate, test, commit\n\n```sh\npython3 tools/as_dependency.py          # rights of inner packages, shared headers, what Blood refuses in a fetched package\npython3 tools/gen_kit_code.py\npython3 tools/gen_skills_docs.py\nblood test                              # split it by package when it is slow: blood test pkg/zrowui_ui\nblood build app/web_demo --target wasm32-unknown-unknown --emit cdylib --opt z -o /tmp/web_demo.wasm   # no test builds for the web; BLOOD_WASM_LD as in step 5\ngit add -A && git commit -m \"chore(release): vX.Y.Z\"\ntools/release.sh check                  # all checks, the tool, its archive and checksum in target/release-vX.Y.Z\n```\n\nTry it as a user before it is out. An app made from the commit has to build and pass its test:\n\n```sh\ntarget/release-vX.Y.Z/zrowui new /tmp/try --from \"file://$PWD\" --rev \"$(git rev-parse HEAD)\"\ncd /tmp/try && export BLOOD_PKG_ALLOW_LOCAL=1 && blood pkg lock && blood test\n```\n\n### 4. Publish\n\nPublishing needs the word of the person you work for. Write the notes for people into a file: what is new, what got faster, what to check before updating. Then, on `main`:\n\n```sh\ntools/release.sh publish notes.md       # pushes main and the tag, moves `latest`, makes the GitHub release with the tool in it\n```\n\n### 5. The site\n\nThe site is another repository, `zrowdev/index`, and a push to its `main` goes live.\n\n```sh\nWEB=../zrowui-web\nblood build app/web_demo --target wasm32-unknown-unknown --emit cdylib --opt z -o \"$WEB/public/wasm/zrowui_demo.wasm\"   # BLOOD_WASM_LD=$WEB/scripts/wasm-ld.sh\npython3 tools/gen_web_docs.py --root . --out \"$WEB/public/docs/docs.json\" --sync-public \"$WEB/public\"\n(cd \"$WEB\" && bun run gen:releases && bun run measure:wasm && bun run ci)\n```\n\n`gen:releases` reads the releases from GitHub: the changelog and the version in every example come from there. Empty `src/changelog/next.md` if it holds notes of this version. Then commit and push the site.\n\n`gen_web_docs.py` takes the commit from `git log -n 1 --format=%h -- workspace.blood pkg app skills docs UPGRADE.txt upgrades`, so run it after the commit of the release.\n\n## Concrete Example (`upgrades/v0.2.0.txt`)\n\n```text\nzrowui Upgrade Guide: v0.2.0\n============================\nVersion: v0.2.0\nFrom: v0.1.0\nBlood Toolchain: 0.0.26\nABI Hashes: ABI_HASH = 0x9dd9a725 (unchanged), EXT_ABI_HASH = 0x0f18d535 (unchanged)\n\nBreaking Changes:\n- Example: Rename `foo_bar` to `baz_qux` in `pkg/zrowui_ui`.\n\nRenamed / Removed Symbols:\n- zrowui_ui.foo_bar -> zrowui_ui.baz_qux\n\nBefore -> After Migration:\n- Before: let x = zrowui_ui.foo_bar(cfg)\n- After:  let x = zrowui_ui.baz_qux(cfg)\n\nRemote Dependency Pin:\n- CLI:\n  blood pkg add github:StringNick/zrowui@v0.2.0 --name zrowui_ui --path pkg/zrowui_ui --caps Clock,Env,Fs,Random,Scheduler,Stdio --allow-ffi\n  blood pkg lock\n- Manifest (Dep):\n  Dep { name: \"zrowui_ui\", source: .Git { url: \"https://github.com/StringNick/zrowui.git\", tag: \"v0.2.0\", path: \"pkg/zrowui_ui\" }, caps: [.Clock, .Env, .Fs, .Random, .Scheduler, .Stdio], allow_ffi: true }\n- Transitive Grants:\n  Put Grant entries in workspace.blood (or package.blood if no workspace).\n  Fetched packages' own grants do not count; direct deps cannot also have a Grant.\n  Example: Grant { via: [\"zrowui_ui\", \"zrowui_terminal\"], caps: [.Env] }\n  Add allow_ffi: true grants for transitive FFI deps printed by `blood pkg add`.\n\nVerify:\n- blood check\n- blood test pkg/zrowui_ui\n- zrowui install-skills --dir . --llms\n```\n\n## Traps\n\n| Trap | Rule |\n| --- | --- |\n| Missing `--name` in `blood pkg add` | Blood `0.0.26` requires `--name zrowui_ui` when adding a subfolder with `--path pkg/zrowui_ui` if the alias is not inferred; always pass `--name zrowui_ui` explicitly. |\n| Missing `--caps` in `blood pkg add` | Without it the command ends with `exceeds own caps ceiling`. With it the command stops once and prints the `Grant` lines: put them in and run it again. |\n| Transitive `Grant` rules | `Grant` belongs in the consumer's `workspace.blood` (or `package.blood` without a workspace). Fetched packages' `grants` are ignored, and a direct `Dep` may not also have a `Grant`. Run `blood pkg lock` after edits. |\n| Symlinks inside `pkg/` | Blood refuses to load any package containing a symlink (even relative). Never put `CLAUDE.md` symlinks inside `pkg/*`; place them in `pkg/` or repo root. |\n| Hand-editing generated files | Never hand-edit `pkg/ai_harness/skills_docs.blood` or `zrowui-web/public/docs/docs.json`. Always regenerate via `tools/gen_skills_docs.py` and `tools/gen_web_docs.py`. |\n| Stale `repoCommit` after tagging | Run `gen_web_docs.py` again **after** committing release files so `docs.json` pins the final commit SHA, then verify with `--check`. |\n| A tag that has to be corrected | The tag of a version never moves: `package.lock` of every app pins its bytes. Raise the version instead. Only `latest` moves, and `tools/release.sh publish` does it. |\n| Confusing library vs app releases | `zrowui-lib-release` cuts Git tags (`vX.Y.Z`), the ready tool and `UPGRADE.txt`. `zrowui-release` builds/signs/uploads macOS `.app`/`.dmg` channel releases and deltas. |\n",
+      "markdown": "# Release of zrowui (`vX.Y.Z`)\n\nA release is a tag of `github.com/StringNick/zrowui`, which apps depend on, and a GitHub release with the ready `zrowui` tool, which `https://ui.zrow.dev/install.sh` fetches. Do **not** use it to package or ship end-user macOS app bundles/DMGs or channel updaters — use `zrowui-release` for that.\n\n## Release Checklist\n\nRun everything from the root of the repository.\n\n### 1. Bump versions, check ABI hashes, guard symlinks\n\n1. Bump `version: \"X.Y.Z\"` across every `pkg/*/package.blood` and `app/*/package.blood`, and `VERSION` in `app/zrowui_cli/new_cmd.blood`: a new app depends on that tag.\n2. Inspect `ABI_HASH` in `pkg/abi/domains.blood` and `EXT_ABI_HASH` in `pkg/abi/ext_abi.blood`. Record both values; if either changed, mark the release breaking for C ABI / extension consumers.\n3. Confirm no symlinks exist inside `pkg/` (Blood refuses to load any package containing a symlink, including relative ones):\n\n```sh\ngrep -rn 'version:' pkg/*/package.blood app/*/package.blood\ngrep -E 'pub const (ABI_HASH|EXT_ABI_HASH):' pkg/abi/domains.blood pkg/abi/ext_abi.blood\nfind pkg -type l   # must print nothing\n```\n\n### 2. Write `upgrades/vX.Y.Z.txt` and prepend `UPGRADE.txt`\n\nCreate `upgrades/vX.Y.Z.txt` using the fixed plain-text template below, then prepend a concise summary section for `vX.Y.Z` to root `UPGRADE.txt` pointing to `upgrades/vX.Y.Z.txt`. Keep every heading literal so humans and agents can parse it deterministically.\n\nRequired fields:\n- `Version`\n- `From`\n- `Blood Toolchain`\n- `ABI Hashes`\n- `Breaking Changes`\n- `Renamed / Removed Symbols`\n- `Before -> After Migration`\n- `Remote Dependency Pin` (exact `blood pkg add` command + `Dep` snippet + transitive `Grant` note)\n- `Verify`\n\n### 3. Regenerate, test, commit\n\n```sh\npython3 tools/as_dependency.py          # rights of inner packages, shared headers, what Blood refuses in a fetched package\npython3 tools/gen_kit_code.py\npython3 tools/gen_skills_docs.py\nblood test                              # split it by package when it is slow: blood test pkg/zrowui_ui\nblood build app/web_demo --target wasm32-unknown-unknown --emit cdylib --opt z -o /tmp/web_demo.wasm   # no test builds for the web; BLOOD_WASM_LD as in step 5\ngit add -A && git commit -m \"chore(release): vX.Y.Z\"\ntools/release.sh check                  # all checks, the tool, its archive and checksum in target/release-vX.Y.Z\n```\n\nTry it as a user before it is out. An app made from the commit has to build and pass its test:\n\n```sh\ntarget/release-vX.Y.Z/zrowui new /tmp/try --from \"file://$PWD\" --rev \"$(git rev-parse HEAD)\"\ncd /tmp/try && export BLOOD_PKG_ALLOW_LOCAL=1 && blood pkg lock && blood test\n```\n\n### 4. Publish\n\nPublishing needs the word of the person you work for. Write the notes for people into a file: what is new, what got faster, what to check before updating. Then, on `main`:\n\n```sh\ntools/release.sh publish notes.md       # pushes main and the tag, moves `latest`, makes the GitHub release with the tool in it\n```\n\n### 5. The site\n\nThe site is another repository, `zrowdev/index`, and a push to its `main` goes live.\n\n```sh\nWEB=../zrowui-web\nblood build app/web_demo --target wasm32-unknown-unknown --emit cdylib --opt z -o \"$WEB/public/wasm/zrowui_demo.wasm\"   # BLOOD_WASM_LD=$WEB/scripts/wasm-ld.sh\npython3 tools/gen_web_docs.py --root . --out \"$WEB/public/docs/docs.json\" --sync-public \"$WEB/public\"\n(cd \"$WEB\" && bun run gen:releases && bun run measure:wasm && bun run ci)\n```\n\n`gen:releases` reads the releases from GitHub: the changelog and the version in every example come from there. Empty `src/changelog/next.md` if it holds notes of this version. Then commit and push the site.\n\n`gen_web_docs.py` takes the commit from `git log -n 1 --format=%h -- workspace.blood pkg app skills docs UPGRADE.txt upgrades`, so run it after the commit of the release.\n\n## Concrete Example (`upgrades/v0.2.0.txt`)\n\n```text\nzrowui Upgrade Guide: v0.2.0\n============================\nVersion: v0.2.0\nFrom: v0.1.0\nBlood Toolchain: 0.0.26\nABI Hashes: ABI_HASH = 0x9dd9a725 (unchanged), EXT_ABI_HASH = 0x0f18d535 (unchanged)\n\nBreaking Changes:\n- Example: Rename `foo_bar` to `baz_qux` in `pkg/zrowui_ui`.\n\nRenamed / Removed Symbols:\n- zrowui_ui.foo_bar -> zrowui_ui.baz_qux\n\nBefore -> After Migration:\n- Before: let x = zrowui_ui.foo_bar(cfg)\n- After:  let x = zrowui_ui.baz_qux(cfg)\n\nRemote Dependency Pin:\n- CLI:\n  blood pkg add github:StringNick/zrowui@v0.2.0 --name zrowui_ui --path pkg/zrowui_ui --caps Clock,Env,Fs,Random,Scheduler,Stdio --allow-ffi\n  blood pkg lock\n- Manifest (Dep):\n  Dep { name: \"zrowui_ui\", source: .Git { url: \"https://github.com/StringNick/zrowui.git\", tag: \"v0.2.0\", path: \"pkg/zrowui_ui\" }, caps: [.Clock, .Env, .Fs, .Random, .Scheduler, .Stdio], allow_ffi: true }\n- Transitive Grants:\n  Put Grant entries in workspace.blood (or package.blood if no workspace).\n  Fetched packages' own grants do not count; direct deps cannot also have a Grant.\n  Example: Grant { via: [\"zrowui_ui\", \"zrowui_terminal\"], caps: [.Env] }\n  Add allow_ffi: true grants for transitive FFI deps printed by `blood pkg add`.\n\nVerify:\n- blood check\n- blood test pkg/zrowui_ui\n- zrowui install-skills --dir . --llms\n```\n\n## Traps\n\n| Trap | Rule |\n| --- | --- |\n| Missing `--name` in `blood pkg add` | Blood `0.0.26` requires `--name zrowui_ui` when adding a subfolder with `--path pkg/zrowui_ui` if the alias is not inferred; always pass `--name zrowui_ui` explicitly. |\n| Missing `--caps` in `blood pkg add` | Without it the command ends with `exceeds own caps ceiling`. With it the command stops once and prints the `Grant` lines: put them in and run it again. |\n| Transitive `Grant` rules | In the consumer's `workspace.blood` or standalone `package.blood`, set `source: .Git { url, path }` for zrowui packages and `source: .Blood` for `pty` and `vt`. Do not put a tag or revision in a grant. Blood ignores fetched packages' `grants` and refuses a `Grant` on a direct `Dep`. Run `blood pkg lock` after edits. |\n| Symlinks inside `pkg/` | Blood refuses to load any package containing a symlink (even relative). Never put `CLAUDE.md` symlinks inside `pkg/*`; place them in `pkg/` or repo root. |\n| Hand-editing generated files | Never hand-edit `pkg/ai_harness/skills_docs.blood` or `zrowui-web/public/docs/docs.json`. Always regenerate via `tools/gen_skills_docs.py` and `tools/gen_web_docs.py`. |\n| Stale `repoCommit` after tagging | Run `gen_web_docs.py` again **after** committing release files so `docs.json` pins the final commit SHA, then verify with `--check`. |\n| A tag that has to be corrected | The tag of a version never moves: `package.lock` of every app pins its bytes. Raise the version instead. Only `latest` moves, and `tools/release.sh publish` does it. |\n| Confusing library vs app releases | `zrowui-lib-release` cuts Git tags (`vX.Y.Z`), the ready tool and `UPGRADE.txt`. `zrowui-release` builds/signs/uploads macOS `.app`/`.dmg` channel releases and deltas. |\n",
       "text": ""
     },
     {
@@ -279,8 +279,13 @@
       "text": "A phone knows how it is held, how fast it turns, where north is, and how many steps its owner took. You can use that for a level, a game or a compass.\n\n## Say why\n\n```json\n\"uses\": { \"motion\": \"Counts your steps while you walk.\" }\n```\n\nOnly the steps bring up a question. How the phone is held needs the entry, but no permission.\n\n## A level\n\n```blood\npub fn level_opened(mut desk: zrowui_host.Desk) {\n    let _ = desk.ask(.WatchMotion { hz: 60u32 })\n}\npub fn level_left(mut desk: zrowui_host.Desk) { let _ = desk.ask(.StopMotion) }\n\npub fn level_system(\n    mut s: Level,\n    move e: zrowui_host.SystemEvent,\n    mut _desk: zrowui_host.Desk,\n) {\n    match e {\n        // The bubble of a level goes up, against gravity.\n        .Motion { now } => {\n            s.x = 0.0f32 - now.gravity.x * 80.0f32\n            s.y = now.gravity.y * 80.0f32\n        }\n        .Steps { count } => s.steps = count\n        _ => {}\n    }\n}\n```\n\n`hz` is how many readings you want in a second. Take 60 for something that is drawn, and 10 for \"which way up\". Stop when the page is closed, because it uses the battery.\n\n## What a reading has\n\n| Field | What it says |\n| --- | --- |\n| `gravity` | which way is down. The best one for a level |\n| `pitch`, `roll` | how far it is tilted forward and sideways |\n| `push` | how the hand moves it. A shake is a large push |\n| `spin` | how fast it turns |\n| `heading` | degrees from north, if there is a compass |\n\n`x` points right, `y` up and `z` out of the screen, in portrait and in landscape.\n\n## Steps\n\nAsk `WatchSteps`. Each `Steps` event has the number since you asked, not since the last event. On iOS `CountSteps` also tells about the past seven days.\n\n## Without a phone\n\nThe iOS simulator has no sensors, but it can play a made-up movement:\n\n```sh\nSIMCTL_CHILD_ZROWUI_TEST_MOTION=1 xcrun simctl launch <device> <app>\n```\n\n## If something is off\n\n- **The compass is wrong.** Magnets, laptops and cars disturb it.\n- **No steps at first.** The first event comes a few seconds after the first steps. Show 0 until then.\n- **It does not work on some Android phones.** Cheap ones have no gyroscope. Check `desk.can(.Motion)`.\n"
     }
   ],
-  "upgradeGuide": "zrowui Upgrade Index\n====================\n\nThis file tracks release-to-release upgrade guides for downstream Blood consumers\nof `zrowui`. Per-version guides live under `upgrades/vX.Y.Z.txt` (newest first).\n\nLatest Release: v0.3.0\n----------------------\nVersion: v0.3.0\nFrom: v0.2.6\nBlood Toolchain: 0.0.26\nABI Hashes: ABI_HASH = 0x9dd9a725 (unchanged), EXT_ABI_HASH = 0x0f18d535 (unchanged)\nFull Guide: upgrades/v0.3.0.txt\n\nLinux and phones, tried on real devices: a window on Linux shows its first picture at once, and a control on a phone is felt. `run_windows` opens several\nwindows, with a tray and a menu bar on macOS. `zrowui_secrets` keeps passwords in the store of the system, and `zrowui shaders` compiles your shaders for\nevery platform. It needs Blood 0.0.26. What breaks: the `run_native_*` functions are `run*` now, `desktop_keychain_*` went to `zrowui_secrets`, and a\n`match` over `SystemEvent` has a new variant.\n\nQuick Remote Install (Blood 0.0.26). The tag `latest` moves with every release, `package.lock` keeps your commit until `blood pkg update`:\n  blood pkg add github:StringNick/zrowui@latest --name zrowui_ui --path pkg/zrowui_ui --caps Clock,Env,Fs,Random,Scheduler,Stdio --allow-ffi\n  blood pkg lock\n\nAgent Skills & Docs:\n  zrowui install-skills --dir . --llms\n  zrowui llms --full --out llms-full.txt\n\nNotes:\n- `blood pkg add` stops once and prints transitive `Grant` entries (caps and\n  `allow_ffi: true`). Run it again after you put them into your consumer `workspace.blood` (or `package.blood` if\n  there is no workspace). Fetched packages' own `grants` do not count, and a\n  direct `Dep` cannot also have a `Grant`.\n- For cutting a new `zrowui` library release, follow `skills/zrowui-lib-release/SKILL.md`.\n\nEarlier Releases\n----------------\n- v0.2.6 (`upgrades/v0.2.6.txt`): frames cost less, above all where many nodes change at once, and `ViewBuilder`.\n- v0.2.5 (`upgrades/v0.2.5.txt`): the tag `latest`, which `zrowui new` writes into a new app. The engine is the one of v0.2.4.\n- v0.2.4 (`upgrades/v0.2.4.txt`): the first version with a licence (MIT), a new address, sounds of our own.\nVersions up to v0.2.3 were not public, and their tags are not in this repository.\n",
+  "upgradeGuide": "zrowui Upgrade Index\n====================\n\nThis file tracks release-to-release upgrade guides for downstream Blood consumers\nof `zrowui`. Per-version guides live under `upgrades/vX.Y.Z.txt` (newest first).\n\nLatest Release: v0.3.1\n----------------------\nVersion: v0.3.1\nFrom: v0.3.0\nBlood Toolchain: 0.0.28\nABI Hashes: ABI_HASH = 0x9dd9a725 (unchanged), EXT_ABI_HASH = 0x0f18d535 (unchanged)\nFull Guide: upgrades/v0.3.1.txt\n\niOS hotfix, faster Windows, and Blood 0.0.28. On Windows the processor draws the first picture while Direct3D 12 gets ready (33 ms instead of 264 ms\nfor a small app that has run before), and many moving nodes take 47% less processor work. On iOS it fixes zero-text rendering on real iPhones (falling\nback to iOS `SFUI.ttf` via `HostInfo.FontDir` with lazy fallback font mapping), restores Direct-to-Display hardware scanout on iOS, paces 120 Hz\nProMotion presentation, attaches the default Metal device on the main thread inside `ios_open`, keeps the deferred `1x1` offscreen target in windowed\n`present_layer()` (saving 14.69 MiB per iPhone window), caches status-bar ground color queries on animation frames, and enables `framebufferOnly = YES`\nfor `run`/`run_of` windows. The workspace and `zrowui new` now pin Blood 0.0.28. Existing apps moving to Blood 0.0.28 must add `source` to each `Grant`.\nSee `upgrades/v0.3.1.txt` for an example.\n\nQuick Remote Install (Blood 0.0.28). The tag `latest` moves with every release, `package.lock` keeps your commit until `blood pkg update`:\n  blood pkg add github:StringNick/zrowui@latest --name zrowui_ui --path pkg/zrowui_ui --caps Clock,Env,Fs,Random,Scheduler,Stdio --allow-ffi\n  blood pkg lock\n\nAgent Skills & Docs:\n  zrowui install-skills --dir . --llms\n  zrowui llms --full --out llms-full.txt\n\nNotes:\n- `blood pkg add` stops once and prints transitive `Grant` entries (caps and\n  `allow_ffi: true`). Run it again after you put them into your consumer `workspace.blood` (or `package.blood` if\n  there is no workspace). Fetched packages' own `grants` do not count, and a\n  direct `Dep` cannot also have a `Grant`.\n- For cutting a new `zrowui` library release, follow `skills/zrowui-lib-release/SKILL.md`.\n\nEarlier Releases\n----------------\n- v0.3.0 (`upgrades/v0.3.0.txt`): Linux CPU first-frame boot, phone haptics, `run_windows`, `zrowui_secrets`, and `zrowui shaders` for every platform.\n- v0.2.6 (`upgrades/v0.2.6.txt`): frames cost less, above all where many nodes change at once, and `ViewBuilder`.\n- v0.2.5 (`upgrades/v0.2.5.txt`): the tag `latest`, which `zrowui new` writes into a new app. The engine is the one of v0.2.4.\n- v0.2.4 (`upgrades/v0.2.4.txt`): the first version with a licence (MIT), a new address, sounds of our own.\nVersions up to v0.2.3 were not public, and their tags are not in this repository.\n",
   "upgrades": [
+    {
+      "version": "v0.3.1",
+      "file": "upgrades/v0.3.1.txt",
+      "content": "zrowui Upgrade Guide: v0.3.1\n============================\nVersion: v0.3.1\nFrom: v0.3.0\nBlood Toolchain: 0.0.28\nABI Hashes: ABI_HASH = 0x9dd9a725 (unchanged), EXT_ABI_HASH = 0x0f18d535 (unchanged)\n\nFixed, without a change in your code:\n- iOS: text is drawn on real iPhones again. On `ios-arm64`, `std.os.target()` is `.MacOs`, so `host_text_context()` returned an empty macOS font list instead of reading iOS system fonts from `HostInfo.FontDir`. `zh_apple.m` now resolves `/System/Library/Fonts/Core/SFUI.ttf` directly on physical iOS and `ios_system_fonts()` lazily maps fallback faces instead of eager `mmap`.\n- iOS: apps present through Direct-to-Display hardware scanout instead of forcing full-screen `backboardd` GPU composition on every frame. `show_ground()` no longer sets `UIView.backgroundColor` on the `CAMetalLayer`-backed view, which caused UIKit to flip `CAMetalLayer.opaque` to `NO`.\n- iOS: 120 Hz ProMotion animation frames pace cleanly via `presentDrawable:afterMinimumDuration:0.006` and `CAFrameRateRangeMake(hz, hz, hz)` when `hz >= 120`, `ios_open` attaches `MTLCreateSystemDefaultDevice()` on the main thread when `gpu_device` is null (avoiding a main-queue `dispatch_sync` race in `zr_mtl_surface_bind`), and `CAMetalLayer` property updates (`device`, `opaque`) run on the main thread.\n- Metal and Direct3D 12: windowed `present_layer()` keeps the deferred `1x1` offscreen render target instead of allocating an unused full-screen offscreen GPU texture on Frame 0 (saves 14.69 MiB per iPhone 15 Pro Max window; offscreen render paths still resize cleanly on demand).\n- `run` and `run_of`: skip `ground_under_bar()` hit-testing on pure animation frames (`!laid_out`), cache the status-bar ground color so `HostC.set_ground` is only sent when it changes, and disable `capture_readable` in `run_loop`/`run_of` so Metal windows enable `framebufferOnly = YES` (AFBC lossless framebuffer compression).\n\nFaster on Windows, without a change in your code (medians on one PC: Windows 11, Ryzen 7 5700X, GeForce RTX 3070 Ti, 143 Hz):\n- The processor draws the first picture and Direct3D 12 gets ready on a thread beside it. A small app that has run before shows its first picture after 33 ms, before after 264 ms. The first start of a new program: 0.29 s, before 0.59 s in the same test. `ZROWUI_CPU_BOOT=0` in the environment waits for the graphics card as before.\n- System fonts are opened when a text needs them, and drag and drop is attached after the first picture.\n- Frames with many moving nodes take 47% less processor work: nodes at the edge of the window no longer make the whole frame be drawn anew, and moved nodes share a draw call.\n- New glyphs go to the graphics card inside the frame. While text zooms, the 99th percentile of the frame time is 7.4 ms, before 9.4 ms.\n- A window at rest no longer wakes up its two helper threads.\n\nBreaking Changes:\n- Blood 0.0.28 rejects a `Grant` without `source`. The zrowui API, ABI and requested permissions have not changed.\n\nRenamed / Removed Symbols:\n- None.\n\nBefore -> After Migration:\n- `zrowui new` writes the toolchain and sources for you. In an existing app, change `toolchain: \"0.0.26\"` to `toolchain: \"0.0.28\"`.\n- Add `source` to each `Grant` in `workspace.blood` or your standalone `package.blood`. Use the repository URL from your `zrowui_ui` dependency\n  and the directory of the last package in `via`. Do not include the revision or tag. Use `source: .Blood` for `pty` and `vt`.\n  Before: Grant { via: [\"zrowui_ui\", \"zrowui_core_ax\"], allow_ffi: true }\n  After:  Grant { via: [\"zrowui_ui\", \"zrowui_core_ax\"], source: .Git { url: \"https://github.com/StringNick/zrowui.git\", path: \"pkg/core_ax\" }, allow_ffi: true }\n- Run `blood pkg update` to refresh the lockfile. Apps tracking `@latest` also pick up the latest zrowui release.\n\nRemote Dependency Pin:\n- CLI:\n  blood pkg add github:StringNick/zrowui@v0.3.1 --name zrowui_ui --path pkg/zrowui_ui --caps Clock,Env,Fs,Random,Scheduler,Stdio --allow-ffi\n  blood pkg lock\n- Manifest (Dep):\n  Dep { name: \"zrowui_ui\", source: .Git { url: \"https://github.com/StringNick/zrowui.git\", tag: \"v0.3.1\", path: \"pkg/zrowui_ui\" }, caps: [.Clock, .Env, .Fs, .Random, .Scheduler, .Stdio], allow_ffi: true }\n- Transitive Grants:\n  Put Grant entries in workspace.blood (or package.blood if no workspace).\n  Fetched packages' own grants do not count; direct deps cannot also have a Grant.\n  `blood pkg add` stops once and prints the exact Grant lines your project needs.\n\nVerify:\n- blood check\n- blood test pkg/text_engine\n- blood test pkg/zrowui_ui\n- zrowui install-skills --dir . --llms\n"
+    },
     {
       "version": "v0.3.0",
       "file": "upgrades/v0.3.0.txt",
@@ -82547,7 +82552,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/gpu_d3d12/d3d12.blood",
-              "line": 216
+              "line": 270
             },
             {
               "name": "configure_pipelines",
@@ -82560,7 +82565,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/gpu_d3d12/d3d12.blood",
-              "line": 228
+              "line": 282
             },
             {
               "name": "create_atlas_set",
@@ -82575,7 +82580,7 @@
               ],
               "exportSym": null,
               "file": "pkg/gpu_d3d12/d3d12.blood",
-              "line": 174
+              "line": 228
             },
             {
               "name": "create_surface",
@@ -82590,7 +82595,7 @@
               ],
               "exportSym": null,
               "file": "pkg/gpu_d3d12/d3d12.blood",
-              "line": 146
+              "line": 200
             },
             {
               "name": "deinit",
@@ -82603,7 +82608,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/gpu_d3d12/d3d12.blood",
-              "line": 135
+              "line": 189
             },
             {
               "name": "destroy_atlas_set",
@@ -82616,7 +82621,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/gpu_d3d12/d3d12.blood",
-              "line": 195
+              "line": 249
             },
             {
               "name": "device_lost",
@@ -82629,7 +82634,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/gpu_d3d12/d3d12.blood",
-              "line": 167
+              "line": 221
             },
             {
               "name": "forget_images",
@@ -82642,7 +82647,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/gpu_d3d12/d3d12.blood",
-              "line": 289
+              "line": 343
             },
             {
               "name": "frames_in_flight",
@@ -82653,7 +82658,22 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/gpu_d3d12/d3d12.blood",
-              "line": 220
+              "line": 274
+            },
+            {
+              "name": "from_bg_prep",
+              "receiver": "D3D12Device",
+              "signature": "pub fn D3D12Device.from_bg_prep(job: u64, w: u32, h: u32, max_instances: u32) -> D3D12Device needs { D3D12C } fails { zrowui_gpu_core.GpuError }",
+              "doc": "Joins background D3D12 prep and takes ownership of the created `D3D12Device`.",
+              "needs": [
+                "D3D12C"
+              ],
+              "fails": [
+                "zrowui_gpu_core.GpuError"
+              ],
+              "exportSym": null,
+              "file": "pkg/gpu_d3d12/d3d12.blood",
+              "line": 153
             },
             {
               "name": "fx6a_stats",
@@ -82666,7 +82686,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/gpu_d3d12/d3d12.blood",
-              "line": 264
+              "line": 318
             },
             {
               "name": "image_stats",
@@ -82679,7 +82699,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/gpu_d3d12/d3d12.blood",
-              "line": 251
+              "line": 305
             },
             {
               "name": "init",
@@ -82720,7 +82740,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/gpu_d3d12/d3d12.blood",
-              "line": 224
+              "line": 278
             },
             {
               "name": "native_device",
@@ -82733,7 +82753,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/gpu_d3d12/d3d12.blood",
-              "line": 160
+              "line": 214
             },
             {
               "name": "pipeline_stats",
@@ -82746,7 +82766,20 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/gpu_d3d12/d3d12.blood",
-              "line": 241
+              "line": 295
+            },
+            {
+              "name": "pipes_ready_for",
+              "receiver": "D3D12Device",
+              "signature": "pub fn D3D12Device.pipes_ready_for(d: D3D12Device, batches: [zrowui_gpu_core.Batch], has_effects: bool, wake_fn: u64) -> bool needs { D3D12C }",
+              "doc": "Returns whether all D3D12 pipelines required for `batches`/`has_effects` are ready without blocking. Registers `wake_fn` so background pipeline threads wake the host loop upon completion.",
+              "needs": [
+                "D3D12C"
+              ],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/gpu_d3d12/d3d12.blood",
+              "line": 182
             },
             {
               "name": "retain_only_images",
@@ -82759,7 +82792,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/gpu_d3d12/d3d12.blood",
-              "line": 295
+              "line": 349
             },
             {
               "name": "set_atlas",
@@ -82774,7 +82807,7 @@
               ],
               "exportSym": null,
               "file": "pkg/gpu_d3d12/d3d12.blood",
-              "line": 201
+              "line": 255
             },
             {
               "name": "set_image_frame_budget",
@@ -82787,7 +82820,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/gpu_d3d12/d3d12.blood",
-              "line": 283
+              "line": 337
             },
             {
               "name": "set_image_limits",
@@ -82800,7 +82833,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/gpu_d3d12/d3d12.blood",
-              "line": 277
+              "line": 331
             },
             {
               "name": "swap_atlas_set",
@@ -82813,7 +82846,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/gpu_d3d12/d3d12.blood",
-              "line": 189
+              "line": 243
             },
             {
               "name": "update_image",
@@ -82826,7 +82859,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/gpu_d3d12/d3d12.blood",
-              "line": 301
+              "line": 355
             },
             {
               "name": "wait_pipelines",
@@ -82839,7 +82872,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/gpu_d3d12/d3d12.blood",
-              "line": 235
+              "line": 289
             }
           ]
         },
@@ -83736,6 +83769,45 @@
       ],
       "functions": [
         {
+          "name": "bg_prep_cancel",
+          "receiver": null,
+          "signature": "pub fn bg_prep_cancel(job: u64) needs { D3D12C }",
+          "doc": "Joins and discards an in-flight or unclaimed background D3D12 prep job.",
+          "needs": [
+            "D3D12C"
+          ],
+          "fails": [],
+          "exportSym": null,
+          "file": "pkg/gpu_d3d12/d3d12.blood",
+          "line": 174
+        },
+        {
+          "name": "bg_prep_poll",
+          "receiver": null,
+          "signature": "pub fn bg_prep_poll(job: u64) -> i32 needs { D3D12C }",
+          "doc": "Non-blocking poll of background D3D12 device prep: 0 = pending, 1 = ready, -1 = failed.",
+          "needs": [
+            "D3D12C"
+          ],
+          "fails": [],
+          "exportSym": null,
+          "file": "pkg/gpu_d3d12/d3d12.blood",
+          "line": 145
+        },
+        {
+          "name": "bg_prep_start",
+          "receiver": null,
+          "signature": "pub fn bg_prep_start(cache_dir: str, w: u32, h: u32, max_instances: u32, wake_fn: u64) -> u64 needs { D3D12C }",
+          "doc": "Starts D3D12 device and base PSO creation on a background Win32 thread that calls `wake_fn` on completion.",
+          "needs": [
+            "D3D12C"
+          ],
+          "fails": [],
+          "exportSym": null,
+          "file": "pkg/gpu_d3d12/d3d12.blood",
+          "line": 136
+        },
+        {
           "name": "builtin_effect_count",
           "receiver": null,
           "signature": "pub fn builtin_effect_count() -> u32 needs { D3D12ShadersC }",
@@ -83811,7 +83883,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/gpu_d3d12/d3d12.blood",
-          "line": 312
+          "line": 366
         },
         {
           "name": "default_pipeline_cache_dir",
@@ -135225,7 +135297,7 @@
           "signature": "pub struct GpuImagePayload { pub key: u64, pub w: u32, pub h: u32, pub format: zrowui_gpu_core.ImageFormat, pub pixels: Vec<u8>, pub native: u64, ... }",
           "doc": "",
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 958,
+          "line": 1108,
           "members": [
             "pub key: u64",
             "pub w: u32",
@@ -135269,6 +135341,7 @@
             "pub device: Option<zrowui_gpu_metal.MetalDevice>",
             "pub has_d3d12_prep: bool",
             "pub d3d12_prep: Option<zrowui_gpu_d3d12.D3D12Prep>",
+            "pub d3d12_bg_job: u64",
             "pub has_d3d12_device: bool",
             "pub d3d12_device: Option<zrowui_gpu_d3d12.D3D12Device>",
             "pub has_vk_prep: bool",
@@ -135310,7 +135383,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 278
+              "line": 280
             },
             {
               "name": "add_built_effect",
@@ -135321,7 +135394,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 184
+              "line": 185
             },
             {
               "name": "add_effect",
@@ -135332,7 +135405,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 164
+              "line": 165
             },
             {
               "name": "add_effect_hlsl",
@@ -135343,7 +135416,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 169
+              "line": 170
             },
             {
               "name": "add_effect_portable",
@@ -135354,7 +135427,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 174
+              "line": 175
             },
             {
               "name": "add_effect_sources",
@@ -135365,7 +135438,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 179
+              "line": 180
             },
             {
               "name": "d3d12_available",
@@ -135378,7 +135451,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 292
+              "line": 294
             },
             {
               "name": "deinit",
@@ -135393,7 +135466,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 311
+              "line": 313
             },
             {
               "name": "ensure_device",
@@ -135414,7 +135487,22 @@
               ],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 632
+              "line": 724
+            },
+            {
+              "name": "finish_d3d12_bg_prep",
+              "receiver": "GpuState",
+              "signature": "pub fn GpuState.finish_d3d12_bg_prep(mut g: GpuState, w: u32, h: u32, max_instances: u32) needs { zrowui_gpu_d3d12.D3D12C } fails { zrowui_gpu_core.GpuError }",
+              "doc": "Joins background D3D12 prep and installs the created `D3D12Device`.",
+              "needs": [
+                "zrowui_gpu_d3d12.D3D12C"
+              ],
+              "fails": [
+                "zrowui_gpu_core.GpuError"
+              ],
+              "exportSym": null,
+              "file": "pkg/render/renderer_gpu.blood",
+              "line": 621
             },
             {
               "name": "finish_vk_bg_prep",
@@ -135431,7 +135519,20 @@
               ],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 519
+              "line": 527
+            },
+            {
+              "name": "has_d3d12_pipes",
+              "receiver": "GpuState",
+              "signature": "pub fn GpuState.has_d3d12_pipes(mut g: GpuState, batches: [zrowui_render_raster.Batch], has_effects: bool, wake_fn_ptr: u64) -> bool needs { zrowui_gpu_d3d12.D3D12C }",
+              "doc": "Whether D3D12 has every pipeline needed for `batches`/`has_effects` ready without blocking.",
+              "needs": [
+                "zrowui_gpu_d3d12.D3D12C"
+              ],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/render/renderer_gpu.blood",
+              "line": 601
             },
             {
               "name": "has_vk_pipes",
@@ -135445,7 +135546,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 509
+              "line": 517
             },
             {
               "name": "new",
@@ -135456,7 +135557,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 274
+              "line": 276
             },
             {
               "name": "new_with_backend",
@@ -135467,7 +135568,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 230
+              "line": 231
             },
             {
               "name": "own_effect_index",
@@ -135478,7 +135579,20 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 222
+              "line": 223
+            },
+            {
+              "name": "poll_d3d12_bg_prep",
+              "receiver": "GpuState",
+              "signature": "pub fn GpuState.poll_d3d12_bg_prep(g: GpuState) -> i32 needs { zrowui_gpu_d3d12.D3D12C }",
+              "doc": "Non-blocking poll of background D3D12 prep: 0 = pending, 1 = ready, -1 = failed, 2 = device already created.",
+              "needs": [
+                "zrowui_gpu_d3d12.D3D12C"
+              ],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/render/renderer_gpu.blood",
+              "line": 594
             },
             {
               "name": "poll_vk_bg_prep",
@@ -135491,7 +135605,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 502
+              "line": 510
             },
             {
               "name": "prepare",
@@ -135512,7 +135626,7 @@
               ],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 591
+              "line": 683
             },
             {
               "name": "set_backend",
@@ -135527,7 +135641,20 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 395
+              "line": 403
+            },
+            {
+              "name": "start_d3d12_bg_prep",
+              "receiver": "GpuState",
+              "signature": "pub fn GpuState.start_d3d12_bg_prep(mut g: GpuState, cache_dir: str, w: u32, h: u32, max_instances: u32, wake_fn_ptr: u64) needs { zrowui_gpu_d3d12.D3D12C }",
+              "doc": "Starts D3D12 device and base PSO creation on a background Win32 thread. `wake_fn_ptr` (optional C `void (*)(void)` such as `zh_wake_fn_ptr()`) wakes the host loop once ready.",
+              "needs": [
+                "zrowui_gpu_d3d12.D3D12C"
+              ],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/render/renderer_gpu.blood",
+              "line": 572
             },
             {
               "name": "start_prep",
@@ -135548,7 +135675,7 @@
               ],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 415
+              "line": 423
             },
             {
               "name": "start_prep_fast",
@@ -135569,7 +135696,7 @@
               ],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 563
+              "line": 655
             },
             {
               "name": "start_vk_bg_prep",
@@ -135582,7 +135709,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 483
+              "line": 491
             },
             {
               "name": "sync_atlases",
@@ -135599,7 +135726,7 @@
               ],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 794
+              "line": 886
             },
             {
               "name": "take_whole_pictures",
@@ -135610,7 +135737,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 220
+              "line": 221
             },
             {
               "name": "vulkan_available",
@@ -135623,7 +135750,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/renderer_gpu.blood",
-              "line": 282
+              "line": 284
             }
           ]
         },
@@ -136871,7 +136998,7 @@
           "signature": "pub struct OwnEffect { pub name: str, pub msl: str, pub hlsl: str, pub glsl: str, pub spirv: str, pub metallib_macos: str, ... }",
           "doc": "A fragment shader an application brings with it. `spirv` and the libraries are those of `BuiltShader`.",
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 139,
+          "line": 140,
           "members": [
             "pub name: str",
             "pub msl: str",
@@ -137456,11 +137583,25 @@
         },
         {
           "kind": "struct",
+          "name": "PatchCulled",
+          "signature": "pub struct PatchCulled { pub kind: u8, pub rect: [f32; 4], pub extra: f32 }",
+          "doc": "",
+          "file": "pkg/render/frame_patch.blood",
+          "line": 208,
+          "members": [
+            "pub kind: u8",
+            "pub rect: [f32; 4]",
+            "pub extra: f32"
+          ],
+          "methods": []
+        },
+        {
+          "kind": "struct",
           "name": "PatchNodeWork",
           "signature": "pub struct PatchNodeWork { pub points: zrowui_core_anim.Mat, pub points_inv: zrowui_core_anim.Mat, pub composed: zrowui_core_anim.Mat, pub gpu_m: zrowui_core_anim.Mat, pub tr: zrowui_core_anim.TransformValues, pub new_o: f32, ... }",
           "doc": "",
           "file": "pkg/render/frame_patch.blood",
-          "line": 205,
+          "line": 215,
           "members": [
             "pub points: zrowui_core_anim.Mat",
             "pub points_inv: zrowui_core_anim.Mat",
@@ -137479,7 +137620,7 @@
           "signature": "pub struct PatchPlan { pub valid: bool, pub patched_any: bool, pub root: zrowui_core_wire.Handle, pub w_px: u32, pub h_px: u32, pub effect_pad: u32, ... }",
           "doc": "",
           "file": "pkg/render/frame_patch.blood",
-          "line": 290,
+          "line": 412,
           "members": [
             "pub valid: bool",
             "pub patched_any: bool",
@@ -137513,6 +137654,7 @@
             "pub slots: Vec<PatchSlot>",
             "pub slots_cap: u64 = 0u64",
             "pub targets: Vec<PatchTarget>",
+            "pub culled: Vec<PatchCulled>",
             "pub slot_of: Vec<u32>",
             "pub mark_of: Vec<u32>",
             "pub op_to_patch: Vec<u32>",
@@ -137534,7 +137676,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/frame_patch.blood",
-              "line": 987
+              "line": 1239
             },
             {
               "name": "capture",
@@ -137545,7 +137687,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/frame_patch.blood",
-              "line": 402
+              "line": 526
             },
             {
               "name": "invalidate",
@@ -137556,7 +137698,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/frame_patch.blood",
-              "line": 390
+              "line": 514
             },
             {
               "name": "new",
@@ -137567,7 +137709,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/frame_patch.blood",
-              "line": 343
+              "line": 466
             },
             {
               "name": "try_color_patch",
@@ -137578,7 +137720,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/frame_patch.blood",
-              "line": 854
+              "line": 1106
             },
             {
               "name": "try_patch",
@@ -137589,7 +137731,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render/frame_patch.blood",
-              "line": 1060
+              "line": 1312
             }
           ]
         },
@@ -137599,7 +137741,7 @@
           "signature": "pub struct PatchSlot { pub node: u32, pub generation: u32, pub eligible: bool, pub visible: bool, pub parent_identity: bool, pub is_proj: bool, ... }",
           "doc": "",
           "file": "pkg/render/frame_patch.blood",
-          "line": 265,
+          "line": 385,
           "members": [
             "pub node: u32",
             "pub generation: u32",
@@ -137622,7 +137764,9 @@
             "pub parent_opacity: f32",
             "pub mat_idx: u32",
             "pub target_first: u32",
-            "pub target_count: u32"
+            "pub target_count: u32",
+            "pub culled_first: u32",
+            "pub culled_count: u32"
           ],
           "methods": []
         },
@@ -137659,13 +137803,16 @@
             "pub ext: u32",
             "pub glyph_stride: u8",
             "pub is_proj: bool",
+            "pub shared_batch: bool",
+            "pub share_if_affine: bool",
             "pub base_rect: [f32; 4]",
             "pub glyph_bounds: [f64; 4]",
             "pub glyph_bounds_ok: bool",
             "pub is_occluder_shape: bool",
             "pub area: f32",
             "pub color_a: u8",
-            "pub ext_always: bool"
+            "pub ext_always: bool",
+            "pub all_glyphs_kept: bool"
           ],
           "methods": []
         },
@@ -137675,7 +137822,7 @@
           "signature": "pub struct PatchTargetWork { pub fringe: f32, pub fp: zrowui_render_raster.Scissor }",
           "doc": "",
           "file": "pkg/render/frame_patch.blood",
-          "line": 217,
+          "line": 227,
           "members": [
             "pub fringe: f32",
             "pub fp: zrowui_render_raster.Scissor"
@@ -138683,7 +138830,7 @@
           "signature": "pub struct ShaderSources { pub msl: str, pub hlsl: str, pub glsl: str }",
           "doc": "The texts of one shader, \"\" for a backend it is not written for.",
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 153,
+          "line": 154,
           "members": [
             "pub msl: str",
             "pub hlsl: str",
@@ -140335,7 +140482,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 1156
+          "line": 1306
         },
         {
           "name": "built_bytes",
@@ -140632,7 +140779,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/frame_patch.blood",
-          "line": 222
+          "line": 232
         },
         {
           "name": "effects_scan",
@@ -140792,7 +140939,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 1147
+          "line": 1297
         },
         {
           "name": "fill_gpu_frame_into_vtex",
@@ -140807,7 +140954,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 1028
+          "line": 1178
         },
         {
           "name": "fill_gpu_frame_scratch",
@@ -140822,7 +140969,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 1176
+          "line": 1326
         },
         {
           "name": "fill_gpu_frame_scratch_vtex",
@@ -140837,7 +140984,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 1187
+          "line": 1337
         },
         {
           "name": "fit_in_box",
@@ -140873,7 +141020,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 992
+          "line": 1142
         },
         {
           "name": "font_of",
@@ -140955,7 +141102,7 @@
           ],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 2283
+          "line": 2472
         },
         {
           "name": "gpu_device_lost",
@@ -140969,7 +141116,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 2391
+          "line": 2580
         },
         {
           "name": "gpu_forget_image",
@@ -140983,7 +141130,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 2431
+          "line": 2620
         },
         {
           "name": "gpu_layer_stats",
@@ -140997,7 +141144,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 2511
+          "line": 2700
         },
         {
           "name": "gpu_retain_only_images",
@@ -141011,7 +141158,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 2453
+          "line": 2642
         },
         {
           "name": "gpu_set_transparent",
@@ -141025,7 +141172,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 2369
+          "line": 2558
         },
         {
           "name": "gpu_set_wide",
@@ -141039,7 +141186,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 2343
+          "line": 2532
         },
         {
           "name": "gpu_shown_state",
@@ -141053,7 +141200,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 2541
+          "line": 2730
         },
         {
           "name": "gpu_surface_reset",
@@ -141067,7 +141214,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 2409
+          "line": 2598
         },
         {
           "name": "gpu_unbind_native",
@@ -141081,7 +141228,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 2317
+          "line": 2506
         },
         {
           "name": "gpu_update_image",
@@ -141095,7 +141242,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 2473
+          "line": 2662
         },
         {
           "name": "gradient_points",
@@ -141750,7 +141897,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/paint_walk.blood",
-          "line": 1495
+          "line": 1527
         },
         {
           "name": "paint_hole_for_node",
@@ -141901,7 +142048,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render/frame_patch.blood",
-          "line": 397
+          "line": 521
         },
         {
           "name": "pending_request",
@@ -141990,7 +142137,7 @@
           ],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 2113
+          "line": 2302
         },
         {
           "name": "read_offscreen",
@@ -142007,7 +142154,7 @@
           ],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 1971
+          "line": 2121
         },
         {
           "name": "read_offscreen_ptr",
@@ -142024,7 +142171,7 @@
           ],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 2043
+          "line": 2193
         },
         {
           "name": "resolve_ancestors_text",
@@ -142396,7 +142543,7 @@
           ],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 1811
+          "line": 1961
         },
         {
           "name": "submit_and_read_offscreen_ptr",
@@ -142417,7 +142564,7 @@
           ],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 1644
+          "line": 1794
         },
         {
           "name": "submit_offscreen",
@@ -142438,7 +142585,7 @@
           ],
           "exportSym": null,
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 1453
+          "line": 1603
         },
         {
           "name": "subpixel_steps",
@@ -142939,7 +143086,7 @@
           "signature": "pub const FRAME_INSTANCES: u32 = zrowui_vulkan_gen.INSTANCE_LIMIT",
           "doc": "How many shapes a device takes in one frame: as many as the shaders can count. The buffers grow with the frames, so a device that first drew a small frame, or none, takes a large one later.",
           "file": "pkg/render/renderer_gpu.blood",
-          "line": 630
+          "line": 722
         },
         {
           "name": "EXT_DIAGNOSTIC_BYTES",
@@ -143807,7 +143954,7 @@
           "signature": "pub struct BatchFrame { pub wide: bool = false, pub effects: Vec<RenderEffect>, pub shades: Vec<RenderShade>, pub blocks: Vec<u32>, pub effect_pad: u32 = 0u32, pub fx_plan: EffectPlan, ... }",
           "doc": "",
           "file": "pkg/render_raster/batch.blood",
-          "line": 130,
+          "line": 132,
           "members": [
             "pub wide: bool = false",
             "pub effects: Vec<RenderEffect>",
@@ -143872,7 +144019,7 @@
           "signature": "pub struct BatchRun { pub has_open: bool = false, pub open: u64 = 0u64, pub join_small: bool = false, pub area: f32 = 0.0f32, pub fence: u64 = 0u64 }",
           "doc": "",
           "file": "pkg/render_raster/batch.blood",
-          "line": 985,
+          "line": 987,
           "members": [
             "pub has_open: bool = false",
             "pub open: u64 = 0u64",
@@ -143888,7 +144035,7 @@
           "signature": "pub struct BatchScene { pub wide: bool = false, pub w: u32 = 0u32, pub h: u32 = 0u32, pub clear: zrowui_core_anim.Color = zrowui_core_anim.COLOR_CLEAR, pub scale: f64 = 1.0f64, pub op_list: OpList }",
           "doc": "",
           "file": "pkg/render_raster/batch.blood",
-          "line": 255,
+          "line": 257,
           "members": [
             "pub wide: bool = false",
             "pub w: u32 = 0u32",
@@ -144035,7 +144182,7 @@
           "signature": "pub struct ClipLevel { pub scissor: Scissor, pub rect: [f32; 4], pub has_shape: bool = false, pub row: u32 = 0u32, pub inset: [f32; 4], pub cont: bool = false, ... }",
           "doc": "",
           "file": "pkg/render_raster/batch.blood",
-          "line": 778,
+          "line": 780,
           "members": [
             "pub scissor: Scissor",
             "pub rect: [f32; 4]",
@@ -144217,7 +144364,7 @@
           "signature": "pub struct ClipShape { pub rect: [f32; 4] = [0.0f32, 0.0f32, 0.0f32, 0.0f32], pub radii: [f32; 4] = [0.0f32, 0.0f32, 0.0f32, 0.0f32], pub continuous: bool = false }",
           "doc": "",
           "file": "pkg/render_raster/batch.blood",
-          "line": 740,
+          "line": 742,
           "members": [
             "pub rect: [f32; 4] = [0.0f32, 0.0f32, 0.0f32, 0.0f32]",
             "pub radii: [f32; 4] = [0.0f32, 0.0f32, 0.0f32, 0.0f32]",
@@ -144233,7 +144380,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render_raster/batch.blood",
-              "line": 753
+              "line": 755
             },
             {
               "name": "inset_corners",
@@ -144244,7 +144391,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render_raster/batch.blood",
-              "line": 746
+              "line": 748
             }
           ]
         },
@@ -145298,7 +145445,7 @@
           "signature": "pub struct MaskSlot { pub mask: ClipMask, pub dense: bool = false, pub payload: u64 = 0u64, pub used: u64 = 0u64, pub copied: u64 = 0u64, pub first: u32 = 0u32 }",
           "doc": "",
           "file": "pkg/render_raster/batch.blood",
-          "line": 116,
+          "line": 118,
           "members": [
             "pub mask: ClipMask",
             "pub dense: bool = false",
@@ -145530,7 +145677,9 @@
             "pub ext: u32 = 0xFFFFFFFFu32",
             "pub glyph_stride: u8 = 0u8",
             "pub is_proj: bool = false",
-            "pub clipped: bool = false"
+            "pub clipped: bool = false",
+            "pub partial_culled: bool = false",
+            "pub all_glyphs_kept: bool = false"
           ],
           "methods": []
         },
@@ -145657,7 +145806,7 @@
           "signature": "pub struct PicRef { pub img_ref: u32 = 0u32, pub levels: u32 = 0u32 }",
           "doc": "",
           "file": "pkg/render_raster/batch.blood",
-          "line": 994,
+          "line": 996,
           "members": [
             "pub img_ref: u32 = 0u32",
             "pub levels: u32 = 0u32"
@@ -145890,7 +146039,7 @@
           "signature": "pub struct RedactCoverage { pub rects: Vec<MaskRect>, pub area: u64 = 0u64, pub valid: bool = true }",
           "doc": "Conservative inspector redaction coverage for outermost secret subtrees.",
           "file": "pkg/render_raster/batch.blood",
-          "line": 1214,
+          "line": 1216,
           "members": [
             "pub rects: Vec<MaskRect>",
             "pub area: u64 = 0u64",
@@ -145906,7 +146055,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/render_raster/batch.blood",
-              "line": 1224
+              "line": 1226
             }
           ]
         },
@@ -146449,7 +146598,7 @@
           "signature": "pub struct StoreSlot { pub mask: ClipMask, pub used: u64 = 0u64 }",
           "doc": "",
           "file": "pkg/render_raster/batch.blood",
-          "line": 125,
+          "line": 127,
           "members": [
             "pub mask: ClipMask",
             "pub used: u64 = 0u64"
@@ -147384,7 +147533,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 295
+          "line": 297
         },
         {
           "name": "atlas_new",
@@ -147408,7 +147557,7 @@
           ],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1506
+          "line": 1508
         },
         {
           "name": "batch_coverage",
@@ -147419,7 +147568,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1252
+          "line": 1254
         },
         {
           "name": "batch_emit",
@@ -147430,7 +147579,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1048
+          "line": 1050
         },
         {
           "name": "batch_frame_new",
@@ -147441,7 +147590,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 188
+          "line": 190
         },
         {
           "name": "batch_join_last",
@@ -147452,7 +147601,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1009
+          "line": 1011
         },
         {
           "name": "begin_projected",
@@ -147465,7 +147614,7 @@
           ],
           "exportSym": null,
           "file": "pkg/render_raster/batch_mask.blood",
-          "line": 840
+          "line": 869
         },
         {
           "name": "blank_set_new",
@@ -147592,7 +147741,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 928
+          "line": 930
         },
         {
           "name": "clip_level_push",
@@ -147603,7 +147752,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 806
+          "line": 808
         },
         {
           "name": "clip_level_root",
@@ -147614,7 +147763,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 791
+          "line": 793
         },
         {
           "name": "clip_outward",
@@ -147625,7 +147774,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 719
+          "line": 721
         },
         {
           "name": "clip_rect",
@@ -147647,7 +147796,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 279
+          "line": 281
         },
         {
           "name": "color_unit",
@@ -147658,7 +147807,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 269
+          "line": 271
         },
         {
           "name": "cover_box",
@@ -147825,7 +147974,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1120
+          "line": 1122
         },
         {
           "name": "draw_rows",
@@ -147858,7 +148007,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 283
+          "line": 285
         },
         {
           "name": "effect_batch_scene_build",
@@ -147882,7 +148031,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch_mask.blood",
-          "line": 819
+          "line": 848
         },
         {
           "name": "effect_cost_fold",
@@ -148084,7 +148233,7 @@
           ],
           "exportSym": null,
           "file": "pkg/render_raster/batch_mask.blood",
-          "line": 924
+          "line": 970
         },
         {
           "name": "expanded_quad",
@@ -148095,7 +148244,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 862
+          "line": 864
         },
         {
           "name": "extent_of",
@@ -148194,7 +148343,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1116
+          "line": 1118
         },
         {
           "name": "finite_rect",
@@ -148205,7 +148354,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1112
+          "line": 1114
         },
         {
           "name": "fit_radii",
@@ -148319,7 +148468,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 529
+          "line": 531
         },
         {
           "name": "glyph_row_count",
@@ -148330,7 +148479,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 608
+          "line": 610
         },
         {
           "name": "glyph_rows",
@@ -148341,7 +148490,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 622
+          "line": 624
         },
         {
           "name": "glyph_texture_store_new",
@@ -148376,7 +148525,7 @@
           ],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1135
+          "line": 1137
         },
         {
           "name": "held_rect",
@@ -148398,7 +148547,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 648
+          "line": 650
         },
         {
           "name": "inner_clip",
@@ -148420,7 +148569,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 303
+          "line": 305
         },
         {
           "name": "join_class",
@@ -148532,7 +148681,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 732
+          "line": 734
         },
         {
           "name": "paint_svg_view",
@@ -148676,7 +148825,7 @@
           ],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1165
+          "line": 1167
         },
         {
           "name": "projected_op",
@@ -148689,7 +148838,7 @@
           ],
           "exportSym": null,
           "file": "pkg/render_raster/batch_mask.blood",
-          "line": 858
+          "line": 887
         },
         {
           "name": "projected_quad_with",
@@ -148702,7 +148851,7 @@
           ],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1206
+          "line": 1208
         },
         {
           "name": "pt_dist",
@@ -148724,7 +148873,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 877
+          "line": 879
         },
         {
           "name": "quad_of",
@@ -148735,7 +148884,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 866
+          "line": 868
         },
         {
           "name": "radii_rounded",
@@ -148746,7 +148895,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 299
+          "line": 301
         },
         {
           "name": "rasterizer_new",
@@ -148779,7 +148928,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1131
+          "line": 1133
         },
         {
           "name": "rect_nonempty",
@@ -148790,7 +148939,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 291
+          "line": 293
         },
         {
           "name": "redact_coverage_new",
@@ -148801,7 +148950,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1220
+          "line": 1222
         },
         {
           "name": "render_fx_default",
@@ -148834,7 +148983,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 975
+          "line": 977
         },
         {
           "name": "ring_core",
@@ -148856,7 +149005,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 422
+          "line": 424
         },
         {
           "name": "sample_box",
@@ -148878,7 +149027,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 500
+          "line": 502
         },
         {
           "name": "scissor_box",
@@ -149001,7 +149150,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 365
+          "line": 367
         },
         {
           "name": "shadow_sigma",
@@ -149012,7 +149161,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 264
+          "line": 266
         },
         {
           "name": "shadow_spec_casts",
@@ -149056,7 +149205,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 1108
+          "line": 1110
         },
         {
           "name": "sides_of",
@@ -149078,7 +149227,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 287
+          "line": 289
         },
         {
           "name": "snap_out",
@@ -149089,7 +149238,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 711
+          "line": 713
         },
         {
           "name": "snap_rect",
@@ -149465,7 +149614,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/render_raster/batch.blood",
-          "line": 891
+          "line": 893
         },
         {
           "name": "zoomed_font",
@@ -176971,7 +177120,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/text_engine/phone_fonts.blood",
-          "line": 33
+          "line": 34
         },
         {
           "name": "append_analysis_key",
@@ -177335,7 +177484,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/text_engine/hb.blood",
-          "line": 390
+          "line": 392
         },
         {
           "name": "hb_tag",
@@ -177370,7 +177519,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/text_engine/hb.blood",
-          "line": 375
+          "line": 377
         },
         {
           "name": "ignorable_cp",
@@ -177453,7 +177602,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/text_engine/win_fonts.blood",
-          "line": 434
+          "line": 561
         },
         {
           "name": "macos_system_fonts",
@@ -177746,6 +177895,19 @@
           "line": 204
         },
         {
+          "name": "win_file_exists",
+          "receiver": null,
+          "signature": "pub fn win_file_exists(path: str) -> bool needs { HbC }",
+          "doc": "Returns true if `path` exists as a regular file on Windows, or `false` on non-Windows targets.",
+          "needs": [
+            "HbC"
+          ],
+          "fails": [],
+          "exportSym": null,
+          "file": "pkg/text_engine/win_fonts.blood",
+          "line": 420
+        },
+        {
           "name": "win_font_weight_clamp",
           "receiver": null,
           "signature": "pub fn win_font_weight_clamp(weight: u16) -> u16",
@@ -177828,14 +177990,14 @@
           "name": "windows_system_fonts",
           "receiver": null,
           "signature": "pub fn windows_system_fonts() -> BundledProvider needs { HbC }",
-          "doc": "Maps Windows system fonts (Segoe UI Variable / Segoe UI, Cascadia Mono / Consolas, Segoe UI Emoji, Segoe UI Symbol, CJK, complex-script, and Cyrillic fallbacks) using DirectWrite lookup first with `%WINDIR%\\Fonts` fallback.",
+          "doc": "Maps Windows system fonts lazily so startup maps only the primary Regular UI sans face (`SegUIVar.ttf` if present, else `segoeui.ttf`) from `%WINDIR%\\Fonts` without touching DirectWrite. DirectWrite is queried only if neither standard primary file exists in `%WINDIR%\\Fonts`.",
           "needs": [
             "HbC"
           ],
           "fails": [],
           "exportSym": null,
           "file": "pkg/text_engine/win_fonts.blood",
-          "line": 422
+          "line": 481
         },
         {
           "name": "windows_user_fonts_dir",
@@ -195664,7 +195826,7 @@
           "signature": "pub linear struct AppSession<Msg> { pub config: AppConfig, pub gpu_backend: zrowui_render.GpuBackendKind, pub engine: zrowui_engine.EngineContext, pub win: zrowui_core_wire.Handle, pub reconciler: Reconciler<Msg>, pub last_rgba: Vec<u8>, ... }",
           "doc": "",
           "file": "pkg/zrowui_ui/app.blood",
-          "line": 404,
+          "line": 406,
           "members": [
             "pub config: AppConfig",
             "pub gpu_backend: zrowui_render.GpuBackendKind",
@@ -195688,7 +195850,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 584
+              "line": 586
             },
             {
               "name": "advance_time_ms",
@@ -195699,7 +195861,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1005
+              "line": 1007
             },
             {
               "name": "ax_pack",
@@ -195739,7 +195901,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 957
+              "line": 959
             },
             {
               "name": "camera",
@@ -195796,7 +195958,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1070
+              "line": 1072
             },
             {
               "name": "click_test_id",
@@ -195807,7 +195969,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1107
+              "line": 1109
             },
             {
               "name": "close",
@@ -195824,7 +195986,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 647
+              "line": 649
             },
             {
               "name": "commit_preedit",
@@ -195895,7 +196057,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1300
+              "line": 1302
             },
             {
               "name": "feed",
@@ -195979,7 +196141,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 639
+              "line": 641
             },
             {
               "name": "has_active_modal_layer",
@@ -196001,7 +196163,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1079
+              "line": 1081
             },
             {
               "name": "hover_test_id",
@@ -196012,7 +196174,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1116
+              "line": 1118
             },
             {
               "name": "input_value",
@@ -196047,7 +196209,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 678
+              "line": 680
             },
             {
               "name": "layout_only_hb",
@@ -196062,7 +196224,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 687
+              "line": 689
             },
             {
               "name": "link_at",
@@ -196099,7 +196261,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 669
+              "line": 671
             },
             {
               "name": "mount_builder",
@@ -196112,7 +196274,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 674
+              "line": 676
             },
             {
               "name": "mount_kept",
@@ -196146,7 +196308,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 419
+              "line": 421
             },
             {
               "name": "new_wasm",
@@ -196165,7 +196327,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 433
+              "line": 435
             },
             {
               "name": "new_with_text",
@@ -196184,7 +196346,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 530
+              "line": 532
             },
             {
               "name": "next_delivery",
@@ -196217,7 +196379,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 966
+              "line": 968
             },
             {
               "name": "node_rect_by_handle",
@@ -196228,7 +196390,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 974
+              "line": 976
             },
             {
               "name": "note_wheel",
@@ -196263,7 +196425,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1204
+              "line": 1206
             },
             {
               "name": "os_drag",
@@ -196355,7 +196517,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1141
+              "line": 1143
             },
             {
               "name": "pointer_feedback_stamp",
@@ -196399,7 +196561,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 492
+              "line": 494
             },
             {
               "name": "present_cpu_boot",
@@ -196417,7 +196579,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 779
+              "line": 781
             },
             {
               "name": "present_layer",
@@ -196439,7 +196601,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 746
+              "line": 748
             },
             {
               "name": "press_down_at",
@@ -196450,7 +196612,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1088
+              "line": 1090
             },
             {
               "name": "raster_cpu_boot_rgba",
@@ -196468,7 +196630,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 842
+              "line": 844
             },
             {
               "name": "register_built_shader",
@@ -196479,7 +196641,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 603
+              "line": 605
             },
             {
               "name": "register_shader",
@@ -196490,7 +196652,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 589
+              "line": 591
             },
             {
               "name": "register_shader_body",
@@ -196501,7 +196663,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 607
+              "line": 609
             },
             {
               "name": "register_shader_hlsl",
@@ -196512,7 +196674,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 592
+              "line": 594
             },
             {
               "name": "register_shader_portable",
@@ -196523,7 +196685,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 597
+              "line": 599
             },
             {
               "name": "register_shader_sources",
@@ -196534,7 +196696,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 610
+              "line": 612
             },
             {
               "name": "release_at",
@@ -196545,7 +196707,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1098
+              "line": 1100
             },
             {
               "name": "render_png",
@@ -196558,7 +196720,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1155
+              "line": 1157
             },
             {
               "name": "render_sequence_pngs",
@@ -196583,7 +196745,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1041
+              "line": 1043
             },
             {
               "name": "reset_surface",
@@ -196597,7 +196759,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1276
+              "line": 1278
             },
             {
               "name": "resize_wasm",
@@ -196608,7 +196770,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 472
+              "line": 474
             },
             {
               "name": "run",
@@ -196635,7 +196797,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1163
+              "line": 1165
             },
             {
               "name": "scroll_content_offset",
@@ -196657,7 +196819,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 982
+              "line": 984
             },
             {
               "name": "select_all",
@@ -196753,7 +196915,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 571
+              "line": 573
             },
             {
               "name": "set_mono_font",
@@ -196766,7 +196928,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 395
+              "line": 397
             },
             {
               "name": "set_mono_font_in",
@@ -196779,7 +196941,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 370
+              "line": 372
             },
             {
               "name": "set_preedit",
@@ -196823,7 +196985,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1000
+              "line": 1002
             },
             {
               "name": "set_tooltip_look",
@@ -196847,7 +197009,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 363
+              "line": 365
             },
             {
               "name": "set_ui_font_in",
@@ -196860,7 +197022,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 346
+              "line": 348
             },
             {
               "name": "shader_error",
@@ -196871,7 +197033,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 615
+              "line": 617
             },
             {
               "name": "step_frame",
@@ -196893,7 +197055,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 895
+              "line": 897
             },
             {
               "name": "step_frame_laid_out",
@@ -196915,7 +197077,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 909
+              "line": 911
             },
             {
               "name": "step_frames_sequence",
@@ -196937,7 +197099,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1011
+              "line": 1013
             },
             {
               "name": "sync_ax",
@@ -197122,7 +197284,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1123
+              "line": 1125
             },
             {
               "name": "unbind_window",
@@ -197151,7 +197313,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 628
+              "line": 630
             },
             {
               "name": "upload_image_rgba",
@@ -197162,7 +197324,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 618
+              "line": 620
             },
             {
               "name": "virtual_grid_sync",
@@ -212634,7 +212796,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/app.blood",
-          "line": 1169
+          "line": 1171
         },
         {
           "name": "divider",
@@ -212861,7 +213023,7 @@
           ],
           "exportSym": null,
           "file": "pkg/zrowui_ui/app.blood",
-          "line": 142
+          "line": 144
         },
         {
           "name": "match_view_children",
@@ -213378,7 +213540,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/run.blood",
-          "line": 258
+          "line": 260
         },
         {
           "name": "run_watched_builder",
@@ -213392,7 +213554,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/run.blood",
-          "line": 277
+          "line": 279
         },
         {
           "name": "run_windows",
@@ -213708,7 +213870,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/run.blood",
-          "line": 307
+          "line": 309
         },
         {
           "name": "terminal_view",
