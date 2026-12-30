@@ -10,11 +10,11 @@
 #   ZROWUI_HOME=DIR        in place of ~/.zrowui
 #   ZROWUI_NO_BLOOD=1      leave Blood alone
 #   ZROWUI_NO_PATH=1       leave the profile alone
-#   ZROWUI_ARCHIVE=FILE    install this file, with FILE.sha256 beside it, and download nothing
+#   ZROWUI_ARCHIVE=FILE    install this file, with FILE.sha256 beside it, instead of downloading the CLI
 set -eu
 
 REPO=StringNick/zrowui
-BLOOD_WANTED=0.0.25
+BLOOD_WANTED=0.0.28
 BLOOD_INSTALLER=https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.sh
 
 say() { printf '%s\n' "$*"; }
@@ -39,13 +39,23 @@ main() {
   version=${ZROWUI_VERSION:-latest}
   version=${version#v}
   case "$home" in /*) ;; *) die "ZROWUI_HOME has to start with /" ;; esac
-  case "$version" in *[!0-9A-Za-z.-]*) die "'$version' is no version" ;; esac
+  case "$version" in ''|*[!0-9A-Za-z.-]*) die "'$version' is no version" ;; esac
 
-  case "$(uname -sm)" in
+  platform=$(uname -sm) || die "could not detect system platform (uname -sm)"
+  os=${platform%% *}
+  case "$platform" in
     "Darwin arm64") name=zrowui-macos-arm64.tar.gz ;;
     "Darwin x86_64") die "there is no build for Intel Macs, because Blood has none" ;;
-    *) die "there is a build for Macs with Apple silicon only so far. On $(uname -s) build the tool from its source: https://ui.zrow.dev/docs/quickstart/" ;;
+    "Linux x86_64") name=zrowui-linux-x86_64.tar.gz ;;
+    "Linux aarch64"|"Linux arm64") name=zrowui-linux-arm64.tar.gz ;;
+    *) die "no prebuilt zrowui build for '$platform' (supported: macOS arm64, Linux x86_64, Linux arm64/aarch64). See https://ui.zrow.dev/docs/quickstart/" ;;
   esac
+
+  if [ "$os" = Linux ]; then
+    say "Linux builds need Git, Clang 16+, LLD and HarfBuzz development headers."
+    say "Debian 13: sudo apt install git clang lld llvm libharfbuzz-dev libwayland-client0 libxkbcommon0 libvulkan1 mesa-vulkan-drivers fonts-dejavu-core"
+    say "Use a Wayland desktop with Vulkan to open a window, or blood test without a window."
+  fi
 
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
@@ -56,13 +66,14 @@ main() {
     cp "$ZROWUI_ARCHIVE.sha256" "$tmp/$name.sha256"
   else
     say "Downloading zrowui ($version)"
-    { fetch "$name" && fetch "$name.sha256"; } || die "found no release to download. If the repository is still private for you, run 'gh auth login' with an account that can read https://github.com/$REPO"
+    fetch "$name" && fetch "$name.sha256" || die "cannot download $name and its checksum for $version. For releases without a Linux archive, see https://ui.zrow.dev/docs/quickstart/"
   fi
 
   want=$(cut -d ' ' -f 1 "$tmp/$name.sha256")
   [ "${#want}" -eq 64 ] || die "the checksum of the release cannot be read"
   [ "$(sha256_of "$tmp/$name")" = "$want" ] || die "the download does not match its checksum, nothing was installed"
   tar -xzf "$tmp/$name" -C "$tmp" zrowui
+  [ -f "$tmp/zrowui" ] && [ ! -L "$tmp/zrowui" ] || die "no executable in $name"
   chmod 755 "$tmp/zrowui"
   got=$("$tmp/zrowui" --version) || die "the tool does not start on this system"
 
@@ -74,7 +85,9 @@ main() {
 
   blood_dir=
   if [ -z "${ZROWUI_NO_BLOOD:-}" ] && ! command -v blood >/dev/null 2>&1; then
-    if [ ! -x "$HOME/.blood/bin/blood" ]; then
+    if [ -x "$HOME/.blood/bin/blood" ]; then
+      say "Using Blood from $HOME/.blood/bin. To install the project's compiler, run: blood toolchain install $BLOOD_WANTED"
+    else
       say "Installing Blood $BLOOD_WANTED with its own installer"
       curl -fsSL --proto '=https' "$BLOOD_INSTALLER" -o "$tmp/blood.sh" || die "cannot download the installer of Blood"
       BLOOD_VERSION=$BLOOD_WANTED sh "$tmp/blood.sh" || die "Blood was not installed. zrowui is there, run this again to retry"
@@ -88,7 +101,9 @@ main() {
     line="export PATH=\"$dirs:\$PATH\""
     case "${SHELL:-}" in
       */zsh) profile=${ZDOTDIR:-$HOME}/.zshrc ;;
-      */bash) profile=$HOME/.bash_profile ;;
+      */bash)
+        if [ "$os" = Linux ]; then profile=$HOME/.bashrc; else profile=$HOME/.bash_profile; fi
+        ;;
       */fish)
         profile=${XDG_CONFIG_HOME:-$HOME/.config}/fish/config.fish
         line="fish_add_path $(printf '%s' "$dirs" | tr ':' ' ')"
@@ -102,7 +117,7 @@ main() {
         mkdir -p "$(dirname "$profile")"
         printf '\n# zrowui\n%s\n' "$line" >> "$profile"
       fi
-      say "Added to $profile. For this window run:"
+      say "PATH is set in $profile. For this window run:"
     fi
     say ""
     say "  $line"
@@ -111,6 +126,10 @@ main() {
   say "Then make an app:"
   say ""
   say "  zrowui new my-app"
+  say "  cd my-app"
+  say "  blood pkg lock"
+  say "  blood build app --release -o my-app"
+  say "  ./my-app"
 }
 
 main

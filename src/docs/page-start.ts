@@ -9,7 +9,7 @@ import { href, pageHref } from './route';
 import type { Symbols } from './symbols';
 
 /** The version of Blood that zrowui is built with, as in `toolchain` of docs.json. */
-const BLOOD = '0.0.25';
+const BLOOD = '0.0.28';
 
 /** What somebody wants to do, and the page that shows how. */
 const NEXT: [string, string][] = [
@@ -79,13 +79,35 @@ export function renderQuickstart(article: HTMLElement, symbols?: Symbols): void 
   article.append(el('h1', '', 'Quickstart'), prose('lead', pageInfo('quickstart')!.about));
 
   h('Install the tool');
-  text(`One command puts \`zrowui\` into \`~/.zrowui/bin\` and into your \`PATH\`. If you have no Blood, it brings version ${BLOOD} as well. The ready tool is for Macs with Apple silicon.`);
+  text('Use a Mac with Apple silicon or Linux with glibc 2.38 or newer on x86-64-v3 or arm64. On Linux you need Git, Clang 16 or newer and the HarfBuzz development headers. To open a window, use a Wayland session with a Vulkan driver. On Debian 13 with Mesa:');
+  article.append(codeBlock('sudo apt install curl ca-certificates git clang lld llvm libharfbuzz-dev libwayland-client0 libxkbcommon0 libvulkan1 mesa-vulkan-drivers fonts-dejavu-core', 'sh'));
+  text(`The installer puts \`zrowui\` in \`~/.zrowui/bin\`. If you have no Blood, it installs version ${BLOOD} as well.`);
   article.append(codeBlock(INSTALL, 'sh'));
-  text('Open a new terminal, so that the shell finds it.');
+  text('Open a new terminal or run the PATH command the installer prints.');
+  const source = el('details', '', el('summary', '', 'No Linux archive? Build from source'));
+  source.append(
+    markdown('Release `v0.3.1` has no Linux archive. Its Git dependency also fails to build on Linux. Use the same commit from `main` for both the tool and the app instead. These commands replace the install and app creation steps.'),
+    codeBlock(`curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.sh | sh -s -- --version ${BLOOD}
+export PATH="$HOME/.blood/bin:$HOME/.zrowui/bin:$PATH"
+git clone --depth 1 https://github.com/StringNick/zrowui.git
+cd zrowui
+blood pkg fetch
+blood build app/zrowui_cli --release -o target/zrowui
+mkdir -p "$HOME/.zrowui/bin"
+install -m 755 target/zrowui "$HOME/.zrowui/bin/zrowui"
+cd ..
+zrowui new my-app --rev "$(git -C zrowui rev-parse HEAD)"
+cd my-app
+blood pkg lock
+blood run app`, 'sh'),
+  );
+  article.append(source);
   if (!REPO_IS_PUBLIC) article.append(prose('note', NOT_PUBLIC));
 
   h('Make an app');
   article.append(codeBlock(NEW_APP, 'sh'));
+  text('To test and build without a window, replace `blood run app` with the commands below. Run `./my-app` on the desktop.');
+  article.append(codeBlock('blood test\nblood build app --release -o my-app', 'sh'));
   text('A window opens with a number and two buttons. The first build takes a few minutes, because it builds the engine too. The next ones take only your own code.');
   text('The folder has a `package.blood` with zrowui in it, the app, a test, an `AGENTS.md`, and the skills in `.agents/skills`. The app is about this long:');
   article.append(codeBlock(HELLO.trim(), 'blood', 'main.blood'));

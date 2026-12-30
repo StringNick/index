@@ -287,7 +287,7 @@ function buildStart(): HTMLElement {
         paste('zrowui install-skills --dir . --llms'),
       ),
     ),
-    el('p', 'fine', `The ready tool is for Macs with Apple silicon. On Linux it is built from the source.${REPO_IS_PUBLIC ? '' : ` ${NOT_PUBLIC}`}`),
+    el('p', 'fine', 'For Apple silicon and Linux x86_64 or arm64. ', link('/docs/quickstart/', 'Linux dependencies and source build'), REPO_IS_PUBLIC ? '' : ` ${NOT_PUBLIC}`),
     el(
       'p',
       'start-links',

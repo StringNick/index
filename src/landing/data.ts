@@ -18,6 +18,7 @@ blood run app`;
 export const AGENT_PROMPT = `Make a native app with zrowui, a UI framework for the Blood language.
 
 1. Install the tools: ${INSTALL}
+   On Linux, follow https://ui.zrow.dev/docs/quickstart/ for dependencies and the source build if needed.
    Then put ~/.zrowui/bin and ~/.blood/bin in PATH.
 2. Run: zrowui new my-app && cd my-app && blood pkg lock
    You get a small app that runs, a test, and the zrowui skills in .agents/skills.
@@ -206,8 +207,8 @@ export const REMOTE_DEP_MANIFEST = `Dep {
 }`;
 
 export const REMOTE_DEP_NOTES: string[] = [
-  'Blood 0.0.25 has no central registry; dependencies use .Git sources pinned by package.lock.',
-  'Pass --name <pkg_name> whenever the folder name differs from Package.name (for example pkg/lane -> --name zrowui_lane, pkg/feel -> --name zrowui_feel; Blood 0.0.25 has no aliases).',
+  'Dependencies use .Git sources pinned by package.lock.',
+  'Pass --name <pkg_name> whenever the folder name differs from Package.name (for example pkg/lane -> --name zrowui_lane, pkg/feel -> --name zrowui_feel).',
   'blood pkg add prints transitive Grant { via: [...], caps: [...], allow_ffi: true } lines required in your workspace.blood (fetched dependencies\' own grants are ignored).',
 ];
 
