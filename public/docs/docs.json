@@ -1,20 +1,20 @@
 {
   "schemaVersion": 1,
   "toolchain": "0.0.28",
-  "repoCommit": "b32906a",
+  "repoCommit": "11acb1c",
   "repoUrl": "https://github.com/StringNick/zrowui",
   "llmsTxtUrl": "./llms.txt",
   "llmsFullTxtUrl": "./llms-full.txt",
   "upgradeTxtUrl": "./UPGRADE.txt",
   "stats": {
-    "packageCount": 51,
+    "packageCount": 50,
     "appCount": 22,
     "skillCount": 30,
     "cliCommandCount": 18,
-    "publicFnCount": 10732,
-    "documentedFnCount": 2622,
-    "structCount": 2609,
-    "enumCount": 764
+    "publicFnCount": 10683,
+    "documentedFnCount": 2615,
+    "structCount": 2601,
+    "enumCount": 759
   },
   "guides": [
     {
@@ -23,7 +23,7 @@
       "category": "Core UI",
       "description": "Start here to write a native interface in pure Blood with pkg/zrowui_ui. Covers the View/update/AppSession model, view builders, events, the window host, hot reload, the EngineContext escape hatch, and the smallest app that runs. For how things look see zrowui-style, for scrolling, keys and drags zrowui-input, for motion zrowui-motion, for long or slow lists zrowui-lists, for slow work beside the main thread zrowui-lane.",
       "sourceFile": "skills/zrowui/SKILL.md",
-      "markdown": "# zrowui (Pure Blood Native UI)\n\nUse `pkg/zrowui_ui` (`zrowui_ui`) for declarative Elm/TEA native UI applications in pure Blood — zero JavaScript/TypeScript, zero Bun/Node runtime, zero wire encoding. Drop down to `zrowui_engine.EngineContext` directly whenever you need retained-mode mutations or custom headless tooling.\n\n## Which skill next\n\n| Task | Skill |\n| --- | --- |\n| Layout, colors, themes, ready-made components | `zrowui-style` |\n| Scrolling, pointer, keys, drag, menus, tooltips | `zrowui-input` |\n| Things that glide, fade, open and close | `zrowui-motion` |\n| Long lists, streams, views that are built too often | `zrowui-lists` |\n| Shaders of your own, on every system | `zrowui-shaders` |\n| Files, network, processes, anything that waits | `zrowui-lane`: nothing on the main thread may wait |\n| Passwords, tokens and keys in the store of the system | `zrowui-secrets` |\n| Sounds and haptics of controls | `zrowui-feel` |\n| Tray icon, its window, badges on the icons | `zrowui-tray` |\n| Camera, microphone, location, photos, notices of a phone, and permissions | `zrowui-abilities` |\n| Tilt, turns, compass and steps of a phone | `zrowui-sensors` |\n| People of the address book | `zrowui-contacts` |\n| Events of the calendar | `zrowui-calendar` |\n| Bluetooth devices near the phone | `zrowui-bluetooth` |\n| NFC tags | `zrowui-nfc` |\n| Live activities, the Dynamic Island, widgets, and their buttons | `zrowui-glance` |\n| Desktop packaging, installers, signed releases, updates (external, e.g. Zroship) | `zrowui-release` |\n| Cut a tagged release of the zrowui library (version bump, UPGRADE.txt) | `zrowui-lib-release` |\n| An app on a phone: pages, sheets, keyboard, large text | `zrowui-phone` |\n| Look at it and test it without a window | `zrowui-ui-testing` |\n| Is it fast; it jerks, freezes or shows something old | `zrowui-measure`; `zrowui-diagnose` |\n\n## Architecture\n\n```\nView<Msg> (flat arena) -> Reconciler<Msg> (keyed diff) -> EngineContext -> Metal / D3D12 / Vulkan GPU\n```\n\n- **Declarative, zero stored closures**: Blood closures are second-class, so events bind tagged `Msg` values (`on_click(.Increment)`).\n- **Contiguous arena**: `View<Msg>` stores `nodes: Vec<ViewNode<Msg>>` + `children: Vec<u32>` for cache-friendly, non-recursive reconciliation.\n- **Native windowing + headless parity**: the exact same `view_fn`/`update_fn` runs inside `run` (a real window on every system via `zrowui_host`: an `NSWindow` with a `CAMetalLayer`, a Wayland window with Vulkan, a Win32 window with D3D12) and headless `AppSession` (`step_frame`, `click_test_id`, `render_png`, `save_png`).\n- **Prebuilt GPU shaders & media codecs**: Metal embeds prebuilt `.metallib` (`ZRMTLLB\\0` + 23 builtin effects); the builtin effects are written once in `pkg/gpu_metal/c/shaders/builtin_effects/*.metal`, and `tools/gen_builtin_effects.py`, then `tools/gen_spv_shaders_c.py` and `tools/gen_hlsl_shaders_c.py` make the Vulkan and D3D12 ones from them (only those that do not read the content of their node: no backend draws the others yet); D3D12 embeds DXBC of all its shaders beside their SM 5.1 HLSL (after a change of a shader `tools/windows/dxbc.c` makes the bytecode again on Windows, and HLSL without bytecode goes through the inbox `d3dcompiler_47.dll`), with a WARP fallback for headless work; Vulkan supports Linux, Android, and Windows (`vulkan-1.dll` + `VK_KHR_win32_surface`) with full image batches + FX6a; `pkg/image` supports PNG, multi-frame APNG, and Animated WebP.\n- **Live effects**: `View.with_live_effect(LiveEffect.new(name, words).clocked(..).eased(word, ms).following(word, rate).running(word).with_pointer(word, rate))` runs a shader whose uniforms ease, add up over time (`running`: a speed that may change without a leap), follow the pointer (x, y, presence, stir) or run on a clock inside the frame, with no rebuild of the view and no motion under Reduce Motion.\n- **Shaders of the application**: one `.glsl` file, compiled for every system by `zrowui shaders`, then `sess.register_built_shader(name_shader())` and `LiveEffect.new(\"name\", words)`: skill `zrowui-shaders`. For frames that go to a file `sess.engine.take_whole_pictures(bytes)` uploads every picture with its frame; a window spreads large ones over several.\n\n## Flat `View<Msg>` Arena Builders\n\n- **Containers**: `col<Msg>(style, children)`, `row<Msg>(style, children)`, `box_view<Msg>(style, children)`, `spacer<Msg>(grow)`, `divider<Msg>(color, thickness)`\n- **Text & Controls**: `text<Msg>(content, style)`, `raw_text_node<Msg>(content)`, `badge<Msg>(label, style)`, `button<Msg>(label, style, on_click)`, `text_input<Msg>(input_id, value, placeholder, style)`\n- **Scrolling, Virtualization & Overlays**: `scroll_area<Msg>(style, children)` and `scroll_area_x` (the engine scrolls them; `scroll_view<Msg>(style, offset_y, children)` only for an offset the app has to own), `virtual_list_of` (`zrowui-lists`), `virtual_list<Msg>(style, total_items, row_height, scroll_offset_y, visible_children)`, `VirtualGridState` + `virtual_grid_view` + `sess.virtual_grid_sync`, `modal<Msg>(open, backdrop_style, dialog_style, content)`\n- **Terminal**: `terminal_view<Msg>(cols, rows, lines, container_style, fg, font_size)` (low-level lines view) or `TerminalPane` (backed by `zrowui_terminal` / `pkg/vt`)\n- **View JSON (Hot-Reload)**: `view_json_encode<Msg>(title, tree) -> str`, `view_json_decode<Msg>(json_str) -> View<Msg> fails { std.json.Bad }`, `view_from_json_doc<Msg>(doc)`\n- **Modifiers**: `.with_key(k)`, `.with_key_id(id)` (zero-alloc `u64` sibling key), `.with_test_id(id)`, `.with_id(id)` (sets both `key` and `test_id`), `.with_style(s)`, `.merge_style(s)`, `.with_background_gradient(from, to, stops)` (2..=32 stops stored sparsely; `Style.background_gradient` holds up to 4 inline), `.with_text(t)`, `.with_children(cs)`, `.child(c)`, `.with_underlay(u)`, `.with_ax_label(label)`, `.with_ax_role(role)`, `.with_clickable(on)`, `.with_focusable(on)`, `.with_disabled(d)`, `.with_input_id(id)`, `.with_placeholder(p)`, `.with_secure(on)`, `.with_scroll_offset(x, y)`, `.when(state, style)`, `.map(f)` and `.map_env(env, f)` (move a child's messages into the parent's type, including non-`Copy` `Msg`)\n- **Event bindings**: `.on_click(msg)`, `.on_press_down(msg)`, `.on_press_up(msg)`, `.on_hover(msg)`, `.on_hover_end(msg)`, `.on_focus(msg)`, `.on_blur(msg)`, `.on_text_change(input_id, msg)`, `.on_key(chord, msg)`, `.on_key_down(msg)`, `.on_scroll(msg)`, `.on_context_menu(msg)`; the rest and who hears them first in `zrowui-input`\n- **Behaviours**: `.autofocus()`, `.on_dismiss(msg)` (press outside or Escape, topmost layer), `.on_submit(msg)`, `.tooltip(text, placement)` + `sess.set_tooltip_look(look)`, `.tooltip_when_cut(placement)` (the whole text, only while an ellipsis cuts it), `.roving(axis)`, `.follow_end()`, `.keep_in_view(on)`, `.wheel_sideways()`, `.multiline(max_height, enter)`, `.on_change(msg)`, `.read_only(on)`, `.draggable(kind, data)`, `.drop_target(kind)`, `.on_drag_start/move/end(msg)`, `.on_drag_over/leave(msg)`, `.on_drop(msg)`\n\n## `AppSession<Msg>` & Native macOS Host\n\n- `AppConfig.default_with(title, width, height) -> AppConfig`\n- `AppSession.new<Msg>(config)` / `AppSession.new_with_text<Msg>(config, move tc)` (always `defer sess.close()`)\n- `sess.mount(move view)` — reconciles `View<Msg>` into `EngineContext`\n- `sess.layout_only()` — runs layout without GPU draw\n- `sess.step_frame() -> FrameReport` / `sess.step_frame_laid_out(laid_out) -> FrameReport` — layout + render + GPU submit (`frame_index`, `layout_ns`, `render_ns`, `encode_ns`, `gpu_ns`, `total_ns`)\n- `sess.click_test_id(id)`, `sess.hover_test_id(id)`, `sess.click_at(x, y)`, `sess.hover_at(x, y)`, `sess.press_down_at(x, y)`, `sess.release_at(x, y)`, `sess.type_text(input_id, text)` — all return `Vec<Msg>`\n- `sess.box_of_test_id(id) -> Option<[f32; 4]>`, `sess.scroll_content_offset(id) -> Option<(f32, f32)>`, `sess.has_active_modal_layer() -> bool`, `sess.pointer_feedback_stamp() -> u64`, `sess.set_reduced_motion(on)`, `sess.pixel_at(x, y) -> Color`, `sess.render_png() -> Vec<u8>`, `sess.save_png(path)`\n- `diff_rgba_region(a, b, width, x0, y0, x1, y1, threshold) -> u64`\n- **Service bundles**: `zrowui_ui.Headless` (offscreen tests/tools), `zrowui_ui.Native` (window host), `zrowui_ui.Desktop` (native windows + Feel audio/haptics + tray + panels)\n- **Runners**: `run<State, Msg>(config, move initial_state, view_fn, update_fn) -> i32`, `run_text` (delivers `text: str` to `update(mut state, move msg, move text)` for `text_input`), `run_events`, `run_jobs`, `run_with_worker` (1-line `Lane` + `HostWake`), `run_with_feel` (integrated `FeelPlayer`), `run_app`, `run_app_jobs`, `run_of` (optional `App.reset_kept(mut s)` for automatic `kept()` rebuild)\n- **Several windows**: `impl Windows<Win, Msg>` says as data which windows there are, `run_windows<State, Win, Msg>(state) -> i32` shows them (macOS, Linux and Windows; a phone opens the first one), and `WindowStage` plays the same app in a test. `Windows.tray` is the icon in the menu bar, see the skill `zrowui-tray`. A whole app: `app/notes_demo`\n- Cross-platform desktop primitives in `zrowui_ui`: `desktop_win_*`, `desktop_caption_insets`, `DesktopClipboard`, `desktop_appearance_read`, `desktop_os_*`, `desktop_primary_modifier` (`\"Mod+...\"` = Cmd on macOS, Ctrl on Windows/Linux), `DesktopLoopWake`. They run on macOS, Windows and Linux (Wayland); what Wayland leaves to the person answers `DESKTOP_WIN_UNAVAILABLE`, see the head of `pkg/zrowui_ui/desktop_linux.blood`. A function that opens windows needs `DesktopHostC`, or the bundle `Desktop`\n\n## Menu bar\n\n`Windows.menu` gives the menus of the app on macOS, from the state in every turn. \"Quit\" and \"Window\" with \"Close Window\" (Cmd+W) and \"Minimize\" are always there; do not name them:\n\n```blood\nfn menu(s: State) -> Vec<zrowui_ui.BarMenu<Msg>> {\n    [zrowui_ui.BarMenu.new<Msg>(\"File\", [zrowui_ui.MenuEntry.item<Msg>(\"New Note\", .New).keys(\"Mod+N\")]), zrowui_ui.BarMenu.edit<Msg>([])]\n}\n```\n\n- A choice comes to `update` with the window in front as `from`; `.None` when none is. Test it with `WindowStage.menu_pick(label)`.\n- `BarMenu.edit(more)` has Undo to Select All, which reach a control as their keys do, and also the fields of the panel that opens files. Without it Cmd+C still works in the app, not in that panel.\n- A chord in the bar comes before `on_key` with the same chord. Do not name one twice.\n- Windows and Linux show no bar and use no `keys`: give the windows a control and an `on_key` for what is in it. `zrowui_ui.run` has no menu of its own.\n\n## Work beside the windows\n\n`run_windows_jobs<State, Win, Msg, Job>(state, asks, lane)` is `run_windows` with workers, see `zrowui-lane`. `run_windows_with<State, Win, Msg, Rt>(state, mut rt, work)` calls `work(mut rt, mut state, mut desk, mut wakes) -> bool` once a turn on the main thread, for what an app holds beside its state; true means the state changed. It must not wait: name a `Watch` instead, in every turn as long as you want it. One window needs it as well: there is no `run` with watches\n\n```blood\nfn Shells.step(mut r: Shells, mut s: State, mut wakes: zrowui_ui.Watches) -> bool {\n    let some = wakes.ready(.Readable(r.fd))\n    if some { r.read(mut s) }                              // until it would block; at its end set r.ended\n    if !r.ended { wakes.watch(.Readable(r.fd)) }           // not named = let go\n    if wakes.ready(.Exit(r.pid)) { r.reap(mut s); return true }   // told once; reap it yourself with waitpid\n    if !r.reaped { wakes.watch(.Exit(r.pid)) }\n    some\n}\n```\n\nCall `wakes.forget(.Readable(fd))` before you close a descriptor that is still named: its number may come again for another file. 64 watches at once. On Windows `Readable` takes a handle that can be waited for, which a pipe is not.\n\n## Native <100ms Hot-Reload (`HotReloader`)\n\n`HotReloader` watches a compiled cdylib (`std.sys.Fs.lstat`), copies updates to a versioned staging path (`zrowui_hot_v<gen>.dylib`) so macOS `dyld` loads the new image, verifies `zrowui_hot_abi_version() == HOT_RELOAD_ABI_VERSION` (`1`), swaps handles, preserves `@derive(std.Json)` app state across reloads, and invokes `zrowui_hot_view_render`:\n\n```blood\nlet cfg = zrowui_ui.HotReloadConfig.default_for(\"build/libmy_view.dylib\", \".scriptc/tmp/hot\")\nlet reloader = zrowui_ui.HotReloader.new(cfg)\ndefer reloader.close()\nreloader.load_now()?\nlet (reloaded, next_state, view_json) = reloader.reload_if_changed<AppState>(state)?\n```\n\n## Direct `EngineContext` Escape Hatch\n\nWhen writing custom tools or direct retained-mode trees, use `zrowui_engine.EngineContext`:\n\n1. `let e = zrowui_engine.EngineContext.new()` (always `defer e.close()`)\n2. `let tc = zrowui_ai_harness.make_default_text_ctx()?` then `e.set_text_context(move tc)`\n3. `e.create_window(w, h)?`, `e.create_view()`, `e.create_text(\"hello\")`, `e.append_child(parent, child)`\n4. `e.set_flex_direction`, `e.set_size_px`, `e.set_padding`, `e.set_gap`, `e.set_bg`, `e.set_radius`, `e.set_border`, `e.set_opacity`, `e.set_clip`, `e.set_font_size`, `e.set_text_color`, `e.set_clickable`, `e.set_semantics`\n5. `e.layout_and_render_frame(win, w_px, h_px, scale, clear, mut out_rgba)?`\n\n## Minimal Runnable Counter App\n\n`app/hello_demo` is a whole app in 34 lines, with its manifest.\n\n```blood\nnamespace my_counter\n\n@derive(std.Json, Eq, Show)\npub struct CounterState {\n    pub count: i64\n}\n\n@derive(Copy, Eq, Show)\npub enum CounterMsg {\n    Increment,\n    Decrement,\n    Reset,\n}\n\npub fn update_counter(mut state: CounterState, move msg: CounterMsg) {\n    match msg {\n        .Increment => { state.count += 1i64 }\n        .Decrement => { state.count -= 1i64 }\n        .Reset => { state.count = 0i64 }\n    }\n}\n\npub fn view_counter(state: CounterState) -> zrowui_ui.View<CounterMsg> {\n    let th = zrowui_ui.Theme.dark()\n    zrowui_ui.col<CounterMsg>(\n        zrowui_ui.Style.new()\n            .flex_grow(1.0f32)\n            .padding(24.0f32)\n            .gap(16.0f32)\n            .align_items(.Center)\n            .justify_content(.Center)\n            .background_color(th.bg_canvas),\n        [\n            zrowui_ui.text<CounterMsg>(\n                \"${state.count}\",\n                zrowui_ui.Style.new().font_size(40.0f32).bold().color(th.text_primary),\n            ).with_key(\"count-val\").with_test_id(\"count-val\"),\n            zrowui_ui.row<CounterMsg>(\n                zrowui_ui.Style.new().gap(10.0f32),\n                [\n                    zrowui_ui.secondary_button<CounterMsg>(th, \"-1\", .Decrement).with_key(\"dec\").with_test_id(\"btn-dec\"),\n                    zrowui_ui.primary_button<CounterMsg>(th, \"+1\", .Increment).with_key(\"inc\").with_test_id(\"btn-inc\"),\n                    zrowui_ui.danger_button<CounterMsg>(th, \"Reset\", .Reset).with_key(\"rst\").with_test_id(\"btn-reset\"),\n                ],\n            ).with_key(\"controls\"),\n        ],\n    ).with_key(\"root\")\n}\n\npub fn main() -> u8 {\n    provide {\n        zrowui_ui.Native,\n        std.sys.Host,\n    } {\n        let cfg = zrowui_ui.AppConfig.default_with(\"Counter\", 480u32, 320u32)\n        let rc = zrowui_ui.run<CounterState, CounterMsg>(\n            cfg,\n            CounterState { count: 0i64 },\n            view_counter,\n            update_counter,\n        )\n        if rc == 0i32 { 0u8 } else { 1u8 }\n    }\n}\n```\n\n## Blood Quick Card\n\n- `namespace foo` per file; NO imports (use full `pkg_name.sym` / `std.*` paths).\n- Comments: `//` and `///` ONLY (`/* */` fails to parse). Omit trailing `;`.\n- `let x = 0` is mutable by default (`let mut` is rejected).\n- Parameters borrow by default; `mut x: T` for exclusive borrow, `move x: T` for ownership.\n- `@derive(Copy, Eq, Ord, Hash, Show, Default)` — never derive `Clone` (`.clone()` is automatic). Do not put `Copy` on structs holding `str`/`Vec`/`Map`.\n- NO `as` casts — use `.to_u8()`, `.to_u32()`, `.to_u64()`, `.to_i32()`, `.to_i64()`, `.to_f32()`, `.to_f64()`, `std.f32.to_bits(x)`.\n- Arithmetic checks overflow in all modes; annotate hash/bit/pixel helpers with `@overflow(wrap)`.\n- Option/Result variants: `.Some(v)`, `.None`, `.Ok(v)`, `.Err(e)`, `if x is .Some(v) { ... }`.\n- Zero-clone reads: `v[i]`, `v.get_view(i)`, `m.get_view(k)`.\n- Never mutate payloads inside `Vec<Option<Struct>>` via `get_view` — use flat `Vec<Struct>` + presence index/bitset.\n- Always qualify generic trait calls: `Trait.method(mut x, ...)`.\n- Never name production files `*_spec.blood` (excluded on `blood build`).\n- Always `defer sess.close()` / `defer e.close()` / `defer reloader.close()` on `linear struct` handles.\n- Verify with `blood check app/<app>/` and `blood test pkg/<pkg>/`.\n- Scaffold pure-Blood Extension ABI `1.5` plugins with `zrowui ext-init --name <name> --out-dir <DIR>` and generate TS/C11 bindings with `zrowui ext-codegen --manifest <DIR> --out-dir <GEN> --target ts|c|all`.\n",
+      "markdown": "# zrowui (Pure Blood Native UI)\n\nUse `pkg/zrowui_ui` (`zrowui_ui`) for declarative Elm/TEA native UI applications in pure Blood — zero JavaScript/TypeScript, zero Bun/Node runtime, zero wire encoding. Drop down to `zrowui_engine.EngineContext` directly whenever you need retained-mode mutations or custom headless tooling.\n\n## Which skill next\n\n| Task | Skill |\n| --- | --- |\n| Layout, colors, themes, ready-made components | `zrowui-style` |\n| Scrolling, pointer, keys, drag, menus, tooltips | `zrowui-input` |\n| Things that glide, fade, open and close | `zrowui-motion` |\n| Long lists, streams, views that are built too often | `zrowui-lists` |\n| Shaders of your own, on every system | `zrowui-shaders` |\n| Files, network, processes, anything that waits | `zrowui-lane`: nothing on the main thread may wait |\n| Passwords, tokens and keys in the store of the system | `zrowui-secrets` |\n| Sounds and haptics of controls | `zrowui-feel` |\n| Tray icon, its window, badges on the icons | `zrowui-tray` |\n| Camera, microphone, location, photos, notices of a phone, and permissions | `zrowui-abilities` |\n| Tilt, turns, compass and steps of a phone | `zrowui-sensors` |\n| People of the address book | `zrowui-contacts` |\n| Events of the calendar | `zrowui-calendar` |\n| Bluetooth devices near the phone | `zrowui-bluetooth` |\n| NFC tags | `zrowui-nfc` |\n| Live activities, the Dynamic Island, widgets, and their buttons | `zrowui-glance` |\n| Desktop packaging, installers, signed releases, updates (external, e.g. Zroship) | `zrowui-release` |\n| Cut a tagged release of the zrowui library (version bump, UPGRADE.txt) | `zrowui-lib-release` |\n| An app on a phone: pages, sheets, keyboard, large text | `zrowui-phone` |\n| Look at it and test it without a window | `zrowui-ui-testing` |\n| Is it fast; it jerks, freezes or shows something old | `zrowui-measure`; `zrowui-diagnose` |\n\n## Architecture\n\n```\nView<Msg> (flat arena) -> Reconciler<Msg> (keyed diff) -> EngineContext -> Metal / D3D12 / Vulkan GPU\n```\n\n- **Declarative, zero stored closures**: Blood closures are second-class, so events bind tagged `Msg` values (`on_click(.Increment)`).\n- **Contiguous arena**: `View<Msg>` stores `nodes: Vec<ViewNode<Msg>>` + `children: Vec<u32>` for cache-friendly, non-recursive reconciliation.\n- **Native windowing + headless parity**: the exact same `view_fn`/`update_fn` runs inside `run` (a real window on every system via `zrowui_host`: an `NSWindow` with a `CAMetalLayer`, a Wayland window with Vulkan, a Win32 window with D3D12) and headless `AppSession` (`step_frame`, `click_test_id`, `render_png`, `save_png`).\n- **Prebuilt GPU shaders & media codecs**: Metal embeds prebuilt `.metallib` (`ZRMTLLB\\0` + 23 builtin effects); the builtin effects are written once in `pkg/gpu_metal/c/shaders/builtin_effects/*.metal`, and `tools/gen_builtin_effects.py`, then `tools/gen_spv_shaders_c.py` and `tools/gen_hlsl_shaders_c.py` make the Vulkan and D3D12 ones from them (only those that do not read the content of their node: no backend draws the others yet); D3D12 embeds DXBC of all its shaders beside their SM 5.1 HLSL (after a change of a shader `tools/windows/dxbc.c` makes the bytecode again on Windows, and HLSL without bytecode goes through the inbox `d3dcompiler_47.dll`), with a WARP fallback for headless work; Vulkan supports Linux, Android, and Windows (`vulkan-1.dll` + `VK_KHR_win32_surface`) with full image batches + FX6a; `pkg/image` supports PNG, multi-frame APNG, and Animated WebP.\n- **Live effects**: `View.with_live_effect(LiveEffect.new(name, words).clocked(..).eased(word, ms).following(word, rate).running(word).with_pointer(word, rate))` runs a shader whose uniforms ease, add up over time (`running`: a speed that may change without a leap), follow the pointer (x, y, presence, stir) or run on a clock inside the frame, with no rebuild of the view and no motion under Reduce Motion.\n- **Shaders of the application**: one `.glsl` file, compiled for every system by `zrowui shaders`, then `sess.register_built_shader(name_shader())` and `LiveEffect.new(\"name\", words)`: skill `zrowui-shaders`. For frames that go to a file `sess.engine.take_whole_pictures(bytes)` uploads every picture with its frame; a window spreads large ones over several.\n\n## Flat `View<Msg>` Arena Builders\n\n- **Containers**: `col<Msg>(style, children)`, `row<Msg>(style, children)`, `box_view<Msg>(style, children)`, `spacer<Msg>(grow)`, `divider<Msg>(color, thickness)`\n- **Text & Controls**: `text<Msg>(content, style)`, `raw_text_node<Msg>(content)`, `badge<Msg>(label, style)`, `button<Msg>(label, style, on_click)`, `text_input<Msg>(input_id, value, placeholder, style)`\n- **Scrolling, Virtualization & Overlays**: `scroll_area<Msg>(style, children)` and `scroll_area_x` (the engine scrolls them; `scroll_view<Msg>(style, offset_y, children)` only for an offset the app has to own), `virtual_list_of` (`zrowui-lists`), `virtual_list<Msg>(style, total_items, row_height, scroll_offset_y, visible_children)`, `VirtualGridState` + `virtual_grid_view` + `sess.virtual_grid_sync`, `modal<Msg>(open, backdrop_style, dialog_style, content)`\n- **Terminal**: `terminal_view<Msg>(cols, rows, lines, container_style, fg, font_size)` (low-level lines view) or `TerminalPane` (backed by `zrowui_terminal` / `pkg/vt`)\n- **View JSON (Hot-Reload)**: `view_json_encode<Msg>(title, tree) -> str`, `view_json_decode<Msg>(json_str) -> View<Msg> fails { std.json.Bad }`, `view_from_json_doc<Msg>(doc)`\n- **Modifiers**: `.with_key(k)`, `.with_key_id(id)` (zero-alloc `u64` sibling key), `.with_test_id(id)`, `.with_id(id)` (sets both `key` and `test_id`), `.with_style(s)`, `.merge_style(s)`, `.with_background_gradient(from, to, stops)` (2..=32 stops stored sparsely; `Style.background_gradient` holds up to 4 inline), `.with_text(t)`, `.with_children(cs)`, `.child(c)`, `.with_underlay(u)`, `.with_ax_label(label)`, `.with_ax_role(role)`, `.with_clickable(on)`, `.with_focusable(on)`, `.with_disabled(d)`, `.with_input_id(id)`, `.with_placeholder(p)`, `.with_secure(on)`, `.with_scroll_offset(x, y)`, `.when(state, style)`, `.map(f)` and `.map_env(env, f)` (move a child's messages into the parent's type, including non-`Copy` `Msg`)\n- **Event bindings**: `.on_click(msg)`, `.on_press_down(msg)`, `.on_press_up(msg)`, `.on_hover(msg)`, `.on_hover_end(msg)`, `.on_focus(msg)`, `.on_blur(msg)`, `.on_text_change(input_id, msg)`, `.on_key(chord, msg)`, `.on_key_down(msg)`, `.on_scroll(msg)`, `.on_context_menu(msg)`; the rest and who hears them first in `zrowui-input`\n- **Behaviours**: `.autofocus()`, `.on_dismiss(msg)` (press outside or Escape, topmost layer), `.on_submit(msg)`, `.tooltip(text, placement)` + `sess.set_tooltip_look(look)`, `.tooltip_when_cut(placement)` (the whole text, only while an ellipsis cuts it), `.roving(axis)`, `.follow_end()`, `.keep_in_view(on)`, `.wheel_sideways()`, `.multiline(max_height, enter)`, `.on_change(msg)`, `.read_only(on)`, `.draggable(kind, data)`, `.drop_target(kind)`, `.on_drag_start/move/end(msg)`, `.on_drag_over/leave(msg)`, `.on_drop(msg)`\n\n## `AppSession<Msg>` & Native macOS Host\n\n- `AppConfig.default_with(title, width, height) -> AppConfig` (chain `.with_integrated_titlebar(height)` on desktop so the view extends under transparent window controls; read `screen.caption` for button insets and set `Style.window_drag(true)` on drag regions)\n- `AppSession.new<Msg>(config)` / `AppSession.new_with_text<Msg>(config, move tc)` (always `defer sess.close()`)\n- `sess.mount(move view)` — reconciles `View<Msg>` into `EngineContext`\n- `sess.layout_only()` — runs layout without GPU draw\n- `sess.step_frame() -> FrameReport` / `sess.step_frame_laid_out(laid_out) -> FrameReport` — layout + render + GPU submit (`frame_index`, `layout_ns`, `render_ns`, `encode_ns`, `gpu_ns`, `total_ns`)\n- `sess.click_test_id(id)`, `sess.hover_test_id(id)`, `sess.click_at(x, y)`, `sess.hover_at(x, y)`, `sess.press_down_at(x, y)`, `sess.release_at(x, y)`, `sess.type_text(input_id, text)` — all return `Vec<Msg>`\n- `sess.box_of_test_id(id) -> Option<[f32; 4]>`, `sess.scroll_content_offset(id) -> Option<(f32, f32)>`, `sess.has_active_modal_layer() -> bool`, `sess.pointer_feedback_stamp() -> u64`, `sess.set_reduced_motion(on)`, `sess.pixel_at(x, y) -> Color`, `sess.render_png() -> Vec<u8>`, `sess.save_png(path)`\n- `diff_rgba_region(a, b, width, x0, y0, x1, y1, threshold) -> u64`\n- **Service bundles**: `zrowui_ui.Headless` (offscreen tests/tools), `zrowui_ui.Native` (window host), `zrowui_ui.Desktop` (native windows + Feel audio/haptics + tray)\n- **Runners**: `run<State, Msg>(config, move initial_state, view_fn, update_fn) -> i32`, `run_text` (delivers `text: str` to `update(mut state, move msg, move text)` for `text_input`), `run_events`, `run_jobs`, `run_with_worker` (1-line `Lane` + `HostWake`), `run_with_feel` (integrated `FeelPlayer`), `run_app`, `run_app_jobs`, `run_of` (optional `App.reset_kept(mut s)` for automatic `kept()` rebuild)\n- **Several windows**: `impl Windows<Win, Msg>` says as data which windows there are, `run_windows<State, Win, Msg>(state) -> i32` shows them (macOS, Linux and Windows; a phone opens the first one), and `WindowStage` plays the same app in a test. `Windows.tray` is the icon in the menu bar, see the skill `zrowui-tray`. A whole app: `app/notes_demo`\n- Cross-platform desktop primitives in `zrowui_ui`: `desktop_win_*`, `desktop_caption_insets`, `DesktopClipboard`, `desktop_appearance_read`, `desktop_os_*`, `desktop_primary_modifier` (`\"Mod+...\"` = Cmd on macOS, Ctrl on Windows/Linux), `DesktopLoopWake`. They run on macOS, Windows and Linux (Wayland); what Wayland leaves to the person answers `DESKTOP_WIN_UNAVAILABLE`, see the head of `pkg/zrowui_ui/desktop_linux.blood`. A function that opens windows needs `DesktopHostC`, or the bundle `Desktop`\n\n## Menu bar\n\n`Windows.menu` gives the menus of the app on macOS, from the state in every turn. \"Quit\" and \"Window\" with \"Close Window\" (Cmd+W) and \"Minimize\" are always there; do not name them:\n\n```blood\nfn menu(s: State) -> Vec<zrowui_ui.BarMenu<Msg>> {\n    [zrowui_ui.BarMenu.new<Msg>(\"File\", [zrowui_ui.MenuEntry.item<Msg>(\"New Note\", .New).keys(\"Mod+N\")]), zrowui_ui.BarMenu.edit<Msg>([])]\n}\n```\n\n- A choice comes to `update` with the window in front as `from`; `.None` when none is. Test it with `WindowStage.menu_pick(label)`.\n- `BarMenu.edit(more)` has Undo to Select All, which reach a control as their keys do, and also the fields of the panel that opens files. Without it Cmd+C still works in the app, not in that panel.\n- A chord in the bar comes before `on_key` with the same chord. Do not name one twice.\n- Windows and Linux show no bar and use no `keys`: give the windows a control and an `on_key` for what is in it. `zrowui_ui.run` has no menu of its own.\n\n## Work beside the windows\n\n`run_windows_jobs<State, Win, Msg, Job>(state, asks, lane)` is `run_windows` with workers, see `zrowui-lane`. `run_windows_with<State, Win, Msg, Rt>(state, mut rt, work)` calls `work(mut rt, mut state, mut desk, mut wakes) -> bool` once a turn on the main thread, for what an app holds beside its state; true means the state changed. It must not wait: name a `Watch` instead, in every turn as long as you want it. One window needs it as well: there is no `run` with watches\n\n```blood\nfn Shells.step(mut r: Shells, mut s: State, mut wakes: zrowui_ui.Watches) -> bool {\n    let some = wakes.ready(.Readable(r.fd))\n    if some { r.read(mut s) }                              // until it would block; at its end set r.ended\n    if !r.ended { wakes.watch(.Readable(r.fd)) }           // not named = let go\n    if wakes.ready(.Exit(r.pid)) { r.reap(mut s); return true }   // told once; reap it yourself with waitpid\n    if !r.reaped { wakes.watch(.Exit(r.pid)) }\n    some\n}\n```\n\nCall `wakes.forget(.Readable(fd))` before you close a descriptor that is still named: its number may come again for another file. 64 watches at once. On Windows `Readable` takes a handle that can be waited for, which a pipe is not.\n\n## Native <100ms Hot-Reload (`HotReloader`)\n\n`HotReloader` watches a compiled cdylib (`std.sys.Fs.lstat`), copies updates to a versioned staging path (`zrowui_hot_v<gen>.dylib`) so macOS `dyld` loads the new image, verifies `zrowui_hot_abi_version() == HOT_RELOAD_ABI_VERSION` (`1`), swaps handles, preserves `@derive(std.Json)` app state across reloads, and invokes `zrowui_hot_view_render`:\n\n```blood\nlet cfg = zrowui_ui.HotReloadConfig.default_for(\"build/libmy_view.dylib\", \".scriptc/tmp/hot\")\nlet reloader = zrowui_ui.HotReloader.new(cfg)\ndefer reloader.close()\nreloader.load_now()?\nlet (reloaded, next_state, view_json) = reloader.reload_if_changed<AppState>(state)?\n```\n\n## Direct `EngineContext` Escape Hatch\n\nWhen writing custom tools or direct retained-mode trees, use `zrowui_engine.EngineContext`:\n\n1. `let e = zrowui_engine.EngineContext.new()` (always `defer e.close()`)\n2. `let tc = zrowui_ai_harness.make_default_text_ctx()?` then `e.set_text_context(move tc)`\n3. `e.create_window(w, h)?`, `e.create_view()`, `e.create_text(\"hello\")`, `e.append_child(parent, child)`\n4. `e.set_flex_direction`, `e.set_size_px`, `e.set_padding`, `e.set_gap`, `e.set_bg`, `e.set_radius`, `e.set_border`, `e.set_opacity`, `e.set_clip`, `e.set_font_size`, `e.set_text_color`, `e.set_clickable`, `e.set_semantics`\n5. `e.layout_and_render_frame(win, w_px, h_px, scale, clear, mut out_rgba)?`\n\n## Minimal Runnable Counter App\n\n`app/hello_demo` is a whole app in 34 lines, with its manifest.\n\n```blood\nnamespace my_counter\n\n@derive(std.Json, Eq, Show)\npub struct CounterState {\n    pub count: i64\n}\n\n@derive(Copy, Eq, Show)\npub enum CounterMsg {\n    Increment,\n    Decrement,\n    Reset,\n}\n\npub fn update_counter(mut state: CounterState, move msg: CounterMsg) {\n    match msg {\n        .Increment => { state.count += 1i64 }\n        .Decrement => { state.count -= 1i64 }\n        .Reset => { state.count = 0i64 }\n    }\n}\n\npub fn view_counter(state: CounterState) -> zrowui_ui.View<CounterMsg> {\n    let th = zrowui_ui.Theme.dark()\n    zrowui_ui.col<CounterMsg>(\n        zrowui_ui.Style.new()\n            .flex_grow(1.0f32)\n            .padding(24.0f32)\n            .gap(16.0f32)\n            .align_items(.Center)\n            .justify_content(.Center)\n            .background_color(th.bg_canvas),\n        [\n            zrowui_ui.text<CounterMsg>(\n                \"${state.count}\",\n                zrowui_ui.Style.new().font_size(40.0f32).bold().color(th.text_primary),\n            ).with_key(\"count-val\").with_test_id(\"count-val\"),\n            zrowui_ui.row<CounterMsg>(\n                zrowui_ui.Style.new().gap(10.0f32),\n                [\n                    zrowui_ui.secondary_button<CounterMsg>(th, \"-1\", .Decrement).with_key(\"dec\").with_test_id(\"btn-dec\"),\n                    zrowui_ui.primary_button<CounterMsg>(th, \"+1\", .Increment).with_key(\"inc\").with_test_id(\"btn-inc\"),\n                    zrowui_ui.danger_button<CounterMsg>(th, \"Reset\", .Reset).with_key(\"rst\").with_test_id(\"btn-reset\"),\n                ],\n            ).with_key(\"controls\"),\n        ],\n    ).with_key(\"root\")\n}\n\npub fn main() -> u8 {\n    provide {\n        zrowui_ui.Native,\n        std.sys.Host,\n    } {\n        let cfg = zrowui_ui.AppConfig.default_with(\"Counter\", 480u32, 320u32)\n        let rc = zrowui_ui.run<CounterState, CounterMsg>(\n            cfg,\n            CounterState { count: 0i64 },\n            view_counter,\n            update_counter,\n        )\n        if rc == 0i32 { 0u8 } else { 1u8 }\n    }\n}\n```\n\n## Blood Quick Card\n\n- `namespace foo` per file; NO imports (use full `pkg_name.sym` / `std.*` paths).\n- Comments: `//` and `///` ONLY (`/* */` fails to parse). Omit trailing `;`.\n- `let x = 0` is mutable by default (`let mut` is rejected).\n- Parameters borrow by default; `mut x: T` for exclusive borrow, `move x: T` for ownership.\n- `@derive(Copy, Eq, Ord, Hash, Show, Default)` — never derive `Clone` (`.clone()` is automatic). Do not put `Copy` on structs holding `str`/`Vec`/`Map`.\n- NO `as` casts — use `.to_u8()`, `.to_u32()`, `.to_u64()`, `.to_i32()`, `.to_i64()`, `.to_f32()`, `.to_f64()`, `std.f32.to_bits(x)`.\n- Arithmetic checks overflow in all modes; annotate hash/bit/pixel helpers with `@overflow(wrap)`.\n- Option/Result variants: `.Some(v)`, `.None`, `.Ok(v)`, `.Err(e)`, `if x is .Some(v) { ... }`.\n- Zero-clone reads: `v[i]`, `v.get_view(i)`, `m.get_view(k)`.\n- Never mutate payloads inside `Vec<Option<Struct>>` via `get_view` — use flat `Vec<Struct>` + presence index/bitset.\n- Always qualify generic trait calls: `Trait.method(mut x, ...)`.\n- Never name production files `*_spec.blood` (excluded on `blood build`).\n- Always `defer sess.close()` / `defer e.close()` / `defer reloader.close()` on `linear struct` handles.\n- Verify with `blood check app/<app>/` and `blood test pkg/<pkg>/`.\n- Scaffold pure-Blood Extension ABI `1.5` plugins with `zrowui ext-init --name <name> --out-dir <DIR>` and generate TS/C11 bindings with `zrowui ext-codegen --manifest <DIR> --out-dir <GEN> --target ts|c|all`.\n",
       "text": "A zrowui app has three parts. The **state** is your data. `view` turns the state into an interface. `update` changes the state when something happens. You never touch a widget: you change the data, and the engine changes what is on the screen.\n\nThis guide builds a small task list with those three parts.\n\n## The state\n\nStart with what the app has to remember. Here it is a list of tasks and the text that is being typed.\n\n```blood\npub struct Task { pub id: u64, pub title: str, pub done: bool }\n\npub struct Todo { pub draft: str, pub tasks: Vec<Task>, pub next_id: u64 }\n```\n\n## The messages\n\nNext, list everything that can happen. Each line is one message.\n\n```blood\n@derive(Copy, Eq, Show)\npub enum TodoMsg { Typed, Add, Toggle(u64), ClearDone }\n```\n\nA button does not run code. It carries a message, and `update` decides what the message means. So there is one place where the state changes, and that is where you look when the state is wrong.\n\n## Changing the state\n\n```blood\npub fn todo_update(mut s: Todo, move msg: TodoMsg, move typed: str) {\n    match msg {\n        .Typed => s.draft = typed\n        .Add => {\n            if s.draft.is_empty() { return }\n            s.tasks.push(\n                Task { id: s.next_id, title: s.draft.clone(), done: false },\n            )\n            s.next_id += 1u64\n            s.draft = \"\"\n        }\n        .Toggle(id) => {\n            for i in 0u64..s.tasks.len() {\n                if s.tasks[i].id == id { s.tasks[i].done = !s.tasks[i].done }\n            }\n        }\n        .ClearDone => {\n            let left: Vec<Task> = []\n            for t in s.tasks { if !t.done { left.push(t.clone()) } }\n            s.tasks = left\n        }\n    }\n}\n```\n\nIf you add a message and forget it here, the program does not compile.\n\n## Drawing it\n\nA view is made of functions that return views. This one draws a single task:\n\n```blood\nfn task_row(th: zrowui_ui.Theme, t: Task) -> zrowui_ui.View<TodoMsg> {\n    let mark = if t.done { \"Done\" } else { \"Open\" }\n    let ink = if t.done { th.text_muted } else { th.text_primary }\n    let line = zrowui_ui.Style.new().gap(12.0f32).padding(8.0f32).align_items(.Center)\n    zrowui_ui.row<TodoMsg>(line, [\n        zrowui_ui.secondary_button<TodoMsg>(th, mark, .Toggle(t.id))\n            .with_test_id(\"toggle-${t.id}\"),\n        zrowui_ui.text<TodoMsg>(t.title, zrowui_ui.Style.new().color(ink)),\n    ]).with_key(\"task-${t.id}\")\n}\n```\n\n`with_key` gives the row a name that belongs to the task. When the list changes, the engine uses it to see which row is which. Use an id from your data, not the position in the list. `with_test_id` is a name for tests.\n\nThe whole window is a column with a field, a button and the rows:\n\n```blood\npub fn todo_view(s: Todo) -> zrowui_ui.View<TodoMsg> {\n    let th = zrowui_ui.Theme.dark()\n    let field = zrowui_ui.Style.new()\n        .flex_grow(1.0f32).height(36.0f32).padding_xy(10.0f32, 6.0f32)\n        .background_color(th.bg_input).border_radius(8.0f32).color(th.text_primary)\n    let kids: Vec<zrowui_ui.View<TodoMsg>> = [\n        zrowui_ui.row<TodoMsg>(zrowui_ui.Style.new().gap(8.0f32), [\n            zrowui_ui.text_field<TodoMsg>(\"draft\", s.draft, \"What is next?\", field)\n                .on_change(.Typed).on_submit(.Add),\n            zrowui_ui.primary_button<TodoMsg>(th, \"Add\", .Add).with_test_id(\"add\"),\n        ]),\n    ]\n    if s.tasks.is_empty() {\n        kids.push(zrowui_ui.muted_text<TodoMsg>(th, \"Nothing to do.\"))\n    }\n    for t in s.tasks { kids.push(task_row(th, t)) }\n    let page = zrowui_ui.Style.new()\n        .flex_grow(1.0f32).padding(20.0f32).gap(8.0f32).background_color(th.bg_canvas)\n    zrowui_ui.col<TodoMsg>(page, move kids)\n}\n```\n\nAn ordinary `if` shows or hides something, and an ordinary `for` draws a list.\n\n## Running it\n\n```blood\npub fn main() -> u8 {\n    provide { zrowui_ui.Native, std.sys.Host } {\n        let window = zrowui_ui.AppConfig.default_with(\"Tasks\", 480u32, 520u32)\n        let empty = Todo { draft: \"\", tasks: [], next_id: 1u64 }\n        zrowui_ui.run_text(window, empty, todo_view, todo_update).to_u8()\n    }\n}\n```\n\n`run_text` also hands `update` the text of the field. An app without a text field uses `run`, where `update` gets the state and the message.\n\n## Several windows\n\nAn app with more than one window is an `impl Windows<Win, Msg>` for its state, shown with `run_windows`: the state says which windows there are, and they open\nand close after it. `app/notes_demo` is a whole one. On Linux the desktop decides where a window stands, so an app can neither read nor set its place there. The\ndesktop also decides whether `desk.front` brings a window forward or only marks it.\n\nOn a Mac such an app has a menu bar. \"Quit\" and \"Close Window\" are there from the start, and `Windows.menu` adds the menus of your own with their keys. Windows\nand Linux have no such bar, so put everything that is in it into a window too.\n\nAn app that also reads from other programs, as a terminal does, starts with `run_windows_with`. It gives you a turn of your own next to the windows, and you say\nthere what should wake the app: something to read, or a program that ends. Slow work still goes [beside the interface](/docs/guide/zrowui-lane/), and\n`run_windows_jobs` starts an app with several windows and workers.\n\n## If something is off\n\n- **Nothing happens on a press.** The control has no message, or `update` handles it without changing the state.\n- **The wrong row animates or keeps the focus.** The rows have no keys, or the key is the position in the list.\n- **The window freezes.** Something slow runs in `update` or `view`. Move it [beside the interface](/docs/guide/zrowui-lane/).\n\n## Next\n\n[Style and layout](/docs/guide/zrowui-style/) makes it look right, and [headless testing](/docs/guide/zrowui-ui-testing/) presses these buttons without a window.\n"
     },
     {
@@ -41,8 +41,8 @@
       "category": "Core UI",
       "description": "Input and movement by hand in a zrowui interface in Blood. Covers scroll areas (wheel, keeping a node in view, edges, offsets), pointer, key and focus events and who gets them first, drag and drop, menus and popovers that close by themselves, tooltips, arrow keys in a group, and pan and zoom. Use when a view has to scroll, listen to keys or the pointer, carry something, also from one window to another, move the window, or open a layer. For how things move see zrowui-motion, for long lists zrowui-lists.",
       "sourceFile": "skills/zrowui-input/SKILL.md",
-      "markdown": "# Scrolling, pointer, keys, layers\n\nAn event is a message bound to a node. The details come beside it with `run_events`: `update(mut state, move msg, move ev: UiEvent) -> bool`, where `true` means \"taken, go no further\" (`run` hears the message alone). `ev.target_id`, `ev.x`/`ev.y` in the window, `ev.local_x` in the node, `ev.box_*`, `ev.key`, `ev.shift`/`ctrl`/`alt`/`meta`, `ev.value`.\n\n## Let the engine scroll\n\n`scroll_area(style, kids)`, `scroll_area_x`, `scroll_area_xy`: the engine moves them, with glide, momentum, bars, the hover that rests while rows pass, and no new build of the view. Give it a size, or `flex_grow(1.0f32).flex_basis(0.0f32).min_height(0.0f32)`, and its children `flex_shrink(0.0f32)`.\n\nDo not keep an offset in the state and shift the children by it. `scroll_view(style, offset, kids)` is for an offset that the app has to own. What usually leads there has a name:\n\n| Need | Ask |\n| --- | --- |\n| A mouse wheel moves a strip sideways | `.wheel_sideways()` on the `scroll_area_x`; not inside a page that scrolls, it would stop the page |\n| The chosen tab or row is in sight | `.keep_in_view(chosen)` on every child: glides to a new one, follows a size that changes, leaves a reader alone who scrolled away |\n| It scrolls while the app carries something to its edge | `.scroll_at_edges(carrying)`; a `draggable` needs nothing |\n| It stays at the end while text comes | `.follow_end()` |\n| It opens at a place | `.with_scroll_offset(x, y)`: applied when it changes, not in every frame |\n| Go there now | `sess.run(.ScrollTo { id, x, y })`, `.ScrollToEnd { id }` |\n| Know where it is | `.on_scroll(msg)`: `ev.scroll_x`, `ev.max_x`, `ev.view_w`; `.on_scroll_edge(msg)`: `ev.at_start`, `ev.at_end` |\n| More is hidden behind an edge | `Style.edge_fade(EdgeFade.x(24.0f32))`: follows the scroll by itself |\n| Another bar, or none | `Style.scrollbar(ScrollbarLook { .. })` |\n\n```blood\nlet tabs = [tab(s, i).with_key(s.tabs[i].id).keep_in_view(i == s.on) for i in 0u64..s.tabs.len()]\nzrowui_ui.scroll_area_x<Msg>(zrowui_ui.Style.new().height(32.0f32).edge_fade(zrowui_core_tree.EdgeFade.x(24.0f32)), move tabs)\n    .wheel_sideways()\n    .scroll_at_edges(s.carried.is_some())\n```\n\nA place that depends on the offset (where a carried tab lands) is computed from the last `on_scroll`. Draw what is in the hand outside the area, in window points: then it cannot shake.\n\n## Pointer\n\n`on_click`, `on_double_click`, `on_context_menu`, `on_press_down`/`on_press_up`, `on_hover`/`on_hover_end`. For drawing and own drags: `on_pointer_down` (`ev.button`), `on_pointer_move` (also outside while pressed), `on_pointer_up` (`ev.cancelled`). A look under the pointer needs no message: `Style.hover_bg`, `.when(.Hovered, style)`, and `.group(\"row\")` with `.when_group(\"row\", .Hovered, style)` for a part of a row.\n\n`on_hover_end` of one row may come after `on_hover` of the next: clear only your own id.\n\n## Keys and focus\n\n- `on_key(\"Meta+K\", msg)`: one chord, taken. `on_key_down(msg)`: every key; goes from the focus to the parents until an update returns `true`. A key that was taken types no text.\n- `key_scope()` on a panel keeps key presses and releases, Enter submission and arrow navigation from reaching parents. It does not consume the key: a field still gets text. Use `with_focus_trap(true)` separately for Tab.\n- `autofocus()` takes focus on mount and gives it back on removal. In a nested menu put it on the field. A host that sets focus from state should leave it alone while `sess.focus_in_layer()` is true.\n- `roving(axis)` on a group: one stop for Tab, arrows inside.\n- Fields: `on_change`, `on_submit`, `multiline(max_height, enter)`; text of an input method comes by itself.\n\n## Drag and drop\n\n`draggable(kind, data)` on the source, `drop_target(kind)` on the target, `on_drag_start/move/end` near the source, `on_drag_over/leave` and `on_drop` on the target. A click stays a click until 4 points. The picture in the hand is yours, with `pointer_events(.None)`. Files from Finder use the same targets.\n\n## Out of the window, and the window itself\n\nFor an app with its own loop (`desktop_loop_pump_step`), on macOS; elsewhere `desktop_pointer` is `.None` and nothing is under it.\n\n| Need | Ask |\n| --- | --- |\n| A press on ground of your own moves the window, two clicks zoom it | `desktop_win_drag_start(win_id)` at the `PointerDown`; unless it says `.None` do not feed that press to the session, its release never comes |\n| Follow a drag outside of the window, or a window that the system moves | `desktop_pointer()` every turn: screen points, `pressed`, `alt`. The system tells no end: `pressed` turns false |\n| What of the app lies there | `desktop_win_under(x, y, below)`; `below` is the window that is being moved |\n| The picture in the hand over all windows | `CarryPanel.create(w, h, view)`, `open`, `move_to`, `show`, `draw` once per turn, `hide`. It is clear and the pointer goes through it; its views draw their own shadow |\n| The real window gives way to that picture | `desktop_win_set_alpha(win_id, 0.01f32, 120u32)`, and back to 1 |\n\nWhile something is carried the loop must not sleep longer than a frame.\n\n## Layers\n\n```blood\nmenu.anchored_to(\"model-button\", zrowui_ui.AnchoredPlacement.below()).on_top().key_scope().on_dismiss(.CloseMenu)\n```\n\n- `on_top()`: drawn over the window, whatever clips around it. `z_index` orders siblings only.\n- `on_dismiss(msg)`: a press outside or Escape, the topmost layer first; the button that opened it does not open it again.\n- `follows_anchor()`: one card that goes from row to row.\n- `tooltip(text, placement)`, `tooltip_when_cut(placement)`; the look once with `sess.set_tooltip_look(..)`.\n\n## Pan and zoom\n\n`pan_zoom(id, PanZoom.new(w, h), content)`: wheel, pinch, Space, double click and fit. `in_page()` when the page around it scrolls, `free()` for a canvas, `drag_with_space()` when a drag draws a marquee. `on_pan_zoom(msg)` tells `ev.zoom`.\n\n## A host with its own loop\n\nGive every event to `sess.feed(ev)` and read `sess.next_delivery()` after input **and after each frame**: hover, scroll and layout events come from frames too.\n\nFor a host that moves its own list, call `sess.take_wheel(list_id, ev)` before `feed`. If true, move the list and call `sess.note_wheel()` instead of `feed`. If false, feed the original event. This lets nested areas pass a trackpad gesture to their parent at either edge, even during momentum. Elsewhere the gesture stays with the area where it began.\n\nA window inside something that scrolls itself (a canvas on a page) asks `sess.wheel_taken()` after `feed`: false means the page may scroll.\n",
-      "text": "This guide covers what a person does with a hand: scroll, press keys, open a menu, carry something from one place to another. The engine does most of it. You say what should happen.\n\n## A menu and a shortcut\n\n```blood\nfn menu(th: zrowui_ui.Theme) -> zrowui_ui.View<MenuMsg> {\n    let look = zrowui_ui.Style.new()\n        .padding(6.0f32).background_color(th.bg_elevated).border_radius(10.0f32)\n    let items: Vec<zrowui_ui.View<MenuMsg>> = []\n    for i in 0u64..3u64 {\n        items.push(\n            zrowui_ui.ghost_button<MenuMsg>(th, \"Option $i\", .Pick(i))\n                .with_test_id(\"option-$i\"),\n        )\n    }\n    zrowui_ui.col<MenuMsg>(look, move items)\n        .with_key(\"menu\").with_test_id(\"menu\")\n        .anchored_to(\"menu-button\", zrowui_ui.AnchoredPlacement.below())\n        .on_top()\n        .on_dismiss(.Close)\n}\n\npub fn menu_view(s: MenuState) -> zrowui_ui.View<MenuMsg> {\n    let th = zrowui_ui.Theme.dark()\n    let kids: Vec<zrowui_ui.View<MenuMsg>> = [\n        zrowui_ui.secondary_button<MenuMsg>(th, \"Option ${s.picked}\", .Open)\n            .with_id(\"menu-button\"),\n    ]\n    if s.open { kids.push(menu(th)) }\n    zrowui_ui.col<MenuMsg>(\n        zrowui_ui.Style.new()\n            .flex_grow(1.0f32).padding(24.0f32).align_items(.Start),\n        move kids,\n    ).on_key(\"Mod+S\", .Save)\n}\n```\n\n- `anchored_to` puts the menu under the button with that id, and keeps it inside the window.\n- `on_top` draws it over everything, even when the parent cuts off its children.\n- `on_dismiss` sends its message when somebody presses outside or hits Escape.\n- `on_key(\"Mod+S\", …)` is Command on a Mac and Control elsewhere.\n\nThe menu exists only while `s.open` is true. That is all there is to opening and closing it.\n\n## Scrolling\n\n`scroll_area` scrolls by itself, with momentum and a scroll bar. Do not keep the position in your state.\n\n```blood\npub fn log_view(lines: Vec<str>) -> zrowui_ui.View<MenuMsg> {\n    let rows: Vec<zrowui_ui.View<MenuMsg>> = []\n    for i in 0u64..lines.len() {\n        rows.push(\n            zrowui_ui.text<MenuMsg>(\n                lines[i],\n                zrowui_ui.Style.new().flex_shrink(0.0f32),\n            ).with_key(\"line-$i\"),\n        )\n    }\n    let area = zrowui_ui.Style.new()\n        .flex_grow(1.0f32).flex_basis(0.0f32).min_height(0.0f32)\n        .edge_fade(zrowui_core_tree.EdgeFade.y(16.0f32))\n    zrowui_ui.scroll_area<MenuMsg>(area, move rows).with_id(\"log\").follow_end()\n}\n```\n\nThe area needs a limit, or it grows as tall as its content and there is nothing to scroll. `flex_grow(1.0f32).flex_basis(0.0f32).min_height(0.0f32)` means \"the room that is left\". A fixed `height` works too.\n\n| You want | Add |\n| --- | --- |\n| Stay at the end while text comes in | `follow_end()` on the area |\n| Keep the chosen row in sight | `keep_in_view(chosen)` on every row |\n| Fade the edge where there is more | `edge_fade(…)` in the style |\n| Know where the reader is | `on_scroll(message)` |\n\nA trackpad gesture normally stays with one area until the momentum stops. If your host moves a list itself, call `sess.take_wheel(list_id, ev)` before handling the wheel. When it returns true, move the list and call `sess.note_wheel()`. Otherwise call `sess.feed(ev)`. Inside this list the next movement at an edge goes to the nearest parent that can scroll in that direction.\n\n## Drag and drop\n\nThe source says what it carries, and the target says what it takes. The word `\"card\"` is yours.\n\n```blood\nfn board_card(title: str) -> zrowui_ui.View<BoardMsg> {\n    zrowui_ui.text<BoardMsg>(title, zrowui_ui.Style.new().padding(12.0f32))\n        .with_id(title).draggable(\"card\", title)\n}\n\nfn done_column(s: Board) -> zrowui_ui.View<BoardMsg> {\n    let kids: Vec<zrowui_ui.View<BoardMsg>> = []\n    for title in s.done { kids.push(board_card(title)) }\n    zrowui_ui.col<BoardMsg>(\n        zrowui_ui.Style.new().size(240.0f32, 320.0f32),\n        move kids,\n    ).with_id(\"done\").drop_target(\"card\").on_drop(.Dropped)\n}\n\npub fn board_update(\n    mut s: Board,\n    move msg: BoardMsg,\n    move ev: zrowui_ui.UiEvent,\n) -> bool {\n    match msg { .Dropped => s.done.push(ev.value.clone()) }\n    true\n}\n```\n\nThe data of the source arrives in `ev.value`. A press that moves less than four points stays a click. Files dragged in from the Finder arrive at the same kind of target.\n\nTo get the event next to the message, start the app with `run_events`. The `true` at the end of `update` means that the event was taken and goes no further.\n\n## Keyboard only\n\nButtons and fields are reached with Tab without any work. `autofocus()` puts the cursor into a field when it appears, `with_focus_trap(true)` keeps Tab inside a dialog, and `roving` makes a group of tabs one stop with the arrow keys inside.\n\n## If something is off\n\n- **It does not scroll.** The area has no limit, see above.\n- **A list flickers under the pointer.** `on_hover_end` of one row can come after `on_hover` of the next. Clear only the row that the message names.\n- **Typing triggers a shortcut.** A key that `update` takes types no text. Return `false` for keys you do not want.\n"
+      "markdown": "# Scrolling, pointer, keys, layers\n\nAn event is a message bound to a node. The details come beside it with `run_events`: `update(mut state, move msg, move ev: UiEvent) -> bool`, where `true` means \"taken, go no further\" (`run` hears the message alone). `ev.target_id`, `ev.x`/`ev.y` in the window, `ev.local_x` in the node, `ev.box_*`, `ev.key`, `ev.shift`/`ctrl`/`alt`/`meta`, `ev.value`.\n\n## Let the engine scroll\n\n`scroll_area(style, kids)`, `scroll_area_x`, `scroll_area_xy`: the engine moves them, with glide, momentum, bars, the hover that rests while rows pass, and no new build of the view. Give it a size, or `flex_grow(1.0f32).flex_basis(0.0f32).min_height(0.0f32)`, and its children `flex_shrink(0.0f32)`.\n\nDo not keep an offset in the state and shift the children by it. `scroll_view(style, offset, kids)` is for an offset that the app has to own. What usually leads there has a name:\n\n| Need | Ask |\n| --- | --- |\n| A mouse wheel moves a strip sideways | `.wheel_sideways()` on the `scroll_area_x`; not inside a page that scrolls, it would stop the page |\n| The chosen tab or row is in sight | `.keep_in_view(chosen)` on every child: glides to a new one, follows a size that changes, leaves a reader alone who scrolled away |\n| It scrolls while the app carries something to its edge | `.scroll_at_edges(carrying)`; a `draggable` needs nothing |\n| It stays at the end while text comes | `.follow_end()` |\n| It opens at a place | `.with_scroll_offset(x, y)`: applied when it changes, not in every frame |\n| Go there now | `sess.run(.ScrollTo { id, x, y })`, `.ScrollToEnd { id }` |\n| Know where it is | `.on_scroll(msg)`: `ev.scroll_x`, `ev.max_x`, `ev.view_w`; `.on_scroll_edge(msg)`: `ev.at_start`, `ev.at_end` |\n| More is hidden behind an edge | `Style.edge_fade(EdgeFade.x(24.0f32))`: follows the scroll by itself |\n| Another bar, or none | `Style.scrollbar(ScrollbarLook { .. })` |\n\n```blood\nlet tabs = [tab(s, i).with_key(s.tabs[i].id).keep_in_view(i == s.on) for i in 0u64..s.tabs.len()]\nzrowui_ui.scroll_area_x<Msg>(zrowui_ui.Style.new().height(32.0f32).edge_fade(zrowui_core_tree.EdgeFade.x(24.0f32)), move tabs)\n    .wheel_sideways()\n    .scroll_at_edges(s.carried.is_some())\n```\n\nA place that depends on the offset (where a carried tab lands) is computed from the last `on_scroll`. Draw what is in the hand outside the area, in window points: then it cannot shake.\n\n## Pointer\n\n`on_click`, `on_double_click`, `on_context_menu`, `on_press_down`/`on_press_up`, `on_hover`/`on_hover_end`. For drawing and own drags: `on_pointer_down` (`ev.button`), `on_pointer_move` (also outside while pressed), `on_pointer_up` (`ev.cancelled`). A look under the pointer needs no message: `Style.hover_bg`, `.when(.Hovered, style)`, and `.group(\"row\")` with `.when_group(\"row\", .Hovered, style)` for a part of a row.\n\n`on_hover_end` of one row may come after `on_hover` of the next: clear only your own id.\n\n## Keys and focus\n\n- `on_key(\"Meta+K\", msg)`: one chord, taken. `on_key_down(msg)`: every key; goes from the focus to the parents until an update returns `true`. A key that was taken types no text.\n- `key_scope()` on a panel keeps key presses and releases, Enter submission and arrow navigation from reaching parents. It does not consume the key: a field still gets text. Use `with_focus_trap(true)` separately for Tab.\n- `autofocus()` takes focus on mount and gives it back on removal. In a nested menu put it on the field. A host that sets focus from state should leave it alone while `sess.focus_in_layer()` is true.\n- `roving(axis)` on a group: one stop for Tab, arrows inside.\n- Fields: `on_change`, `on_submit`, `multiline(max_height, enter)`; text of an input method comes by itself.\n\n## Drag and drop\n\n`draggable(kind, data)` on the source, `drop_target(kind)` on the target, `on_drag_start/move/end` near the source, `on_drag_over/leave` and `on_drop` on the target. A click stays a click until 4 points. The picture in the hand is yours, with `pointer_events(.None)`.\n\nFiles dragged into a desktop window from Finder, Explorer or Wayland arrive at `.drop_target(zrowui_ui.OS_FILES)` (and dragged images at `OS_PICTURE`) automatically in `run`, `run_app_jobs` and `run_windows`. Their newline-separated paths arrive in `ev.drag_data` on `on_drop`.\n\n## Integrated title bar and window drag\n\nOn desktop hosts (`run`, `run_app_jobs`, `run_windows`), opt in with `AppConfig.default_with(...).with_integrated_titlebar(46.0f32)` (or `Window.with_integrated_titlebar(46.0f32)`):\n\n- Leave room for native window controls using `screen.caption.left` (macOS traffic lights), `screen.caption.right` (Windows caption buttons) and `screen.caption.top` (bar band height). All three drop to `0` in full screen.\n- Mark the bar container with `Style.window_drag(true)`. Interactive controls and children marked `.window_drag(false)` keep their clicks; drags on the bar background move the window and double-clicks zoom it automatically on macOS, Windows and Wayland.\n\n## Out of the window, and the window itself\n\nFor an app with its own loop (`desktop_loop_pump_step`), on macOS; elsewhere `desktop_pointer` is `.None` and nothing is under it.\n\n| Need | Ask |\n| --- | --- |\n| A press on ground of your own moves the window, two clicks zoom it | `desktop_win_drag_start(win_id)` at the `PointerDown`; unless it says `.None` do not feed that press to the session, its release never comes |\n| Follow a drag outside of the window, or a window that the system moves | `desktop_pointer()` every turn: screen points, `pressed`, `alt`. The system tells no end: `pressed` turns false |\n| What of the app lies there | `desktop_win_under(x, y, below)`; `below` is the window that is being moved |\n| The picture in the hand over all windows | `CarryPanel.create(w, h, view)`, `open`, `move_to`, `show`, `draw` once per turn, `hide`. It is clear and the pointer goes through it; its views draw their own shadow |\n| The real window gives way to that picture | `desktop_win_set_alpha(win_id, 0.01f32, 120u32)`, and back to 1 |\n\nWhile something is carried the loop must not sleep longer than a frame.\n\n## Layers\n\n```blood\nmenu.anchored_to(\"model-button\", zrowui_ui.AnchoredPlacement.below()).on_top().key_scope().on_dismiss(.CloseMenu)\n```\n\n- `on_top()`: drawn over the window, whatever clips around it. `z_index` orders siblings only.\n- `on_dismiss(msg)`: a press outside or Escape, the topmost layer first; the button that opened it does not open it again.\n- `follows_anchor()`: one card that goes from row to row.\n- `tooltip(text, placement)`, `tooltip_when_cut(placement)`; the look once with `sess.set_tooltip_look(..)`.\n\n## Pan and zoom\n\n`pan_zoom(id, PanZoom.new(w, h), content)`: wheel, pinch, Space, double click and fit. `in_page()` when the page around it scrolls, `free()` for a canvas, `drag_with_space()` when a drag draws a marquee. `on_pan_zoom(msg)` tells `ev.zoom`.\n\n## A host with its own loop\n\nGive every event to `sess.feed(ev)` and read `sess.next_delivery()` after input **and after each frame**: hover, scroll and layout events come from frames too.\n\nFor a host that moves its own list, call `sess.take_wheel(list_id, ev)` before `feed`. If true, move the list and call `sess.note_wheel()` instead of `feed`. If false, feed the original event. This lets nested areas pass a trackpad gesture to their parent at either edge, even during momentum. Elsewhere the gesture stays with the area where it began.\n\nA window inside something that scrolls itself (a canvas on a page) asks `sess.wheel_taken()` after `feed`: false means the page may scroll.\n",
+      "text": "This guide covers what a person does with a hand: scroll, press keys, open a menu, carry something from one place to another. The engine does most of it. You say what should happen.\n\n## A menu and a shortcut\n\n```blood\nfn menu(th: zrowui_ui.Theme) -> zrowui_ui.View<MenuMsg> {\n    let look = zrowui_ui.Style.new()\n        .padding(6.0f32).background_color(th.bg_elevated).border_radius(10.0f32)\n    let items: Vec<zrowui_ui.View<MenuMsg>> = []\n    for i in 0u64..3u64 {\n        items.push(\n            zrowui_ui.ghost_button<MenuMsg>(th, \"Option $i\", .Pick(i))\n                .with_test_id(\"option-$i\"),\n        )\n    }\n    zrowui_ui.col<MenuMsg>(look, move items)\n        .with_key(\"menu\").with_test_id(\"menu\")\n        .anchored_to(\"menu-button\", zrowui_ui.AnchoredPlacement.below())\n        .on_top()\n        .on_dismiss(.Close)\n}\n\npub fn menu_view(s: MenuState) -> zrowui_ui.View<MenuMsg> {\n    let th = zrowui_ui.Theme.dark()\n    let kids: Vec<zrowui_ui.View<MenuMsg>> = [\n        zrowui_ui.secondary_button<MenuMsg>(th, \"Option ${s.picked}\", .Open)\n            .with_id(\"menu-button\"),\n    ]\n    if s.open { kids.push(menu(th)) }\n    zrowui_ui.col<MenuMsg>(\n        zrowui_ui.Style.new()\n            .flex_grow(1.0f32).padding(24.0f32).align_items(.Start),\n        move kids,\n    ).on_key(\"Mod+S\", .Save)\n}\n```\n\n- `anchored_to` puts the menu under the button with that id, and keeps it inside the window.\n- `on_top` draws it over everything, even when the parent cuts off its children.\n- `on_dismiss` sends its message when somebody presses outside or hits Escape.\n- `on_key(\"Mod+S\", …)` is Command on a Mac and Control elsewhere.\n\nThe menu exists only while `s.open` is true. That is all there is to opening and closing it.\n\n## Scrolling\n\n`scroll_area` scrolls by itself, with momentum and a scroll bar. Do not keep the position in your state.\n\n```blood\npub fn log_view(lines: Vec<str>) -> zrowui_ui.View<MenuMsg> {\n    let rows: Vec<zrowui_ui.View<MenuMsg>> = []\n    for i in 0u64..lines.len() {\n        rows.push(\n            zrowui_ui.text<MenuMsg>(\n                lines[i],\n                zrowui_ui.Style.new().flex_shrink(0.0f32),\n            ).with_key(\"line-$i\"),\n        )\n    }\n    let area = zrowui_ui.Style.new()\n        .flex_grow(1.0f32).flex_basis(0.0f32).min_height(0.0f32)\n        .edge_fade(zrowui_core_tree.EdgeFade.y(16.0f32))\n    zrowui_ui.scroll_area<MenuMsg>(area, move rows).with_id(\"log\").follow_end()\n}\n```\n\nThe area needs a limit, or it grows as tall as its content and there is nothing to scroll. `flex_grow(1.0f32).flex_basis(0.0f32).min_height(0.0f32)` means \"the room that is left\". A fixed `height` works too.\n\n| You want | Add |\n| --- | --- |\n| Stay at the end while text comes in | `follow_end()` on the area |\n| Keep the chosen row in sight | `keep_in_view(chosen)` on every row |\n| Fade the edge where there is more | `edge_fade(…)` in the style |\n| Know where the reader is | `on_scroll(message)` |\n\nA trackpad gesture normally stays with one area until the momentum stops. If your host moves a list itself, call `sess.take_wheel(list_id, ev)` before handling the wheel. When it returns true, move the list and call `sess.note_wheel()`. Otherwise call `sess.feed(ev)`. Inside this list the next movement at an edge goes to the nearest parent that can scroll in that direction.\n\n## Drag and drop\n\nThe source says what it carries, and the target says what it takes. The word `\"card\"` is yours.\n\n```blood\nfn board_card(title: str) -> zrowui_ui.View<BoardMsg> {\n    zrowui_ui.text<BoardMsg>(title, zrowui_ui.Style.new().padding(12.0f32))\n        .with_id(title).draggable(\"card\", title)\n}\n\nfn done_column(s: Board) -> zrowui_ui.View<BoardMsg> {\n    let kids: Vec<zrowui_ui.View<BoardMsg>> = []\n    for title in s.done { kids.push(board_card(title)) }\n    zrowui_ui.col<BoardMsg>(\n        zrowui_ui.Style.new().size(240.0f32, 320.0f32),\n        move kids,\n    ).with_id(\"done\").drop_target(\"card\").on_drop(.Dropped)\n}\n\npub fn board_update(\n    mut s: Board,\n    move msg: BoardMsg,\n    move ev: zrowui_ui.UiEvent,\n) -> bool {\n    match msg { .Dropped => s.done.push(ev.value.clone()) }\n    true\n}\n```\n\nThe data of the source arrives in `ev.value`. A press that moves less than four points stays a click. Files dragged in from Finder, Explorer or Wayland arrive at `.drop_target(zrowui_ui.OS_FILES)` with newline-separated paths in `ev.drag_data`.\n\n## Integrated title bar\n\nSet `.with_integrated_titlebar(46.0f32)` on `AppConfig` or `Window` so your view draws behind transparent window controls. Pad by `screen.caption.left` and `screen.caption.right`, and put `.window_drag(true)` on the bar so empty space moves the window.\n\n```blood\npub fn integrated_config() -> zrowui_ui.AppConfig {\n    zrowui_ui.AppConfig.default_with(\"Notes\", 1120u32, 760u32)\n        .with_integrated_titlebar(46.0f32)\n}\n\npub fn titlebar_view(screen: zrowui_host.Screen) -> zrowui_ui.View<ChromeMsg> {\n    let th = zrowui_ui.Theme.dark()\n    let bar_h = std.num.max(46.0f32, screen.caption.top)\n    let bar = zrowui_ui.row<ChromeMsg>(\n        zrowui_ui.Style.new()\n            .height(bar_h).flex_shrink(0.0f32).align_items(.Center).gap(8.0f32)\n            .padding_tblr(0.0f32, screen.caption.right + 12.0f32, 0.0f32, screen.caption.left + 12.0f32)\n            .window_drag(true),\n        [\n            zrowui_ui.text<ChromeMsg>(\"Notes\", zrowui_ui.Style.new().bold().color(th.text_primary)),\n            zrowui_ui.spacer<ChromeMsg>(1.0f32),\n            zrowui_ui.secondary_button<ChromeMsg>(th, \"New\", .Add)\n                .merge_style(zrowui_ui.Style.new().window_drag(false)),\n        ],\n    ).with_key(\"bar\")\n    zrowui_ui.col<ChromeMsg>(zrowui_ui.Style.new().flex_grow(1.0f32), [\n        bar,\n        zrowui_ui.box_view<ChromeMsg>(zrowui_ui.Style.new().flex_grow(1.0f32), [])\n            .with_key(\"drop-zone\")\n            .drop_target(zrowui_ui.OS_FILES)\n            .on_drop(.DropFiles),\n    ])\n}\n```\n\nTo get the event next to the message, start the app with `run_events`. The `true` at the end of `update` means that the event was taken and goes no further.\n\n## Keyboard only\n\nButtons and fields are reached with Tab without any work. `autofocus()` puts the cursor into a field when it appears, `with_focus_trap(true)` keeps Tab inside a dialog, and `roving` makes a group of tabs one stop with the arrow keys inside.\n\n## If something is off\n\n- **It does not scroll.** The area has no limit, see above.\n- **A list flickers under the pointer.** `on_hover_end` of one row can come after `on_hover` of the next. Clear only the row that the message names.\n- **Typing triggers a shortcut.** A key that `update` takes types no text. Return `false` for keys you do not want.\n"
     },
     {
       "id": "zrowui-lists",
@@ -185,8 +185,8 @@
       "category": "Mobile & Release",
       "description": "What a zrowui app in Blood asks of a phone, and what the person allows. Covers permissions (read, ask, hear of a change), the live camera inside a view, recording sound, speech to text, the location, mobile.uses in zrowui.pack.json, HostAsk and SystemEvent, and PretendHost for tests in which the person says no. Use when an app on iOS or Android needs the camera, the microphone, a place, photos, notices or another part of the device. For motion, contacts, the calendar, Bluetooth and NFC see zrowui-sensors, zrowui-contacts, zrowui-calendar, zrowui-bluetooth and zrowui-nfc, for the tray and badges of a computer zrowui-tray.",
       "sourceFile": "skills/zrowui-abilities/SKILL.md",
-      "markdown": "# Abilities of a phone\n\nAn app asks with a `HostAsk` on the `desk` that `update` and `system` get. The answer comes later, as `SystemEvent.Answer` with the number that `ask` gave. The same code runs on iOS and Android; on macOS and Linux an ability that is not there is answered `Unavailable`.\n\n## Say what it is for\n\nEach part of the device that belongs to the person is named in `mobile.uses` of `zrowui.pack.json`, with the reason the person reads:\n\n```json\n\"uses\": { \"camera\": \"Reads the code that pairs this phone.\", \"exact_location\": \"Shows an agent where you are.\" }\n```\n\n| Key | Allows |\n| --- | --- |\n| `camera`, `microphone` | the camera, the microphone |\n| `speech` | speech to text; needs `microphone` beside it |\n| `location`, `exact_location` | about where the device is; the exact place |\n| `photos`, `photo_library` | saving into the library; reading it. `PickPhoto` needs neither |\n| `notifications`, `push`, `face_id`, `local_network` | notices, messages from a server, the owner of the device, the local network |\n| `motion`, `contacts`, `calendar`, `bluetooth`, `nfc` | each has a skill of its own: `zrowui-sensors`, `zrowui-contacts`, `zrowui-calendar`, `zrowui-bluetooth`, `zrowui-nfc` |\n\nWithout its key an ask is answered `Unavailable` and the log names the key; it never ends the app. `zrowui run` and `pack` warn about an ask in the code whose key is missing.\n\n## Permissions\n\nEvery ask that needs a permission brings up the question by itself and answers `Denied` when the person says no. To know before, or to ask at a better moment:\n\n```blood\nlet _ = desk.ask(.ReadPermission { of: .Camera })     // no question\nlet _ = desk.ask(.AskPermission { of: .Camera })      // the question, when there is one\n\nfn system(mut s: State, move e: zrowui_host.SystemEvent, mut desk: zrowui_host.Desk) {\n    match e {\n        .Answer { id: _, reply: .Permission { of, state } } | .Permission { of, state } => s.know(of, state),   // the answer, or a change made in the settings\n        _ => {},\n    }\n}\n```\n\n| `PermissionState` | What to do |\n| --- | --- |\n| `Unasked`, `Denied` | `state.can_ask()`: say why, then ask. `Denied` is only on Android, which asks a second time |\n| `Allowed`, `Limited` | `state.allows()`: go on. `Limited`: some photos or people, about where the device is, quiet notices, a calendar that only takes new events |\n| `Blocked` | only the settings change it: offer `OpenSettings` |\n| `Forbidden` | the device allows nobody (a parent, its owner, location switched off): do without |\n| `Unavailable` | not here, or not in `mobile.uses`: do not show the feature |\n\n- Hide what cannot be: `desk.can(.ScanCode)`, `screen.caps.can(..)` in a view.\n- A permission that is taken away in the settings ends the process on both systems. Read what matters at the start and do not keep it.\n- Android cannot tell \"never asked\" from \"the question was dismissed\": both are `Unasked`.\n\n## A photo or a video\n\n`TakePhoto` and `TakeVideo { max_s: 10.0 }` open the camera screen of the system. The answer is `Files` with one file, as from `PickPhoto`: `path`, `name`, `mime`. It lies in the cache of the app; move it away if it has to stay. `SavePhoto { path }` puts a copy into the photo library (use `photos`), a picture or a video by the ending of its name. `Cancelled` when the person went back.\n\n## The camera inside a view\n\n```blood\n// view: a node like a picture. Its style clips and rounds it, and what comes after it in the layout can lie over it.\nzrowui_ui.camera_view<Msg>(zrowui_host.Camera { torch: s.light, zoom: s.zoom, codes: true, ..zrowui_host.Camera.back() },\n    Style.new().height(320.0f32).border_radius(24.0f32)).with_key(\"camera\").on_click(.Sharpen)\n\n// update\n.Sharpen => { let _ = desk.ask(ev.camera_focus()) },         // the tapped point; `Unavailable` for a camera that cannot\n.Shoot => { let _ = desk.ask(.CameraPhoto) },                // `Files` with one JPEG\n\n// system\n.Camera { state: .Running { w, h, zoom_max, torch } } => ..,  // show only the buttons that do something\n.Camera { state: .Stopped { why } } => ..,                    // `Gone`, `Denied`, `Unavailable`, `Interrupted`, `Failed`\n.Code { text } => ..,                                         // a QR code, once\n```\n\n- It runs while the node is mounted and the app is on the screen, asks for the permission by itself, and goes on by itself after a call or once the settings allow it. Take the node out to stop it.\n- It fills its box, cut at the sides, upright in every orientation, the front side as in a mirror. One camera at a time: of two views both show the same.\n- The pictures stay on the GPU. An app that reads them sets `frames` to the longer side of the copies it wants, and calls `zrowui_host.next_camera_frame(after, timeout_ms)` in a worker (`zrowui-lane`), never in `update`: it waits. Copies are only made while somebody waits.\n- A photo may say in its EXIF which way up it stands, as those of every phone.\n- `screen.caps.can(.LiveCamera)`: the simulator of iOS has none. Started with `SIMCTL_CHILD_ZROWUI_TEST_CAMERA=1 xcrun simctl launch <udid> <app>` it shows a test picture. The emulator of Android has a room to look at.\n\n## The microphone\n\n```blood\nlet _ = desk.ask(.RecordSound { max_s: 60.0 })                                   // `Files` with one .m4a when it ends\nlet _ = desk.ask(.Listen { language: \"\", device_only: false, max_s: 60.0 })      // `Text` when the person stops speaking; empty when nobody spoke\nlet _ = desk.ask(.StopSound { keep: true })                                      // ends either; `keep: false` answers it with `Cancelled`\n\n.Sound { state: .Level { level, seconds } } => ..,       // 0 to 1, for a meter\n.Sound { state: .Interrupted } => ..,                    // a call has the microphone; `.Resumed` when it is back\n.Heard { text } => ..,                                   // all the words so far; the last ones may still change\n```\n\n- One at a time. Leaving the app ends it and keeps what there is.\n- During a call the file waits on iOS and has silence on Android. `Listen` ends with the words it has.\n- **`device_only: false` may send the voice over the network, and nothing tells the person or the app.** The device is tried first. If it has no speech to text, or not in this language, the sound goes to Apple, or on Android to the speech service of the phone (often Google). `device_only: true` answers `Unavailable` instead: use it unless the app says beforehand where the voice goes.\n- Which one it was stands in the log on Android (`zrowui run android <package> --logs`): `speech to text: on the device`. iOS ends what goes to Apple after a minute.\n- Not every service of Android says how loud it is while it listens.\n- The simulator of iOS takes the microphone of the computer. Started with `SIMCTL_CHILD_ZROWUI_TEST_SPEECH=<sound file>` it hears that file.\n\n## Where the device is\n\n`Locate { exact: false }` answers `Location { at }` once: `latitude`, `longitude`, `within_m`, `at_ms`. `WatchLocation { exact: true }` sends `SystemEvent.Location` as the device moves while the app is on the screen, until `StopLocation`.\n\n- `exact: true` needs the use `exact_location`, and the person may still allow only about where it is (`Limited`, `within_m` of some kilometres). Nothing exact is given to an app that has only `location`, and Android then tells of a new place every ten minutes at most.\n- `Failed` when nobody knows, as in a cellar, after some 20 seconds at most.\n\n## Test it without a phone\n\n`PretendHost` answers as a system would:\n\n```blood\nlet phone = zrowui_host.PretendHost.phone()\nlet desk = phone.desk()\nphone.person_says(.Camera, .Blocked)                              // what the person answers; `.Allowed` if nothing is said\nphone.will(.ScanCode, .Text { text: \"pair-7\" })                   // what an ask gets once it is allowed\nupdate(mut s, .Scan, ev, mut desk)\nfor e in phone.turn(mut desk) { system(mut s, e.clone(), mut desk) }\nphone.set(.Camera, .Allowed)                                      // changed in the settings: the next turn tells\n```\n\n`phone.uses = zrowui_host.uses_of([.Camera])` tries it with less in `mobile.uses`, `phone.caps` with a smaller device, `phone.tell(event)` says what the system says by itself, `phone.asked` is all that was asked.\n\n`app/phone_demo` shows each of them on a real phone.\n",
-      "text": "The camera, the microphone, the location and the photos belong to the person who holds the phone. An app has to say why it wants them, and it has to work when the answer is no.\n\n## Say why\n\nList what you need in `zrowui.pack.json`, with a reason. The phone shows this sentence when it asks.\n\n```json\n\"mobile\": { \"uses\": { \"camera\": \"Reads the code that pairs this phone.\" } }\n```\n\nWithout the entry every request is answered `Unavailable`. The log says which entry is missing.\n\n## Show the camera\n\n`camera_view` is a view like any other. It can have round corners, and other views can lie over it. The camera runs while it is on the screen, and the permission is asked for by itself.\n\n```blood\npub fn scanner_view(s: Scanner) -> zrowui_ui.View<ScanMsg> {\n    let th = zrowui_ui.Theme.dark()\n    if s.blocked {\n        return zrowui_ui.primary_button<ScanMsg>(\n            th,\n            \"Allow the camera in the settings\",\n            .OpenSettings,\n        ).with_test_id(\"settings\")\n    }\n    let camera = zrowui_host.Camera { codes: true, ..zrowui_host.Camera.back() }\n    zrowui_ui.col<ScanMsg>(zrowui_ui.Style.new().gap(12.0f32), [\n        zrowui_ui.camera_view<ScanMsg>(\n            camera,\n            zrowui_ui.Style.new().height(320.0f32).border_radius(24.0f32),\n        ).with_key(\"camera\"),\n        zrowui_ui.primary_button<ScanMsg>(th, \"Take a photo\", .Shoot)\n            .with_test_id(\"shoot\"),\n        zrowui_ui.muted_text<ScanMsg>(th, s.code),\n    ])\n}\n```\n\nThe answers arrive in `system`. With `codes: true` a QR code comes as `Code`.\n\n```blood\npub fn scanner_update(\n    mut _s: Scanner,\n    move msg: ScanMsg,\n    move _ev: zrowui_ui.UiEvent,\n    mut desk: zrowui_host.Desk,\n) {\n    let _ = match msg {\n        .Shoot => desk.ask(.CameraPhoto)\n        .OpenSettings => desk.ask(.OpenSettings)\n    }\n}\n\npub fn scanner_system(\n    mut s: Scanner,\n    move e: zrowui_host.SystemEvent,\n    mut _desk: zrowui_host.Desk,\n) {\n    match move e {\n        .Code { text } => s.code = text\n        .Camera { state: .Stopped { why: .Denied } } => s.blocked = true\n        .Camera { state: .Running { .. } } => s.blocked = false\n        .Answer { id: _, reply: .Files { files } } => {\n            if !files.is_empty() { s.photo = files[0].path.clone() }\n        }\n        _ => {}\n    }\n}\n```\n\n`desk.ask` always works this way. You ask, the app goes on, and the answer comes later.\n\n## When the answer is no\n\n| State | What to do |\n| --- | --- |\n| `Unasked` | say what it is for, then ask |\n| `Allowed`, `Limited` | go on. `Limited` means some photos, or only roughly where |\n| `Blocked` | only the settings can change it, so offer a button that opens them |\n| `Forbidden`, `Unavailable` | do not show the feature |\n\nAsk at the moment when the reason is clear, not when the app starts.\n\n## More to ask for\n\n| You want | Ask |\n| --- | --- |\n| A photo from the library | `PickPhoto`, no permission needed |\n| A photo with the camera screen of the phone | `TakePhoto` |\n| A sound recording | `RecordSound` |\n| Speech as text | `Listen` |\n| Where the phone is, once | `Locate` |\n\n## Test the no\n\n`PretendHost` answers like a phone, so you can test what happens when somebody refuses:\n\n```blood\ntest \"a blocked camera leads to the settings\" {\n    let phone = zrowui_host.PretendHost.phone()\n    let desk = phone.desk()\n    let s = Scanner { code: \"\", photo: \"\", blocked: false }\n    phone.tell(.Camera { state: .Stopped { why: .Denied } })\n    for e in phone.turn(mut desk) { scanner_system(mut s, e.clone(), mut desk) }\n    assert s.blocked\n}\n```\n"
+      "markdown": "# Abilities of a phone\n\nAn app asks with a `HostAsk` on the `desk` that `update` and `system` get. The answer comes later, as `SystemEvent.Answer` with the number that `ask` gave. The same code runs on iOS, Android, macOS, Windows and Linux; an ability that a platform does not support is answered `Unavailable`.\n\n## Files, folders and reveal\n\n- `PickFile { types, many }` opens the system file chooser on macOS, Windows, Linux (`org.freedesktop.portal.FileChooser`), iOS and Android. `types` accepts MIME types or `.ext` extensions.\n- `PickFolder { start, can_create }` picks a directory on macOS, Windows, Linux and iOS (`Files` with one entry whose `mime` is `\"inode/directory\"`, or `Cancelled`). On Android it answers `Unavailable`.\n- `SaveFile { name, start, types }` picks a destination path to write to on desktop (`Ability.SaveFile`); on mobile use `Share { files }` to export a file.\n- `RevealFile { path }` highlights a file or folder in Finder, Explorer or the Linux file manager (`Done`, or `Missing`; `Ability.RevealFile`).\n- For recursive directory watching on desktop use Blood's `watch` package (`blood pkg add watch`) on a `Lane` worker rather than `HostAsk`.\n\n## Say what it is for\n\nEach part of the device that belongs to the person is named in `mobile.uses` of `zrowui.pack.json`, with the reason the person reads:\n\n```json\n\"uses\": { \"camera\": \"Reads the code that pairs this phone.\", \"exact_location\": \"Shows an agent where you are.\" }\n```\n\n| Key | Allows |\n| --- | --- |\n| `camera`, `microphone` | the camera, the microphone |\n| `speech` | speech to text; needs `microphone` beside it |\n| `location`, `exact_location` | about where the device is; the exact place |\n| `photos`, `photo_library` | saving into the library; reading it. `PickPhoto` needs neither |\n| `notifications`, `push`, `face_id`, `local_network` | notices, messages from a server, the owner of the device, the local network |\n| `motion`, `contacts`, `calendar`, `bluetooth`, `nfc` | each has a skill of its own: `zrowui-sensors`, `zrowui-contacts`, `zrowui-calendar`, `zrowui-bluetooth`, `zrowui-nfc` |\n\nWithout its key an ask is answered `Unavailable` and the log names the key; it never ends the app. `zrowui run` and `pack` warn about an ask in the code whose key is missing.\n\n## Permissions\n\nEvery ask that needs a permission brings up the question by itself and answers `Denied` when the person says no. To know before, or to ask at a better moment:\n\n```blood\nlet _ = desk.ask(.ReadPermission { of: .Camera })     // no question\nlet _ = desk.ask(.AskPermission { of: .Camera })      // the question, when there is one\n\nfn system(mut s: State, move e: zrowui_host.SystemEvent, mut desk: zrowui_host.Desk) {\n    match e {\n        .Answer { id: _, reply: .Permission { of, state } } | .Permission { of, state } => s.know(of, state),   // the answer, or a change made in the settings\n        _ => {},\n    }\n}\n```\n\n| `PermissionState` | What to do |\n| --- | --- |\n| `Unasked`, `Denied` | `state.can_ask()`: say why, then ask. `Denied` is only on Android, which asks a second time |\n| `Allowed`, `Limited` | `state.allows()`: go on. `Limited`: some photos or people, about where the device is, quiet notices, a calendar that only takes new events |\n| `Blocked` | only the settings change it: offer `OpenSettings` |\n| `Forbidden` | the device allows nobody (a parent, its owner, location switched off): do without |\n| `Unavailable` | not here, or not in `mobile.uses`: do not show the feature |\n\n- Hide what cannot be: `desk.can(.ScanCode)`, `screen.caps.can(..)` in a view.\n- A permission that is taken away in the settings ends the process on both systems. Read what matters at the start and do not keep it.\n- Android cannot tell \"never asked\" from \"the question was dismissed\": both are `Unasked`.\n\n## A photo or a video\n\n`TakePhoto` and `TakeVideo { max_s: 10.0 }` open the camera screen of the system. The answer is `Files` with one file, as from `PickPhoto`: `path`, `name`, `mime`. It lies in the cache of the app; move it away if it has to stay. `SavePhoto { path }` puts a copy into the photo library (use `photos`), a picture or a video by the ending of its name. `Cancelled` when the person went back.\n\n## The camera inside a view\n\n```blood\n// view: a node like a picture. Its style clips and rounds it, and what comes after it in the layout can lie over it.\nzrowui_ui.camera_view<Msg>(zrowui_host.Camera { torch: s.light, zoom: s.zoom, codes: true, ..zrowui_host.Camera.back() },\n    Style.new().height(320.0f32).border_radius(24.0f32)).with_key(\"camera\").on_click(.Sharpen)\n\n// update\n.Sharpen => { let _ = desk.ask(ev.camera_focus()) },         // the tapped point; `Unavailable` for a camera that cannot\n.Shoot => { let _ = desk.ask(.CameraPhoto) },                // `Files` with one JPEG\n\n// system\n.Camera { state: .Running { w, h, zoom_max, torch } } => ..,  // show only the buttons that do something\n.Camera { state: .Stopped { why } } => ..,                    // `Gone`, `Denied`, `Unavailable`, `Interrupted`, `Failed`\n.Code { text } => ..,                                         // a QR code, once\n```\n\n- It runs while the node is mounted and the app is on the screen, asks for the permission by itself, and goes on by itself after a call or once the settings allow it. Take the node out to stop it.\n- It fills its box, cut at the sides, upright in every orientation, the front side as in a mirror. One camera at a time: of two views both show the same.\n- The pictures stay on the GPU. An app that reads them sets `frames` to the longer side of the copies it wants, and calls `zrowui_host.next_camera_frame(after, timeout_ms)` in a worker (`zrowui-lane`), never in `update`: it waits. Copies are only made while somebody waits.\n- A photo may say in its EXIF which way up it stands, as those of every phone.\n- `screen.caps.can(.LiveCamera)`: the simulator of iOS has none. Started with `SIMCTL_CHILD_ZROWUI_TEST_CAMERA=1 xcrun simctl launch <udid> <app>` it shows a test picture. The emulator of Android has a room to look at.\n\n## The microphone\n\n```blood\nlet _ = desk.ask(.RecordSound { max_s: 60.0 })                                   // `Files` with one .m4a when it ends\nlet _ = desk.ask(.Listen { language: \"\", device_only: false, max_s: 60.0 })      // `Text` when the person stops speaking; empty when nobody spoke\nlet _ = desk.ask(.StopSound { keep: true })                                      // ends either; `keep: false` answers it with `Cancelled`\n\n.Sound { state: .Level { level, seconds } } => ..,       // 0 to 1, for a meter\n.Sound { state: .Interrupted } => ..,                    // a call has the microphone; `.Resumed` when it is back\n.Heard { text } => ..,                                   // all the words so far; the last ones may still change\n```\n\n- One at a time. Leaving the app ends it and keeps what there is.\n- During a call the file waits on iOS and has silence on Android. `Listen` ends with the words it has.\n- **`device_only: false` may send the voice over the network, and nothing tells the person or the app.** The device is tried first. If it has no speech to text, or not in this language, the sound goes to Apple, or on Android to the speech service of the phone (often Google). `device_only: true` answers `Unavailable` instead: use it unless the app says beforehand where the voice goes.\n- Which one it was stands in the log on Android (`zrowui run android <package> --logs`): `speech to text: on the device`. iOS ends what goes to Apple after a minute.\n- Not every service of Android says how loud it is while it listens.\n- The simulator of iOS takes the microphone of the computer. Started with `SIMCTL_CHILD_ZROWUI_TEST_SPEECH=<sound file>` it hears that file.\n\n## Where the device is\n\n`Locate { exact: false }` answers `Location { at }` once: `latitude`, `longitude`, `within_m`, `at_ms`. `WatchLocation { exact: true }` sends `SystemEvent.Location` as the device moves while the app is on the screen, until `StopLocation`.\n\n- `exact: true` needs the use `exact_location`, and the person may still allow only about where it is (`Limited`, `within_m` of some kilometres). Nothing exact is given to an app that has only `location`, and Android then tells of a new place every ten minutes at most.\n- `Failed` when nobody knows, as in a cellar, after some 20 seconds at most.\n\n## Test it without a phone\n\n`PretendHost` answers as a system would (`PretendHost.phone()` for mobile, `PretendHost.desktop()` for desktop file dialogs and reveal):\n\n```blood\nlet phone = zrowui_host.PretendHost.phone()\nlet desk = phone.desk()\nphone.person_says(.Camera, .Blocked)                              // what the person answers; `.Allowed` if nothing is said\nphone.will(.ScanCode, .Text { text: \"pair-7\" })                   // what an ask gets once it is allowed\nupdate(mut s, .Scan, ev, mut desk)\nfor e in phone.turn(mut desk) { system(mut s, e.clone(), mut desk) }\nphone.set(.Camera, .Allowed)                                      // changed in the settings: the next turn tells\n```\n\n`phone.uses = zrowui_host.uses_of([.Camera])` tries it with less in `mobile.uses`, `phone.caps` with a smaller device, `phone.tell(event)` says what the system says by itself, `phone.asked` is all that was asked.\n\n`app/phone_demo` shows each of them on a real phone.\n",
+      "text": "The camera, the microphone, the location and the photos belong to the person who holds the phone. An app has to say why it wants them, and it has to work when the answer is no.\n\n## Say why\n\nList what you need in `zrowui.pack.json`, with a reason. The phone shows this sentence when it asks.\n\n```json\n\"mobile\": { \"uses\": { \"camera\": \"Reads the code that pairs this phone.\" } }\n```\n\nWithout the entry every request is answered `Unavailable`. The log says which entry is missing.\n\n## Show the camera\n\n`camera_view` is a view like any other. It can have round corners, and other views can lie over it. The camera runs while it is on the screen, and the permission is asked for by itself.\n\n```blood\npub fn scanner_view(s: Scanner) -> zrowui_ui.View<ScanMsg> {\n    let th = zrowui_ui.Theme.dark()\n    if s.blocked {\n        return zrowui_ui.primary_button<ScanMsg>(\n            th,\n            \"Allow the camera in the settings\",\n            .OpenSettings,\n        ).with_test_id(\"settings\")\n    }\n    let camera = zrowui_host.Camera { codes: true, ..zrowui_host.Camera.back() }\n    zrowui_ui.col<ScanMsg>(zrowui_ui.Style.new().gap(12.0f32), [\n        zrowui_ui.camera_view<ScanMsg>(\n            camera,\n            zrowui_ui.Style.new().height(320.0f32).border_radius(24.0f32),\n        ).with_key(\"camera\"),\n        zrowui_ui.primary_button<ScanMsg>(th, \"Take a photo\", .Shoot)\n            .with_test_id(\"shoot\"),\n        zrowui_ui.muted_text<ScanMsg>(th, s.code),\n    ])\n}\n```\n\nThe answers arrive in `system`. With `codes: true` a QR code comes as `Code`.\n\n```blood\npub fn scanner_update(\n    mut _s: Scanner,\n    move msg: ScanMsg,\n    move _ev: zrowui_ui.UiEvent,\n    mut desk: zrowui_host.Desk,\n) {\n    let _ = match msg {\n        .Shoot => desk.ask(.CameraPhoto)\n        .OpenSettings => desk.ask(.OpenSettings)\n    }\n}\n\npub fn scanner_system(\n    mut s: Scanner,\n    move e: zrowui_host.SystemEvent,\n    mut _desk: zrowui_host.Desk,\n) {\n    match move e {\n        .Code { text } => s.code = text\n        .Camera { state: .Stopped { why: .Denied } } => s.blocked = true\n        .Camera { state: .Running { .. } } => s.blocked = false\n        .Answer { id: _, reply: .Files { files } } => {\n            if !files.is_empty() { s.photo = files[0].path.clone() }\n        }\n        _ => {}\n    }\n}\n```\n\n`desk.ask` always works this way. You ask, the app goes on, and the answer comes later.\n\n## When the answer is no\n\n| State | What to do |\n| --- | --- |\n| `Unasked` | say what it is for, then ask |\n| `Allowed`, `Limited` | go on. `Limited` means some photos, or only roughly where |\n| `Blocked` | only the settings can change it, so offer a button that opens them |\n| `Forbidden`, `Unavailable` | do not show the feature |\n\nAsk at the moment when the reason is clear, not when the app starts.\n\n## Files and folders\n\nOn macOS, Windows and Linux, `desk.ask` also opens native file and folder dialogs (`PickFile`, `PickFolder`, `SaveFile`) and highlights files in the file manager (`RevealFile`). `PickFile` and `PickFolder` work on iOS too.\n\n```blood\npub fn vault_update(\n    mut s: Vault,\n    move msg: VaultMsg,\n    move _ev: zrowui_ui.UiEvent,\n    mut desk: zrowui_host.Desk,\n) {\n    match msg {\n        .OpenFolder => s.pending = desk.ask(.PickFolder { start: s.folder.clone(), can_create: true })\n        .ExportNote => s.pending = desk.ask(.SaveFile { name: \"notes.md\", start: s.folder.clone(), types: [\".md\"] })\n        .RevealSaved => if !s.saved.is_empty() { let _ = desk.ask(.RevealFile { path: s.saved.clone() }) }\n    }\n}\n\npub fn vault_system(\n    mut s: Vault,\n    move e: zrowui_host.SystemEvent,\n    mut _desk: zrowui_host.Desk,\n) {\n    let .Answer { id, reply } = move e else { return }\n    if id != s.pending { return }\n    if reply is .Files { files } && !files.is_empty() {\n        if files[0].mime == \"inode/directory\" { s.folder = files[0].path.clone() }\n        else { s.saved = files[0].path.clone() }\n    }\n}\n```\n\n## More to ask for\n\n| You want | Ask |\n| --- | --- |\n| A photo from the library | `PickPhoto`, no permission needed |\n| A photo with the camera screen of the phone | `TakePhoto` |\n| A sound recording | `RecordSound` |\n| Speech as text | `Listen` |\n| Where the phone is, once | `Locate` |\n| A folder from the system dialog | `PickFolder` |\n| A save path on desktop | `SaveFile` |\n| Show a file in Finder or Explorer | `RevealFile` |\n\n## Test the no\n\n`PretendHost` answers like a phone (`PretendHost.phone()`) or a desktop (`PretendHost.desktop()`), so you can test what happens when somebody refuses or picks a folder:\n\n```blood\ntest \"a blocked camera leads to the settings\" {\n    let phone = zrowui_host.PretendHost.phone()\n    let desk = phone.desk()\n    let s = Scanner { code: \"\", photo: \"\", blocked: false }\n    phone.tell(.Camera { state: .Stopped { why: .Denied } })\n    for e in phone.turn(mut desk) { scanner_system(mut s, e.clone(), mut desk) }\n    assert s.blocked\n}\n```\n"
     },
     {
       "id": "zrowui-glance",
@@ -3798,7 +3798,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 262
+          "line": 263
         },
         {
           "name": "apply_step_event",
@@ -4307,7 +4307,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 227
+          "line": 228
         },
         {
           "name": "llms_short_md",
@@ -4318,7 +4318,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 219
+          "line": 220
         },
         {
           "name": "llms_txt",
@@ -4329,7 +4329,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 257
+          "line": 258
         },
         {
           "name": "load_ext_manifest",
@@ -4858,7 +4858,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 104
+          "line": 105
         },
         {
           "name": "skill_zrowui_lib_release_md",
@@ -4869,7 +4869,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 112
+          "line": 113
         },
         {
           "name": "skill_zrowui_lists_md",
@@ -4880,7 +4880,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 120
+          "line": 121
         },
         {
           "name": "skill_zrowui_md",
@@ -4902,7 +4902,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 127
+          "line": 128
         },
         {
           "name": "skill_zrowui_motion_md",
@@ -4913,7 +4913,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 134
+          "line": 135
         },
         {
           "name": "skill_zrowui_nfc_md",
@@ -4924,7 +4924,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 140
+          "line": 141
         },
         {
           "name": "skill_zrowui_phone_md",
@@ -4935,7 +4935,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 147
+          "line": 148
         },
         {
           "name": "skill_zrowui_release_md",
@@ -4946,7 +4946,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 154
+          "line": 155
         },
         {
           "name": "skill_zrowui_secrets_md",
@@ -4957,7 +4957,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 161
+          "line": 162
         },
         {
           "name": "skill_zrowui_sensors_md",
@@ -4968,7 +4968,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 168
+          "line": 169
         },
         {
           "name": "skill_zrowui_shaders_md",
@@ -4979,7 +4979,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 175
+          "line": 176
         },
         {
           "name": "skill_zrowui_shipping_media_md",
@@ -4990,7 +4990,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 182
+          "line": 183
         },
         {
           "name": "skill_zrowui_style_md",
@@ -5001,7 +5001,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 190
+          "line": 191
         },
         {
           "name": "skill_zrowui_tray_md",
@@ -5012,7 +5012,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 197
+          "line": 198
         },
         {
           "name": "skill_zrowui_ts_md",
@@ -5023,7 +5023,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 204
+          "line": 205
         },
         {
           "name": "skill_zrowui_ui_testing_md",
@@ -5034,7 +5034,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/ai_harness/skills_docs.blood",
-          "line": 212
+          "line": 213
         },
         {
           "name": "stall_report",
@@ -64337,7 +64337,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_scroll.blood",
-              "line": 422
+              "line": 440
             },
             {
               "name": "announcements_read",
@@ -64348,7 +64348,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_scroll.blood",
-              "line": 426
+              "line": 444
             },
             {
               "name": "appearance_current",
@@ -64566,7 +64566,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_scroll.blood",
-              "line": 396
+              "line": 414
             },
             {
               "name": "clear_state_transitions",
@@ -65138,7 +65138,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_scroll.blood",
-              "line": 296
+              "line": 314
             },
             {
               "name": "field_hit",
@@ -65426,7 +65426,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_scroll.blood",
-              "line": 237
+              "line": 255
             },
             {
               "name": "hold_sticky",
@@ -65712,7 +65712,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_scroll.blood",
-              "line": 418
+              "line": 436
             },
             {
               "name": "layer_stats",
@@ -66600,7 +66600,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_scroll.blood",
-              "line": 246
+              "line": 264
             },
             {
               "name": "scroll_glide_to",
@@ -66655,7 +66655,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_scroll.blood",
-              "line": 260
+              "line": 278
             },
             {
               "name": "scroll_sideways",
@@ -66964,7 +66964,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_scroll.blood",
-              "line": 410
+              "line": 428
             },
             {
               "name": "set_node_image",
@@ -67030,7 +67030,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_scroll.blood",
-              "line": 405
+              "line": 423
             },
             {
               "name": "set_refresh",
@@ -67052,7 +67052,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_scroll.blood",
-              "line": 320
+              "line": 338
             },
             {
               "name": "set_shadows",
@@ -67219,7 +67219,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_scroll.blood",
-              "line": 292
+              "line": 310
             },
             {
               "name": "sticky_stats",
@@ -67230,7 +67230,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/engine/engine_input_scroll.blood",
-              "line": 288
+              "line": 306
             },
             {
               "name": "style_prop",
@@ -67533,6 +67533,17 @@
               "exportSym": null,
               "file": "pkg/engine/engine_services_ext.blood",
               "line": 18
+            },
+            {
+              "name": "window_drag_at",
+              "receiver": "EngineContext",
+              "signature": "pub fn EngineContext.window_drag_at(mut e: EngineContext, root: zrowui_core_wire.Handle, x: f32, y: f32) -> bool",
+              "doc": "Whether a left press at `(x, y)` lies in a `Style.window_drag(true)` region (excluding `window_drag(false)` and interactive children).",
+              "needs": [],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/engine/engine_input_scroll.blood",
+              "line": 237
             },
             {
               "name": "window_rect",
@@ -92928,7 +92939,10 @@
             "Contacts",
             "Calendar",
             "Bluetooth",
-            "Nfc"
+            "Nfc",
+            "PickFolder",
+            "SaveFile",
+            "RevealFile"
           ],
           "methods": []
         },
@@ -92952,7 +92966,7 @@
           "signature": "pub enum BackPhase { Begin, Progress, Commit, Cancel }",
           "doc": "",
           "file": "pkg/host/system.blood",
-          "line": 288,
+          "line": 297,
           "members": [
             "Begin",
             "Progress",
@@ -93239,7 +93253,7 @@
           "signature": "pub struct Caps { pub bits: u64 }",
           "doc": "",
           "file": "pkg/host/caps.blood",
-          "line": 79,
+          "line": 85,
           "members": [
             "pub bits: u64"
           ],
@@ -93253,7 +93267,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/caps.blood",
-              "line": 95
+              "line": 101
             },
             {
               "name": "can",
@@ -93264,7 +93278,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/caps.blood",
-              "line": 81
+              "line": 87
             },
             {
               "name": "of",
@@ -93275,7 +93289,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/caps.blood",
-              "line": 89
+              "line": 95
             },
             {
               "name": "with",
@@ -93286,9 +93300,23 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/caps.blood",
-              "line": 86
+              "line": 92
             }
           ]
+        },
+        {
+          "kind": "struct",
+          "name": "CaptionInsets",
+          "signature": "pub struct CaptionInsets { pub left: f32, pub right: f32, pub top: f32 }",
+          "doc": "Room taken by system window controls in an integrated title bar (traffic lights on macOS, caption buttons on Windows), in points.",
+          "file": "pkg/host/screen.blood",
+          "line": 9,
+          "members": [
+            "pub left: f32",
+            "pub right: f32",
+            "pub top: f32"
+          ],
+          "methods": []
         },
         {
           "kind": "enum",
@@ -93296,7 +93324,7 @@
           "signature": "pub enum ColorScheme { Light, Dark }",
           "doc": "",
           "file": "pkg/host/screen.blood",
-          "line": 8,
+          "line": 12,
           "members": [
             "Light",
             "Dark"
@@ -93340,7 +93368,7 @@
           "signature": "pub struct Desk { pub screen: Screen, pub asks: Vec<(u64, HostAsk)>, pub next_id: u64, pub back: bool, pub now_ms: u64, pub unix_ms: i64, ... }",
           "doc": "What the app asks for in one turn. `update` gets it; the host does the work after the frame and answers with `SystemEvent.Answer`.",
           "file": "pkg/host/system.blood",
-          "line": 365,
+          "line": 374,
           "members": [
             "pub screen: Screen",
             "pub asks: Vec<(u64, HostAsk)>",
@@ -93361,7 +93389,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/system.blood",
-              "line": 386
+              "line": 395
             },
             {
               "name": "ask",
@@ -93372,7 +93400,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/system.blood",
-              "line": 413
+              "line": 422
             },
             {
               "name": "can",
@@ -93383,7 +93411,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/system.blood",
-              "line": 420
+              "line": 429
             },
             {
               "name": "due",
@@ -93394,7 +93422,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/system.blood",
-              "line": 405
+              "line": 414
             },
             {
               "name": "forget",
@@ -93405,7 +93433,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/system.blood",
-              "line": 394
+              "line": 403
             },
             {
               "name": "haptic",
@@ -93416,7 +93444,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/system.blood",
-              "line": 422
+              "line": 431
             },
             {
               "name": "new",
@@ -93427,7 +93455,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/system.blood",
-              "line": 383
+              "line": 392
             },
             {
               "name": "next_alarm",
@@ -93438,7 +93466,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/system.blood",
-              "line": 398
+              "line": 407
             }
           ]
         },
@@ -93507,6 +93535,12 @@
             "PickPhoto { many: bool }",
             "PickFile { types: Vec<str>",
             "many: bool }",
+            "PickFolder { start: str",
+            "can_create: bool }",
+            "SaveFile { name: str",
+            "start: str",
+            "types: Vec<str> }",
+            "RevealFile { path: str }",
             "WatchReach",
             "BackgroundBegin { name: str }",
             "BackgroundEnd { token: u64 }",
@@ -93585,7 +93619,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/system.blood",
-              "line": 213
+              "line": 219
             },
             {
               "name": "permissions",
@@ -93606,7 +93640,7 @@
           "signature": "pub enum HostInfo { System, DataDir, CacheDir, Locale, AppId, AppVersion, ... }",
           "doc": "Facts about the place the app runs in that do not change while it runs.",
           "file": "pkg/host/contract.blood",
-          "line": 141,
+          "line": 147,
           "members": [
             "System",
             "DataDir",
@@ -93625,7 +93659,7 @@
           "signature": "pub enum HostReply { Done, Text { text: str }, Files { files: Vec<PickedFile> }, Token { token: u64 }, Permission { of: Permission, state: PermissionState }, ... }",
           "doc": "",
           "file": "pkg/host/system.blood",
-          "line": 259,
+          "line": 268,
           "members": [
             "Done",
             "Text { text: str }",
@@ -93745,7 +93779,7 @@
           "signature": "pub struct Location { pub latitude: f64, pub longitude: f64, pub within_m: f64, pub at_ms: i64 }",
           "doc": "A place on the earth, in degrees. The device is somewhere within `within_m` metres of it; some kilometres when only the coarse place is allowed. `at_ms` is since 1970.",
           "file": "pkg/host/system.blood",
-          "line": 256,
+          "line": 265,
           "members": [
             "pub latitude: f64",
             "pub longitude: f64",
@@ -93962,7 +93996,7 @@
           "signature": "pub struct PickedFile { pub path: str, pub name: str, pub mime: str }",
           "doc": "A copy the app may read for as long as it likes.",
           "file": "pkg/host/system.blood",
-          "line": 252,
+          "line": 261,
           "members": [
             "pub path: str",
             "pub name: str",
@@ -94000,7 +94034,18 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/pretend.blood",
-              "line": 68
+              "line": 74
+            },
+            {
+              "name": "desktop",
+              "receiver": "PretendHost",
+              "signature": "pub fn PretendHost.desktop() -> PretendHost",
+              "doc": "A desktop host with desktop abilities (multi-window, tray, clipboard, file/folder/save dialogs, reveal).",
+              "needs": [],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/host/pretend.blood",
+              "line": 37
             },
             {
               "name": "person_says",
@@ -94011,13 +94056,13 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/pretend.blood",
-              "line": 49
+              "line": 55
             },
             {
               "name": "phone",
               "receiver": "PretendHost",
               "signature": "pub fn PretendHost.phone() -> PretendHost",
-              "doc": "A phone with every ability, where nobody was asked anything yet and the person will say yes.",
+              "doc": "A phone with every mobile ability, where nobody was asked anything yet and the person will say yes.",
               "needs": [],
               "fails": [],
               "exportSym": null,
@@ -94033,7 +94078,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/pretend.blood",
-              "line": 52
+              "line": 58
             },
             {
               "name": "state",
@@ -94044,7 +94089,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/pretend.blood",
-              "line": 46
+              "line": 52
             },
             {
               "name": "tell",
@@ -94055,7 +94100,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/pretend.blood",
-              "line": 66
+              "line": 72
             },
             {
               "name": "turn",
@@ -94066,7 +94111,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/pretend.blood",
-              "line": 129
+              "line": 135
             },
             {
               "name": "will",
@@ -94077,7 +94122,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/pretend.blood",
-              "line": 60
+              "line": 66
             }
           ]
         },
@@ -94087,7 +94132,7 @@
           "signature": "pub enum ReachKind { None, Wifi, Cellular, Wired, Other }",
           "doc": "",
           "file": "pkg/host/system.blood",
-          "line": 285,
+          "line": 294,
           "members": [
             "None",
             "Wifi",
@@ -94100,15 +94145,16 @@
         {
           "kind": "struct",
           "name": "Screen",
-          "signature": "pub struct Screen { pub width: f32, pub height: f32, pub scale: f32, pub safe: Edges, pub keyboard: f32, pub text_scale: f32, ... }",
+          "signature": "pub struct Screen { pub width: f32, pub height: f32, pub scale: f32, pub safe: Edges, pub caption: CaptionInsets, pub keyboard: f32, ... }",
           "doc": "What a view may want to know of the place it is shown in. All measures are in points.",
           "file": "pkg/host/screen.blood",
-          "line": 12,
+          "line": 16,
           "members": [
             "pub width: f32",
             "pub height: f32",
             "pub scale: f32",
             "pub safe: Edges",
+            "pub caption: CaptionInsets",
             "pub keyboard: f32",
             "pub text_scale: f32",
             "pub corner: f32",
@@ -94131,7 +94177,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/screen.blood",
-              "line": 55
+              "line": 61
             },
             {
               "name": "dark",
@@ -94142,7 +94188,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/screen.blood",
-              "line": 57
+              "line": 63
             },
             {
               "name": "narrow",
@@ -94153,7 +94199,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/screen.blood",
-              "line": 60
+              "line": 66
             },
             {
               "name": "of_size",
@@ -94164,7 +94210,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/screen.blood",
-              "line": 37
+              "line": 43
             },
             {
               "name": "phone",
@@ -94175,7 +94221,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/host/screen.blood",
-              "line": 45
+              "line": 51
             }
           ]
         },
@@ -94185,7 +94231,7 @@
           "signature": "pub enum SoundState { Level { level: f32, seconds: f32 }, Interrupted, Resumed }",
           "doc": "",
           "file": "pkg/host/system.blood",
-          "line": 356,
+          "line": 365,
           "members": [
             "Level { level: f32",
             "seconds: f32 }",
@@ -94215,7 +94261,7 @@
           "signature": "pub struct Stand { pub seen: bool, pub place: Option<[f32; 4]> }",
           "doc": "How a window stands on the displays.",
           "file": "pkg/host/screen.blood",
-          "line": 80,
+          "line": 87,
           "members": [
             "pub seen: bool",
             "pub place: Option<[f32; 4]>"
@@ -94228,7 +94274,7 @@
           "signature": "pub enum SystemEvent { Answer { id: u64, reply: HostReply }, Screen, Active, Inactive, Background, ... }",
           "doc": "",
           "file": "pkg/host/system.blood",
-          "line": 291,
+          "line": 300,
           "members": [
             "Answer { id: u64",
             "reply: HostReply }",
@@ -94403,7 +94449,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/host/contract.blood",
-          "line": 167
+          "line": 173
         },
         {
           "name": "host_info",
@@ -94416,7 +94462,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/host/contract.blood",
-          "line": 158
+          "line": 164
         },
         {
           "name": "host_text",
@@ -94429,7 +94475,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/host/contract.blood",
-          "line": 176
+          "line": 182
         },
         {
           "name": "missing_uses",
@@ -94466,7 +94512,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/host/screen.blood",
-          "line": 95
+          "line": 102
         },
         {
           "name": "read_screen",
@@ -94479,7 +94525,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/host/screen.blood",
-          "line": 63
+          "line": 69
         },
         {
           "name": "read_stand",
@@ -94492,7 +94538,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/host/screen.blood",
-          "line": 88
+          "line": 95
         },
         {
           "name": "reply_of",
@@ -94503,7 +94549,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/host/system.blood",
-          "line": 455
+          "line": 464
         },
         {
           "name": "send_ask",
@@ -94516,7 +94562,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/host/system.blood",
-          "line": 425
+          "line": 434
         },
         {
           "name": "system_event_of",
@@ -94527,7 +94573,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/host/system.blood",
-          "line": 466
+          "line": 475
         },
         {
           "name": "uses_of",
@@ -94578,242 +94624,256 @@
           "line": 15
         },
         {
+          "name": "OPEN_TITLEBAR",
+          "signature": "pub const OPEN_TITLEBAR: u32 = 8u32",
+          "doc": "The view extends under a transparent title bar (`Screen.caption` reports the system buttons; `Style.window_drag(true)` drags the window).",
+          "file": "pkg/host/contract.blood",
+          "line": 17
+        },
+        {
+          "name": "OPEN_TITLEBAR_HEIGHT_SHIFT",
+          "signature": "pub const OPEN_TITLEBAR_HEIGHT_SHIFT: u32 = 16u32",
+          "doc": "Shift in `HostC.open` `flags` for the integrated title bar height in points (`0..255`; `0` uses the system default).",
+          "file": "pkg/host/contract.blood",
+          "line": 19
+        },
+        {
           "name": "EV_TOUCH",
           "signature": "pub const EV_TOUCH: i32 = 20i32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 99
+          "line": 105
         },
         {
           "name": "EV_SCREEN",
           "signature": "pub const EV_SCREEN: i32 = 21i32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 100
+          "line": 106
         },
         {
           "name": "EV_SURFACE",
           "signature": "pub const EV_SURFACE: i32 = 22i32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 101
+          "line": 107
         },
         {
           "name": "EV_LIFE",
           "signature": "pub const EV_LIFE: i32 = 23i32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 102
+          "line": 108
         },
         {
           "name": "EV_BACK",
           "signature": "pub const EV_BACK: i32 = 24i32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 103
+          "line": 109
         },
         {
           "name": "EV_FIELD",
           "signature": "pub const EV_FIELD: i32 = 25i32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 104
+          "line": 110
         },
         {
           "name": "EV_ANSWER",
           "signature": "pub const EV_ANSWER: i32 = 26i32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 105
+          "line": 111
         },
         {
           "name": "EV_SYSTEM",
           "signature": "pub const EV_SYSTEM: i32 = 27i32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 106
+          "line": 112
         },
         {
           "name": "EV_WAKE",
           "signature": "pub const EV_WAKE: i32 = 28i32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 107
+          "line": 113
         },
         {
           "name": "EV_KEY",
           "signature": "pub const EV_KEY: i32 = 29i32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 108
+          "line": 114
         },
         {
           "name": "EV_PICTURE",
           "signature": "pub const EV_PICTURE: i32 = 30i32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 109
+          "line": 115
         },
         {
           "name": "EV_QUIT",
           "signature": "pub const EV_QUIT: i32 = 31i32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 110
+          "line": 116
         },
         {
           "name": "OK",
           "signature": "pub const OK: i32 = 0i32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 112
+          "line": 118
         },
         {
           "name": "UNAVAILABLE",
           "signature": "pub const UNAVAILABLE: i32 = -1i32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 113
+          "line": 119
         },
         {
           "name": "STOPPED",
           "signature": "pub const STOPPED: i32 = -2i32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 114
+          "line": 120
         },
         {
           "name": "WATCHES",
           "signature": "pub const WATCHES: u32 = 64u32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 116
+          "line": 122
         },
         {
           "name": "WATCH_READABLE",
           "signature": "pub const WATCH_READABLE: u32 = 0u32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 117
+          "line": 123
         },
         {
           "name": "WATCH_EXIT",
           "signature": "pub const WATCH_EXIT: u32 = 1u32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 118
+          "line": 124
         },
         {
           "name": "QUIT_PERSON",
           "signature": "pub const QUIT_PERSON: u32 = 0u32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 120
+          "line": 126
         },
         {
           "name": "QUIT_SYSTEM",
           "signature": "pub const QUIT_SYSTEM: u32 = 1u32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 121
+          "line": 127
         },
         {
           "name": "EV_REOPEN",
           "signature": "pub const EV_REOPEN: i32 = 32i32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 122
+          "line": 128
         },
         {
           "name": "EV_TRAY",
           "signature": "pub const EV_TRAY: i32 = 33i32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 123
+          "line": 129
         },
         {
           "name": "EV_MENU",
           "signature": "pub const EV_MENU: i32 = 34i32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 124
+          "line": 130
         },
         {
           "name": "TRAY_CLICK",
           "signature": "pub const TRAY_CLICK: u32 = 0u32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 125
+          "line": 131
         },
         {
           "name": "TRAY_ITEM",
           "signature": "pub const TRAY_ITEM: u32 = 1u32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 126
+          "line": 132
         },
         {
           "name": "FIELD_PLAIN",
           "signature": "pub const FIELD_PLAIN: u32 = 0u32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 128
+          "line": 134
         },
         {
           "name": "FIELD_MARKED",
           "signature": "pub const FIELD_MARKED: u32 = 1u32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 129
+          "line": 135
         },
         {
           "name": "FIELD_LEFT",
           "signature": "pub const FIELD_LEFT: u32 = 2u32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 130
+          "line": 136
         },
         {
           "name": "FIELD_HIDDEN",
           "signature": "pub const FIELD_HIDDEN: u32 = 3u32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 131
+          "line": 137
         },
         {
           "name": "SURFACE_NONE",
           "signature": "pub const SURFACE_NONE: u32 = 0u32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 133
+          "line": 139
         },
         {
           "name": "SURFACE_METAL",
           "signature": "pub const SURFACE_METAL: u32 = 1u32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 134
+          "line": 140
         },
         {
           "name": "SURFACE_ANDROID",
           "signature": "pub const SURFACE_ANDROID: u32 = 2u32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 135
+          "line": 141
         },
         {
           "name": "SURFACE_WAYLAND",
           "signature": "pub const SURFACE_WAYLAND: u32 = 3u32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 136
+          "line": 142
         },
         {
           "name": "SURFACE_WIN32",
           "signature": "pub const SURFACE_WIN32: u32 = 4u32",
           "doc": "",
           "file": "pkg/host/contract.blood",
-          "line": 137
+          "line": 143
         }
       ]
     },
@@ -123078,638 +123138,6 @@
           "doc": "",
           "file": "pkg/platform_macos/pdfio.blood",
           "line": 4
-        }
-      ]
-    },
-    {
-      "id": "platform_posix",
-      "path": "pkg/platform_posix",
-      "namespace": "zrowui_platform_posix",
-      "category": "Platforms",
-      "summary": "Shared POSIX filesystem and process helpers.",
-      "readmeMarkdown": "",
-      "fileCount": 7,
-      "types": [
-        {
-          "kind": "enum",
-          "name": "ChannelWrite",
-          "signature": "pub enum ChannelWrite { Written { count: u64 }, Again, Closed }",
-          "doc": "",
-          "file": "pkg/platform_posix/channel.blood",
-          "line": 6,
-          "members": [
-            "Written { count: u64 }",
-            "Again",
-            "Closed"
-          ],
-          "methods": []
-        },
-        {
-          "kind": "struct",
-          "name": "FrameLogAttachment",
-          "signature": "pub struct FrameLogAttachment { pub kind: str, pub extension: u64, pub node_idx: u32, pub node_gen: u32, pub error_name: str, pub refusals: u32, ... }",
-          "doc": "",
-          "file": "pkg/platform_posix/framelog.blood",
-          "line": 39,
-          "members": [
-            "pub kind: str",
-            "pub extension: u64",
-            "pub node_idx: u32",
-            "pub node_gen: u32",
-            "pub error_name: str",
-            "pub refusals: u32",
-            "pub after_frame: u32"
-          ],
-          "methods": []
-        },
-        {
-          "kind": "struct",
-          "name": "FrameLogFailure",
-          "signature": "pub struct FrameLogFailure { pub status: u32, pub stage: str, pub cause_name: str, pub cause_id: u32, pub has_node: bool, pub node_idx: u32, ... }",
-          "doc": "",
-          "file": "pkg/platform_posix/framelog.blood",
-          "line": 21,
-          "members": [
-            "pub status: u32",
-            "pub stage: str",
-            "pub cause_name: str",
-            "pub cause_id: u32",
-            "pub has_node: bool",
-            "pub node_idx: u32",
-            "pub node_gen: u32",
-            "pub has_handle: bool",
-            "pub handle_idx: u32",
-            "pub handle_gen: u32",
-            "pub value: u64",
-            "pub cap: u64",
-            "pub draw_start_ns: u64",
-            "pub after_frame: u32"
-          ],
-          "methods": []
-        },
-        {
-          "kind": "struct",
-          "name": "FrameLogRecord",
-          "signature": "pub struct FrameLogRecord { pub index: u32, pub link_timestamp: f64, pub link_target: f64, pub link_duration: f64, pub draw_start_ns: u64, pub commit_ns: u64, ... }",
-          "doc": "",
-          "file": "pkg/platform_posix/framelog.blood",
-          "line": 9,
-          "members": [
-            "pub index: u32",
-            "pub link_timestamp: f64",
-            "pub link_target: f64",
-            "pub link_duration: f64",
-            "pub draw_start_ns: u64",
-            "pub commit_ns: u64",
-            "pub tick_enter_ns: u64",
-            "pub drawable_ns: u64"
-          ],
-          "methods": []
-        },
-        {
-          "kind": "struct",
-          "name": "FrameLogSink",
-          "signature": "pub struct FrameLogSink { pub fd: i32, pub head: u64, pub count: u64, pub lines: Vec<str>, pub dropped: u32, pub reported: u32, ... }",
-          "doc": "Bounded ring sink owned explicitly (zero mutable global `var` singleton).",
-          "file": "pkg/platform_posix/framelog.blood",
-          "line": 50,
-          "members": [
-            "pub fd: i32",
-            "pub head: u64",
-            "pub count: u64",
-            "pub lines: Vec<str>",
-            "pub dropped: u32",
-            "pub reported: u32",
-            "pub write_failures: u32",
-            "pub active: bool",
-            "pub holders: u32"
-          ],
-          "methods": [
-            {
-              "name": "acquire",
-              "receiver": "FrameLogSink",
-              "signature": "pub fn FrameLogSink.acquire(mut s: FrameLogSink) -> bool needs { PosixBridgeC }",
-              "doc": "",
-              "needs": [
-                "PosixBridgeC"
-              ],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/platform_posix/framelog.blood",
-              "line": 150
-            },
-            {
-              "name": "drain",
-              "receiver": "FrameLogSink",
-              "signature": "pub fn FrameLogSink.drain(mut s: FrameLogSink) needs { PosixBridgeC }",
-              "doc": "",
-              "needs": [
-                "PosixBridgeC"
-              ],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/platform_posix/framelog.blood",
-              "line": 125
-            },
-            {
-              "name": "new",
-              "receiver": "FrameLogSink",
-              "signature": "pub fn FrameLogSink.new() -> FrameLogSink",
-              "doc": "",
-              "needs": [],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/platform_posix/framelog.blood",
-              "line": 62
-            },
-            {
-              "name": "push",
-              "receiver": "FrameLogSink",
-              "signature": "pub fn FrameLogSink.push(mut s: FrameLogSink, line: str) -> bool",
-              "doc": "",
-              "needs": [],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/platform_posix/framelog.blood",
-              "line": 94
-            },
-            {
-              "name": "release",
-              "receiver": "FrameLogSink",
-              "signature": "pub fn FrameLogSink.release(mut s: FrameLogSink) needs { PosixBridgeC }",
-              "doc": "",
-              "needs": [
-                "PosixBridgeC"
-              ],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/platform_posix/framelog.blood",
-              "line": 175
-            },
-            {
-              "name": "start",
-              "receiver": "FrameLogSink",
-              "signature": "pub fn FrameLogSink.start(mut s: FrameLogSink, fd: i32) -> bool",
-              "doc": "",
-              "needs": [],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/platform_posix/framelog.blood",
-              "line": 85
-            },
-            {
-              "name": "stop",
-              "receiver": "FrameLogSink",
-              "signature": "pub fn FrameLogSink.stop(mut s: FrameLogSink) needs { PosixBridgeC }",
-              "doc": "",
-              "needs": [
-                "PosixBridgeC"
-              ],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/platform_posix/framelog.blood",
-              "line": 142
-            }
-          ]
-        },
-        {
-          "kind": "enum",
-          "name": "LockResult",
-          "signature": "pub enum LockResult { Ok, Invalid, Busy, Failed }",
-          "doc": "",
-          "file": "pkg/platform_posix/file_lock.blood",
-          "line": 5,
-          "members": [
-            "Ok",
-            "Invalid",
-            "Busy",
-            "Failed"
-          ],
-          "methods": []
-        },
-        {
-          "kind": "enum",
-          "name": "Missing",
-          "signature": "pub enum Missing { Library { name: str }, Symbol { name: str } }",
-          "doc": "",
-          "file": "pkg/platform_posix/dl.blood",
-          "line": 4,
-          "members": [
-            "Library { name: str }",
-            "Symbol { name: str }"
-          ],
-          "methods": []
-        },
-        {
-          "kind": "struct",
-          "name": "PosixChannel",
-          "signature": "pub struct PosixChannel { pub native_fd: i32, pub worker_fd: i32 }",
-          "doc": "",
-          "file": "pkg/platform_posix/channel.blood",
-          "line": 13,
-          "members": [
-            "pub native_fd: i32",
-            "pub worker_fd: i32"
-          ],
-          "methods": [
-            {
-              "name": "destroy",
-              "receiver": "PosixChannel",
-              "signature": "pub fn PosixChannel.destroy(mut ch: PosixChannel) needs { PosixBridgeC }",
-              "doc": "",
-              "needs": [
-                "PosixBridgeC"
-              ],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/platform_posix/channel.blood",
-              "line": 59
-            },
-            {
-              "name": "open",
-              "receiver": "PosixChannel",
-              "signature": "pub fn PosixChannel.open() -> Option<PosixChannel> needs { PosixBridgeC }",
-              "doc": "",
-              "needs": [
-                "PosixBridgeC"
-              ],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/platform_posix/channel.blood",
-              "line": 18
-            },
-            {
-              "name": "ring_doorbell",
-              "receiver": "PosixChannel",
-              "signature": "pub fn PosixChannel.ring_doorbell(ch: PosixChannel) -> bool needs { PosixBridgeC }",
-              "doc": "",
-              "needs": [
-                "PosixBridgeC"
-              ],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/platform_posix/channel.blood",
-              "line": 46
-            },
-            {
-              "name": "shutdown_write",
-              "receiver": "PosixChannel",
-              "signature": "pub fn PosixChannel.shutdown_write(ch: PosixChannel) needs { PosixBridgeC }",
-              "doc": "",
-              "needs": [
-                "PosixBridgeC"
-              ],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/platform_posix/channel.blood",
-              "line": 55
-            },
-            {
-              "name": "take_worker_fd",
-              "receiver": "PosixChannel",
-              "signature": "pub fn PosixChannel.take_worker_fd(mut ch: PosixChannel) -> Option<i32>",
-              "doc": "",
-              "needs": [],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/platform_posix/channel.blood",
-              "line": 27
-            },
-            {
-              "name": "write",
-              "receiver": "PosixChannel",
-              "signature": "pub fn PosixChannel.write(ch: PosixChannel, bytes: [u8]) -> ChannelWrite needs { PosixBridgeC }",
-              "doc": "",
-              "needs": [
-                "PosixBridgeC"
-              ],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/platform_posix/channel.blood",
-              "line": 36
-            }
-          ]
-        },
-        {
-          "kind": "struct",
-          "name": "PosixStat",
-          "signature": "pub struct PosixStat { pub dev: u64, pub ino: u64, pub mode: u32, pub nlink: u32, pub uid: u32, pub gid: u32, ... }",
-          "doc": "Normalized LP64 stat structure populated from native struct stat.",
-          "file": "pkg/platform_posix/ffi.blood",
-          "line": 6,
-          "members": [
-            "pub dev: u64",
-            "pub ino: u64",
-            "pub mode: u32",
-            "pub nlink: u32",
-            "pub uid: u32",
-            "pub gid: u32",
-            "pub size: i64",
-            "pub mtime_sec: i64",
-            "pub mtime_nsec: u32",
-            "pub pad0: u32",
-            "pub ctime_sec: i64",
-            "pub ctime_nsec: u32",
-            "pub pad1: u32"
-          ],
-          "methods": []
-        }
-      ],
-      "functions": [
-        {
-          "name": "default_libc_soname",
-          "receiver": null,
-          "signature": "pub fn default_libc_soname() -> str",
-          "doc": "Default libc soname for this host OS (probe helper for tests).",
-          "needs": [],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/dl.blood",
-          "line": 43
-        },
-        {
-          "name": "dl_open_symbols",
-          "receiver": null,
-          "signature": "pub fn dl_open_symbols(soname: str, symbols: [str]) -> Result<(zrowui_ffi_shims.DlHandle, Vec<u64>), Missing> needs { zrowui_ffi_shims.DlShimC }",
-          "doc": "Opens a shared library with `RTLD_NOW | RTLD_LOCAL` and resolves every required symbol name. On any missing symbol the library handle is closed cleanly before returning `.Err(.Symbol { .. })`.",
-          "needs": [
-            "zrowui_ffi_shims.DlShimC"
-          ],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/dl.blood",
-          "line": 11
-        },
-        {
-          "name": "dl_pin_if_loaded",
-          "receiver": null,
-          "signature": "pub fn dl_pin_if_loaded(soname: str) needs { zrowui_ffi_shims.DlShimC }",
-          "doc": "Pins an already-loaded shared library (`RTLD_LAZY | RTLD_NOLOAD | RTLD_NODELETE`).",
-          "needs": [
-            "zrowui_ffi_shims.DlShimC"
-          ],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/dl.blood",
-          "line": 29
-        },
-        {
-          "name": "dl_pin_self",
-          "receiver": null,
-          "signature": "pub fn dl_pin_self() -> bool needs { zrowui_ffi_shims.DlShimC }",
-          "doc": "Pins the current shared library image so its code stays mapped while threads are running.",
-          "needs": [
-            "zrowui_ffi_shims.DlShimC"
-          ],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/dl.blood",
-          "line": 38
-        },
-        {
-          "name": "dup_readable_dir",
-          "receiver": null,
-          "signature": "pub fn dup_readable_dir(fd: i32) -> i32 needs { PosixBridgeC }",
-          "doc": "",
-          "needs": [
-            "PosixBridgeC"
-          ],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/stat_compat.blood",
-          "line": 74
-        },
-        {
-          "name": "flock_try_exclusive",
-          "receiver": null,
-          "signature": "pub fn flock_try_exclusive(fd: i32) -> LockResult needs { PosixBridgeC }",
-          "doc": "",
-          "needs": [
-            "PosixBridgeC"
-          ],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/file_lock.blood",
-          "line": 12
-        },
-        {
-          "name": "framelog_format_attachment",
-          "receiver": null,
-          "signature": "pub fn framelog_format_attachment(pid: i32, window: u64, a: FrameLogAttachment) -> str",
-          "doc": "",
-          "needs": [],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/framelog.blood",
-          "line": 247
-        },
-        {
-          "name": "framelog_format_failure",
-          "receiver": null,
-          "signature": "pub fn framelog_format_failure(pid: i32, window: u64, f: FrameLogFailure) -> str",
-          "doc": "",
-          "needs": [],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/framelog.blood",
-          "line": 235
-        },
-        {
-          "name": "framelog_format_frame",
-          "receiver": null,
-          "signature": "pub fn framelog_format_frame(pid: i32, window: u64, f: FrameLogRecord) -> str",
-          "doc": "",
-          "needs": [],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/framelog.blood",
-          "line": 194
-        },
-        {
-          "name": "framelog_format_gpu",
-          "receiver": null,
-          "signature": "pub fn framelog_format_gpu(pid: i32, window: u64, index: u32, gpu_end_ns: u64, gpu_ns: u64) -> str",
-          "doc": "",
-          "needs": [],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/framelog.blood",
-          "line": 207
-        },
-        {
-          "name": "framelog_format_header",
-          "receiver": null,
-          "signature": "pub fn framelog_format_header(pid: i32, now_ns: u64) -> str",
-          "doc": "",
-          "needs": [],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/framelog.blood",
-          "line": 190
-        },
-        {
-          "name": "framelog_format_presented",
-          "receiver": null,
-          "signature": "pub fn framelog_format_presented(pid: i32, window: u64, index: u32, presented_ns: u64) -> str",
-          "doc": "",
-          "needs": [],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/framelog.blood",
-          "line": 198
-        },
-        {
-          "name": "framelog_format_probe_frame",
-          "receiver": null,
-          "signature": "pub fn framelog_format_probe_frame(pid: i32, window: u64, index: u32, has_box: bool, box: [f64; 4]) -> str",
-          "doc": "Non-recursive probe frame formatter (fixes Zig's recursive overflow fallback).",
-          "needs": [],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/framelog.blood",
-          "line": 216
-        },
-        {
-          "name": "framelog_format_probe_input",
-          "receiver": null,
-          "signature": "pub fn framelog_format_probe_input(pid: i32, window: u64, timestamp_ns: u64, x: f32, y: f32) -> str",
-          "doc": "",
-          "needs": [],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/framelog.blood",
-          "line": 231
-        },
-        {
-          "name": "framelog_format_visibility",
-          "receiver": null,
-          "signature": "pub fn framelog_format_visibility(pid: i32, window: u64, visible: bool, ns: u64) -> str",
-          "doc": "",
-          "needs": [],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/framelog.blood",
-          "line": 202
-        },
-        {
-          "name": "framelog_open_append",
-          "receiver": null,
-          "signature": "pub fn framelog_open_append(path: str) -> i32 needs { PosixBridgeC }",
-          "doc": "",
-          "needs": [
-            "PosixBridgeC"
-          ],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/framelog.blood",
-          "line": 80
-        },
-        {
-          "name": "fstat",
-          "receiver": null,
-          "signature": "pub fn fstat(fd: i32) -> Option<PosixStat> needs { PosixBridgeC }",
-          "doc": "",
-          "needs": [
-            "PosixBridgeC"
-          ],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/stat_compat.blood",
-          "line": 4
-        },
-        {
-          "name": "fstatat",
-          "receiver": null,
-          "signature": "pub fn fstatat(dir_fd: i32, path: str, nofollow: bool) -> Option<PosixStat> needs { PosixBridgeC }",
-          "doc": "",
-          "needs": [
-            "PosixBridgeC"
-          ],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/stat_compat.blood",
-          "line": 27
-        },
-        {
-          "name": "open_event_ring",
-          "receiver": null,
-          "signature": "pub fn open_event_ring() -> zrowui_ffi_shims.EventRing needs { zrowui_ffi_shims.EventRingC } fails { zrowui_ffi_shims.EventRingError }",
-          "doc": "Re-exports the guard-paged 256 KiB EventRing backed by zrowui_ffi_shims.EventRingC.",
-          "needs": [
-            "zrowui_ffi_shims.EventRingC"
-          ],
-          "fails": [
-            "zrowui_ffi_shims.EventRingError"
-          ],
-          "exportSym": null,
-          "file": "pkg/platform_posix/channel.blood",
-          "line": 71
-        },
-        {
-          "name": "random_fill",
-          "receiver": null,
-          "signature": "pub fn random_fill(mut bytes: [u8]) needs { PosixBridgeC }",
-          "doc": "",
-          "needs": [
-            "PosixBridgeC"
-          ],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/random.blood",
-          "line": 5
-        },
-        {
-          "name": "stat_is_private_dir",
-          "receiver": null,
-          "signature": "pub fn stat_is_private_dir(s: PosixStat, euid: u32) -> bool needs { PosixBridgeC }",
-          "doc": "",
-          "needs": [
-            "PosixBridgeC"
-          ],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/stat_compat.blood",
-          "line": 70
-        },
-        {
-          "name": "stat_is_private_file",
-          "receiver": null,
-          "signature": "pub fn stat_is_private_file(s: PosixStat, euid: u32) -> bool needs { PosixBridgeC }",
-          "doc": "",
-          "needs": [
-            "PosixBridgeC"
-          ],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/stat_compat.blood",
-          "line": 66
-        },
-        {
-          "name": "stat_same",
-          "receiver": null,
-          "signature": "pub fn stat_same(a: PosixStat, b: PosixStat) -> bool",
-          "doc": "",
-          "needs": [],
-          "fails": [],
-          "exportSym": null,
-          "file": "pkg/platform_posix/stat_compat.blood",
-          "line": 52
-        }
-      ],
-      "constants": [
-        {
-          "name": "FRAMELOG_LINE_MAX",
-          "signature": "pub const FRAMELOG_LINE_MAX: u64 = 512u64",
-          "doc": "",
-          "file": "pkg/platform_posix/framelog.blood",
-          "line": 5
-        },
-        {
-          "name": "FRAMELOG_RING_LINES",
-          "signature": "pub const FRAMELOG_RING_LINES: u64 = 256u64",
-          "doc": "",
-          "file": "pkg/platform_posix/framelog.blood",
-          "line": 6
         }
       ]
     },
@@ -185087,7 +184515,7 @@
       "category": "UI & Engine",
       "summary": "Pure Blood native UI framework: View<Msg>, fluent Style, AppSession<Msg>, UiDriver<Msg>, reconciler, widgets, and hot reload. (Showing top 80 of 87 public constants.)",
       "readmeMarkdown": "",
-      "fileCount": 80,
+      "fileCount": 79,
       "types": [
         {
           "kind": "struct",
@@ -185360,7 +184788,7 @@
           "signature": "pub struct AppConfig { pub title: str, pub width: u32, pub height: u32, pub scale: f32, pub clear_color: zrowui_core_tree.Color, pub capture_readable: bool, ... }",
           "doc": "",
           "file": "pkg/zrowui_ui/app.blood",
-          "line": 59,
+          "line": 69,
           "members": [
             "pub title: str",
             "pub width: u32",
@@ -185369,6 +184797,7 @@
             "pub clear_color: zrowui_core_tree.Color",
             "pub capture_readable: bool",
             "pub gpu_backend: zrowui_render.GpuBackendKind",
+            "pub titlebar: Titlebar",
             "pub font_dir: str",
             "pub ui_font: str",
             "pub ui_font_dirs: Vec<str>"
@@ -185383,7 +184812,29 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 75
+              "line": 87
+            },
+            {
+              "name": "with_integrated_titlebar",
+              "receiver": "AppConfig",
+              "signature": "pub fn AppConfig.with_integrated_titlebar(move c: AppConfig, height: f32) -> AppConfig",
+              "doc": "Extends the view under a transparent desktop title bar of `height` points (`0` uses the system default).",
+              "needs": [],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/zrowui_ui/app.blood",
+              "line": 110
+            },
+            {
+              "name": "with_titlebar",
+              "receiver": "AppConfig",
+              "signature": "pub fn AppConfig.with_titlebar(move c: AppConfig, titlebar: Titlebar) -> AppConfig",
+              "doc": "Sets the desktop title bar mode (`Titlebar.System` or `Titlebar.Integrated { height }`).",
+              "needs": [],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/zrowui_ui/app.blood",
+              "line": 104
             },
             {
               "name": "with_ui_font",
@@ -185394,7 +184845,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 91
+              "line": 116
             },
             {
               "name": "with_ui_font_in",
@@ -185405,7 +184856,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 98
+              "line": 123
             }
           ]
         },
@@ -185415,7 +184866,7 @@
           "signature": "pub linear struct AppSession<Msg> { pub config: AppConfig, pub gpu_backend: zrowui_render.GpuBackendKind, pub engine: zrowui_engine.EngineContext, pub win: zrowui_core_wire.Handle, pub reconciler: Reconciler<Msg>, pub last_rgba: Vec<u8>, ... }",
           "doc": "",
           "file": "pkg/zrowui_ui/app.blood",
-          "line": 406,
+          "line": 431,
           "members": [
             "pub config: AppConfig",
             "pub gpu_backend: zrowui_render.GpuBackendKind",
@@ -185439,7 +184890,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 586
+              "line": 611
             },
             {
               "name": "advance_time_ms",
@@ -185450,7 +184901,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1007
+              "line": 1032
             },
             {
               "name": "ax_pack",
@@ -185490,7 +184941,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 959
+              "line": 984
             },
             {
               "name": "camera",
@@ -185547,7 +184998,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1072
+              "line": 1097
             },
             {
               "name": "click_test_id",
@@ -185558,7 +185009,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1109
+              "line": 1134
             },
             {
               "name": "close",
@@ -185575,7 +185026,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 649
+              "line": 674
             },
             {
               "name": "commit_preedit",
@@ -185646,7 +185097,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1302
+              "line": 1327
             },
             {
               "name": "feed",
@@ -185730,7 +185181,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 641
+              "line": 666
             },
             {
               "name": "has_active_modal_layer",
@@ -185752,7 +185203,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1081
+              "line": 1106
             },
             {
               "name": "hover_test_id",
@@ -185763,7 +185214,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1118
+              "line": 1143
             },
             {
               "name": "input_value",
@@ -185798,7 +185249,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 680
+              "line": 705
             },
             {
               "name": "layout_only_hb",
@@ -185813,7 +185264,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 689
+              "line": 714
             },
             {
               "name": "link_at",
@@ -185850,7 +185301,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 671
+              "line": 696
             },
             {
               "name": "mount_builder",
@@ -185863,7 +185314,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 676
+              "line": 701
             },
             {
               "name": "mount_kept",
@@ -185897,7 +185348,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 421
+              "line": 446
             },
             {
               "name": "new_wasm",
@@ -185916,7 +185367,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 435
+              "line": 460
             },
             {
               "name": "new_with_text",
@@ -185935,7 +185386,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 532
+              "line": 557
             },
             {
               "name": "next_delivery",
@@ -185968,7 +185419,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 968
+              "line": 993
             },
             {
               "name": "node_rect_by_handle",
@@ -185979,7 +185430,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 976
+              "line": 1001
             },
             {
               "name": "note_wheel",
@@ -186014,7 +185465,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1206
+              "line": 1231
             },
             {
               "name": "os_drag",
@@ -186106,7 +185557,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1143
+              "line": 1168
             },
             {
               "name": "pointer_feedback_stamp",
@@ -186150,7 +185601,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 494
+              "line": 519
             },
             {
               "name": "present_cpu_boot",
@@ -186168,7 +185619,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 781
+              "line": 806
             },
             {
               "name": "present_layer",
@@ -186190,7 +185641,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 748
+              "line": 773
             },
             {
               "name": "press_down_at",
@@ -186201,7 +185652,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1090
+              "line": 1115
             },
             {
               "name": "raster_cpu_boot_rgba",
@@ -186219,7 +185670,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 844
+              "line": 869
             },
             {
               "name": "register_built_shader",
@@ -186230,7 +185681,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 605
+              "line": 630
             },
             {
               "name": "register_shader",
@@ -186241,7 +185692,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 591
+              "line": 616
             },
             {
               "name": "register_shader_body",
@@ -186252,7 +185703,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 609
+              "line": 634
             },
             {
               "name": "register_shader_hlsl",
@@ -186263,7 +185714,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 594
+              "line": 619
             },
             {
               "name": "register_shader_portable",
@@ -186274,7 +185725,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 599
+              "line": 624
             },
             {
               "name": "register_shader_sources",
@@ -186285,7 +185736,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 612
+              "line": 637
             },
             {
               "name": "release_at",
@@ -186296,7 +185747,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1100
+              "line": 1125
             },
             {
               "name": "render_png",
@@ -186309,7 +185760,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1157
+              "line": 1182
             },
             {
               "name": "render_sequence_pngs",
@@ -186334,7 +185785,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1043
+              "line": 1068
             },
             {
               "name": "reset_surface",
@@ -186348,7 +185799,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1278
+              "line": 1303
             },
             {
               "name": "resize_wasm",
@@ -186359,7 +185810,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 474
+              "line": 499
             },
             {
               "name": "run",
@@ -186386,7 +185837,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1165
+              "line": 1190
             },
             {
               "name": "scroll_content_offset",
@@ -186408,7 +185859,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 984
+              "line": 1009
             },
             {
               "name": "select_all",
@@ -186504,7 +185955,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 573
+              "line": 598
             },
             {
               "name": "set_mono_font",
@@ -186517,7 +185968,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 397
+              "line": 422
             },
             {
               "name": "set_mono_font_in",
@@ -186530,7 +185981,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 372
+              "line": 397
             },
             {
               "name": "set_preedit",
@@ -186574,7 +186025,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1002
+              "line": 1027
             },
             {
               "name": "set_tooltip_look",
@@ -186598,7 +186049,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 365
+              "line": 390
             },
             {
               "name": "set_ui_font_in",
@@ -186611,7 +186062,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 348
+              "line": 373
             },
             {
               "name": "shader_error",
@@ -186622,7 +186073,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 617
+              "line": 642
             },
             {
               "name": "step_frame",
@@ -186644,7 +186095,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 897
+              "line": 922
             },
             {
               "name": "step_frame_laid_out",
@@ -186666,7 +186117,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 911
+              "line": 936
             },
             {
               "name": "step_frames_sequence",
@@ -186688,7 +186139,7 @@
               ],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1013
+              "line": 1038
             },
             {
               "name": "sync_ax",
@@ -186873,7 +186324,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 1125
+              "line": 1150
             },
             {
               "name": "unbind_window",
@@ -186902,7 +186353,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 630
+              "line": 655
             },
             {
               "name": "upload_image_rgba",
@@ -186913,7 +186364,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/app.blood",
-              "line": 620
+              "line": 645
             },
             {
               "name": "virtual_grid_sync",
@@ -187015,6 +186466,17 @@
               "exportSym": null,
               "file": "pkg/zrowui_ui/session_events.blood",
               "line": 63
+            },
+            {
+              "name": "window_drag_at",
+              "receiver": "AppSession",
+              "signature": "pub fn AppSession.window_drag_at<Msg>(mut s: AppSession<Msg>, x: f32, y: f32) -> bool",
+              "doc": "Whether `(x, y)` lies in a `Style.window_drag(true)` region (excluding `window_drag(false)` and interactive children).",
+              "needs": [],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/zrowui_ui/app.blood",
+              "line": 1341
             }
           ]
         },
@@ -187068,7 +186530,7 @@
           "signature": "pub struct BarMenu<Msg> { pub label: str, pub items: Vec<MenuEntry<Msg>>, edits: bool }",
           "doc": "A menu of the menu bar, see `Windows.menu`.",
           "file": "pkg/zrowui_ui/windows.blood",
-          "line": 74,
+          "line": 82,
           "members": [
             "pub label: str",
             "pub items: Vec<MenuEntry<Msg>>",
@@ -187084,7 +186546,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/windows.blood",
-              "line": 83
+              "line": 91
             },
             {
               "name": "new",
@@ -187095,7 +186557,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/windows.blood",
-              "line": 80
+              "line": 88
             }
           ]
         },
@@ -188832,332 +188294,6 @@
           ]
         },
         {
-          "kind": "struct",
-          "name": "FilePanel",
-          "signature": "pub struct FilePanel { pub kind: FilePanelKind, pub multiple: bool, pub hidden_files: bool, pub title: str, pub message: str, pub prompt: str, ... }",
-          "doc": "What to ask for.",
-          "file": "pkg/zrowui_ui/file_panels.blood",
-          "line": 29,
-          "members": [
-            "pub kind: FilePanelKind",
-            "pub multiple: bool",
-            "pub hidden_files: bool",
-            "pub title: str",
-            "pub message: str",
-            "pub prompt: str",
-            "pub folder: str",
-            "pub name: str",
-            "pub types: Vec<str>"
-          ],
-          "methods": [
-            {
-              "name": "files",
-              "receiver": "FilePanel",
-              "signature": "pub fn FilePanel.files() -> FilePanel",
-              "doc": "",
-              "needs": [],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/zrowui_ui/file_panels.blood",
-              "line": 48
-            },
-            {
-              "name": "files_and_folders",
-              "receiver": "FilePanel",
-              "signature": "pub fn FilePanel.files_and_folders() -> FilePanel",
-              "doc": "",
-              "needs": [],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/zrowui_ui/file_panels.blood",
-              "line": 50
-            },
-            {
-              "name": "folders",
-              "receiver": "FilePanel",
-              "signature": "pub fn FilePanel.folders() -> FilePanel",
-              "doc": "",
-              "needs": [],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/zrowui_ui/file_panels.blood",
-              "line": 49
-            },
-            {
-              "name": "many",
-              "receiver": "FilePanel",
-              "signature": "pub fn FilePanel.many(move p: FilePanel) -> FilePanel",
-              "doc": "Several can be chosen; a save panel has one path.",
-              "needs": [],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/zrowui_ui/file_panels.blood",
-              "line": 53
-            },
-            {
-              "name": "message",
-              "receiver": "FilePanel",
-              "signature": "pub fn FilePanel.message(move p: FilePanel, s: str) -> FilePanel",
-              "doc": "",
-              "needs": [],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/zrowui_ui/file_panels.blood",
-              "line": 55
-            },
-            {
-              "name": "prompt",
-              "receiver": "FilePanel",
-              "signature": "pub fn FilePanel.prompt(move p: FilePanel, s: str) -> FilePanel",
-              "doc": "",
-              "needs": [],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/zrowui_ui/file_panels.blood",
-              "line": 56
-            },
-            {
-              "name": "save",
-              "receiver": "FilePanel",
-              "signature": "pub fn FilePanel.save(name: str) -> FilePanel",
-              "doc": "",
-              "needs": [],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/zrowui_ui/file_panels.blood",
-              "line": 51
-            },
-            {
-              "name": "show_hidden",
-              "receiver": "FilePanel",
-              "signature": "pub fn FilePanel.show_hidden(move p: FilePanel) -> FilePanel",
-              "doc": "",
-              "needs": [],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/zrowui_ui/file_panels.blood",
-              "line": 59
-            },
-            {
-              "name": "start_in",
-              "receiver": "FilePanel",
-              "signature": "pub fn FilePanel.start_in(move p: FilePanel, folder: str) -> FilePanel",
-              "doc": "",
-              "needs": [],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/zrowui_ui/file_panels.blood",
-              "line": 57
-            },
-            {
-              "name": "title",
-              "receiver": "FilePanel",
-              "signature": "pub fn FilePanel.title(move p: FilePanel, s: str) -> FilePanel",
-              "doc": "",
-              "needs": [],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/zrowui_ui/file_panels.blood",
-              "line": 54
-            },
-            {
-              "name": "types",
-              "receiver": "FilePanel",
-              "signature": "pub fn FilePanel.types(move p: FilePanel, move t: Vec<str>) -> FilePanel",
-              "doc": "",
-              "needs": [],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/zrowui_ui/file_panels.blood",
-              "line": 58
-            }
-          ]
-        },
-        {
-          "kind": "enum",
-          "name": "FilePanelError",
-          "signature": "pub enum FilePanelError { Busy, Invalid, Unavailable }",
-          "doc": "",
-          "file": "pkg/zrowui_ui/file_panels.blood",
-          "line": 75,
-          "members": [
-            "Busy",
-            "Invalid",
-            "Unavailable"
-          ],
-          "methods": []
-        },
-        {
-          "kind": "enum",
-          "name": "FilePanelKind",
-          "signature": "pub enum FilePanelKind { Files, Folders, FilesAndFolders, Save }",
-          "doc": "",
-          "file": "pkg/zrowui_ui/file_panels.blood",
-          "line": 20,
-          "members": [
-            "Files",
-            "Folders",
-            "FilesAndFolders",
-            "Save"
-          ],
-          "methods": []
-        },
-        {
-          "kind": "enum",
-          "name": "FilePanelOutcome",
-          "signature": "pub enum FilePanelOutcome { Picked(Vec<str>), Cancelled, Failed }",
-          "doc": "",
-          "file": "pkg/zrowui_ui/file_panels.blood",
-          "line": 62,
-          "members": [
-            "Picked(Vec<str>)",
-            "Cancelled",
-            "Failed"
-          ],
-          "methods": []
-        },
-        {
-          "kind": "struct",
-          "name": "FilePanelResult",
-          "signature": "pub struct FilePanelResult { pub id: u64, pub outcome: FilePanelOutcome }",
-          "doc": "",
-          "file": "pkg/zrowui_ui/file_panels.blood",
-          "line": 69,
-          "members": [
-            "pub id: u64",
-            "pub outcome: FilePanelOutcome"
-          ],
-          "methods": []
-        },
-        {
-          "kind": "struct",
-          "name": "FilePanels",
-          "signature": "pub struct FilePanels { win: u64, open_id: u64, next_id: u64, script: Vec<FilePanelOutcome>, ready: Option<FilePanelOutcome>, pub asked: Vec<FilePanel> }",
-          "doc": "",
-          "file": "pkg/zrowui_ui/file_panels.blood",
-          "line": 84,
-          "members": [
-            "win: u64",
-            "open_id: u64",
-            "next_id: u64",
-            "script: Vec<FilePanelOutcome>",
-            "ready: Option<FilePanelOutcome>",
-            "pub asked: Vec<FilePanel>"
-          ],
-          "methods": [
-            {
-              "name": "answer",
-              "receiver": "FilePanels",
-              "signature": "pub fn FilePanels.answer(mut p: FilePanels, move a: FilePanelOutcome) -> bool",
-              "doc": "Scripted: answers the open panel. Returns false when none waits, or a person could not answer so: several paths where one is asked for, none, or one that is not absolute.",
-              "needs": [],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/zrowui_ui/file_panels.blood",
-              "line": 218
-            },
-            {
-              "name": "cancel",
-              "receiver": "FilePanels",
-              "signature": "pub fn FilePanels.cancel(mut p: FilePanels, id: u64) -> bool needs { zrowui_platform_macos.MacosC, zrowui_platform_windows.Win32C }",
-              "doc": "Closes the panel `id`; `poll` then gives `.Cancelled`. Returns false when it is not open.",
-              "needs": [
-                "zrowui_platform_macos.MacosC",
-                "zrowui_platform_windows.Win32C"
-              ],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/zrowui_ui/file_panels.blood",
-              "line": 199
-            },
-            {
-              "name": "is_open",
-              "receiver": "FilePanels",
-              "signature": "pub fn FilePanels.is_open(p: FilePanels) -> bool",
-              "doc": "",
-              "needs": [],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/zrowui_ui/file_panels.blood",
-              "line": 104
-            },
-            {
-              "name": "is_scripted",
-              "receiver": "FilePanels",
-              "signature": "pub fn FilePanels.is_scripted(p: FilePanels) -> bool",
-              "doc": "",
-              "needs": [],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/zrowui_ui/file_panels.blood",
-              "line": 103
-            },
-            {
-              "name": "native",
-              "receiver": "FilePanels",
-              "signature": "pub fn FilePanels.native(win_id: u64) -> FilePanels",
-              "doc": "Panels of the window `win_id` (`win_open`). Main thread.",
-              "needs": [],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/zrowui_ui/file_panels.blood",
-              "line": 97
-            },
-            {
-              "name": "open",
-              "receiver": "FilePanels",
-              "signature": "pub fn FilePanels.open(mut p: FilePanels, move ask: FilePanel) -> u64 needs { zrowui_platform_macos.MacosC, zrowui_platform_windows.Win32C } fails { FilePanelError }",
-              "doc": "Starts a panel; its result comes from `poll` with the returned id.",
-              "needs": [
-                "zrowui_platform_macos.MacosC",
-                "zrowui_platform_windows.Win32C"
-              ],
-              "fails": [
-                "FilePanelError"
-              ],
-              "exportSym": null,
-              "file": "pkg/zrowui_ui/file_panels.blood",
-              "line": 118
-            },
-            {
-              "name": "poll",
-              "receiver": "FilePanels",
-              "signature": "pub fn FilePanels.poll(mut p: FilePanels) -> Option<FilePanelResult> needs { zrowui_platform_macos.MacosC, zrowui_platform_windows.Win32C }",
-              "doc": "The result of the open panel, once.",
-              "needs": [
-                "zrowui_platform_macos.MacosC",
-                "zrowui_platform_windows.Win32C"
-              ],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/zrowui_ui/file_panels.blood",
-              "line": 164
-            },
-            {
-              "name": "script",
-              "receiver": "FilePanels",
-              "signature": "pub fn FilePanels.script(mut p: FilePanels, move a: FilePanelOutcome)",
-              "doc": "Scripted: the answer of the next panel that has none yet.",
-              "needs": [],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/zrowui_ui/file_panels.blood",
-              "line": 214
-            },
-            {
-              "name": "scripted",
-              "receiver": "FilePanels",
-              "signature": "pub fn FilePanels.scripted() -> FilePanels",
-              "doc": "Panels nobody sees: `script` and `answer` play the person.",
-              "needs": [],
-              "fails": [],
-              "exportSym": null,
-              "file": "pkg/zrowui_ui/file_panels.blood",
-              "line": 101
-            }
-          ]
-        },
-        {
           "kind": "enum",
           "name": "FlexDir",
           "signature": "pub enum FlexDir { Column, Row, RowReverse, ColumnReverse }",
@@ -189609,7 +188745,7 @@
           "signature": "pub struct FrameReport { pub frame_index: u64, pub layout_ns: u64, pub render_ns: u64, pub encode_ns: u64, pub gpu_ns: u64, pub total_ns: u64 }",
           "doc": "",
           "file": "pkg/zrowui_ui/app.blood",
-          "line": 108,
+          "line": 133,
           "members": [
             "pub frame_index: u64",
             "pub layout_ns: u64",
@@ -190250,7 +189386,7 @@
           "signature": "pub enum Leave { Now, Not, Soon }",
           "doc": "The answer of `Windows.leaves`.",
           "file": "pkg/zrowui_ui/windows.blood",
-          "line": 163,
+          "line": 171,
           "members": [
             "Now",
             "Not",
@@ -190422,7 +189558,7 @@
           "signature": "pub enum MenuEntry<Msg> { Item { label: str, msg: Msg, enabled: bool, checked: bool, keys: str }, Separator, ... }",
           "doc": "",
           "file": "pkg/zrowui_ui/windows.blood",
-          "line": 59,
+          "line": 67,
           "members": [
             "Item { label: str",
             "msg: Msg",
@@ -190443,7 +189579,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/windows.blood",
-              "line": 66
+              "line": 74
             },
             {
               "name": "keys",
@@ -190454,7 +189590,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/windows.blood",
-              "line": 69
+              "line": 77
             }
           ]
         },
@@ -191989,7 +191125,7 @@
           "signature": "pub enum Refusal { TooMany, NoGpu, Failed }",
           "doc": "Why a window could not be opened.",
           "file": "pkg/zrowui_ui/windows.blood",
-          "line": 153,
+          "line": 161,
           "members": [
             "TooMany",
             "NoGpu",
@@ -195143,6 +194279,19 @@
           ]
         },
         {
+          "kind": "enum",
+          "name": "Titlebar",
+          "signature": "pub enum Titlebar { System, Integrated { height: f32 } }",
+          "doc": "How a desktop window draws its title bar.",
+          "file": "pkg/zrowui_ui/app.blood",
+          "line": 60,
+          "members": [
+            "System",
+            "Integrated { height: f32 }"
+          ],
+          "methods": []
+        },
+        {
           "kind": "struct",
           "name": "TooltipLook",
           "signature": "pub struct TooltipLook { pub box: Style, pub text: Style, pub delay_ms: u32, pub warm_ms: u32 }",
@@ -195669,7 +194818,7 @@
           "signature": "pub struct TrayLook<Msg> { pub icon: zrowui_services.TrayIcon, pub tooltip: str, pub badge: zrowui_window.Badge, pub click: Option<Msg>, pub menu: Vec<MenuEntry<Msg>> }",
           "doc": "The icon in the menu bar. What is picked there comes to `update` with `from: .None`.",
           "file": "pkg/zrowui_ui/windows.blood",
-          "line": 123,
+          "line": 131,
           "members": [
             "pub icon: zrowui_services.TrayIcon",
             "pub tooltip: str",
@@ -195687,7 +194836,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/windows.blood",
-              "line": 134
+              "line": 142
             },
             {
               "name": "item",
@@ -195698,7 +194847,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/windows.blood",
-              "line": 138
+              "line": 146
             },
             {
               "name": "new",
@@ -195709,7 +194858,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/windows.blood",
-              "line": 132
+              "line": 140
             },
             {
               "name": "on_click",
@@ -195720,7 +194869,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/windows.blood",
-              "line": 136
+              "line": 144
             }
           ]
         },
@@ -200449,7 +199598,7 @@
           "signature": "pub enum Why { Asked, LastWindow, SystemEnds }",
           "doc": "Why the app is asked to end.",
           "file": "pkg/zrowui_ui/windows.blood",
-          "line": 142,
+          "line": 150,
           "members": [
             "Asked",
             "LastWindow",
@@ -200460,7 +199609,7 @@
         {
           "kind": "struct",
           "name": "Window",
-          "signature": "pub struct Window<Win> { pub id: Win, pub title: str, pub width: f32, pub height: f32, pub place: Option<Place>, pub hangs: bool }",
+          "signature": "pub struct Window<Win> { pub id: Win, pub title: str, pub width: f32, pub height: f32, pub place: Option<Place>, pub hangs: bool, ... }",
           "doc": "A window that should be there. `id` is of a type of the app, an enum or a text, and stays the same as long as it is the same window.",
           "file": "pkg/zrowui_ui/windows.blood",
           "line": 35,
@@ -200470,7 +199619,8 @@
             "pub width: f32",
             "pub height: f32",
             "pub place: Option<Place>",
-            "pub hangs: bool"
+            "pub hangs: bool",
+            "pub titlebar: Titlebar"
           ],
           "methods": [
             {
@@ -200482,7 +199632,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/windows.blood",
-              "line": 52
+              "line": 54
             },
             {
               "name": "new",
@@ -200493,7 +199643,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/windows.blood",
-              "line": 47
+              "line": 49
             },
             {
               "name": "size",
@@ -200504,13 +199654,35 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/windows.blood",
-              "line": 49
+              "line": 51
             },
             {
               "name": "under_tray",
               "receiver": "Window",
               "signature": "pub fn Window.under_tray<Win>(move w: Window<Win>) -> Window<Win>",
               "doc": "It hangs from the icon of the tray and has no frame. Its size follows the state in every turn, and `placed` is not told of it. It lies over the other apps and does not take their place. A press outside and Escape come to `closed`; a click on the icon is `TrayLook.on_click` also while it is open. It is clear where nothing is drawn: the view draws the ground and its corners, and the shadow of the system follows them.",
+              "needs": [],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/zrowui_ui/windows.blood",
+              "line": 65
+            },
+            {
+              "name": "with_integrated_titlebar",
+              "receiver": "Window",
+              "signature": "pub fn Window.with_integrated_titlebar<Win>(move w: Window<Win>, height: f32) -> Window<Win>",
+              "doc": "Extends the view under a transparent desktop title bar of `height` points (`0` uses the system default).",
+              "needs": [],
+              "fails": [],
+              "exportSym": null,
+              "file": "pkg/zrowui_ui/windows.blood",
+              "line": 60
+            },
+            {
+              "name": "with_titlebar",
+              "receiver": "Window",
+              "signature": "pub fn Window.with_titlebar<Win>(move w: Window<Win>, titlebar: Titlebar) -> Window<Win>",
+              "doc": "Sets the desktop title bar mode (`Titlebar.System` or `Titlebar.Integrated { height }`).",
               "needs": [],
               "fails": [],
               "exportSym": null,
@@ -200525,7 +199697,7 @@
           "signature": "pub struct WindowDesk<Win> { pub host: zrowui_host.Desk, front: Option<Win>, quits: bool, left: bool, stays: bool, natives: Vec<(Win, u64)> }",
           "doc": "What the app asks for in one turn: `host` for all an app with one window asks for too, and what concerns the windows.",
           "file": "pkg/zrowui_ui/windows.blood",
-          "line": 174,
+          "line": 182,
           "members": [
             "pub host: zrowui_host.Desk",
             "front: Option<Win>",
@@ -200544,7 +199716,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/windows.blood",
-              "line": 194
+              "line": 202
             },
             {
               "name": "leave",
@@ -200555,7 +199727,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/windows.blood",
-              "line": 200
+              "line": 208
             },
             {
               "name": "native",
@@ -200566,7 +199738,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/windows.blood",
-              "line": 187
+              "line": 195
             },
             {
               "name": "quit",
@@ -200577,7 +199749,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/windows.blood",
-              "line": 197
+              "line": 205
             },
             {
               "name": "stay",
@@ -200588,7 +199760,7 @@
               "fails": [],
               "exportSym": null,
               "file": "pkg/zrowui_ui/windows.blood",
-              "line": 203
+              "line": 211
             }
           ]
         },
@@ -201174,7 +200346,7 @@
           "signature": "pub trait Windows<Win, Msg> { 16 items }",
           "doc": "An app with several windows, as an `impl` for its state. The state is one; what belongs to one window is a part of it that the app finds by the id. `WindowStage` plays it without a screen. In which order all this is called: `WindowSet.turn`.",
           "file": "pkg/zrowui_ui/windows.blood",
-          "line": 207,
+          "line": 215,
           "members": [
             "fn windows(s: Self) -> Vec<Window<Win>>",
             "fn view(mut s: Self, win: Win, screen: zrowui_host.Screen) -> View<Msg>",
@@ -202385,7 +201557,7 @@
           "fails": [],
           "exportSym": null,
           "file": "pkg/zrowui_ui/app.blood",
-          "line": 1171
+          "line": 1196
         },
         {
           "name": "divider",
@@ -202612,7 +201784,7 @@
           ],
           "exportSym": null,
           "file": "pkg/zrowui_ui/app.blood",
-          "line": 144
+          "line": 169
         },
         {
           "name": "match_view_children",

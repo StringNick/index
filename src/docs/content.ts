@@ -33,7 +33,7 @@ export const GUIDE_GROUPS: PageGroup[] = [
     name: 'Build the interface',
     pages: [
       guide('zrowui-style', 'Style and layout', 'A style is a chain of calls. It covers flex layout, sizes, colors, type and the look of a control that is hovered, pressed or focused. A theme and ready-made components come with it.'),
-      guide('zrowui-input', 'Input and layers', 'Scroll areas, the pointer, keys and focus, drag and drop, and the menus and tooltips that lie over a page.'),
+      guide('zrowui-input', 'Input and layers', 'Scroll areas, the pointer, keys and focus, drag and drop (including OS files), integrated title bars, and the menus and tooltips that lie over a page.'),
       guide('zrowui-motion', 'Motion', 'How to make a change glide: transitions and springs, nodes that enter and leave, panels that open and close, loops, and Reduce Motion.'),
       guide('zrowui-lists', 'Long lists', 'What to do when a view has many rows or changes many times a second.'),
       guide('zrowui-feel', 'Sound and haptics', 'Controls can be heard and felt. This guide shows how to turn that on, change a cue, and make it quieter.'),
@@ -59,7 +59,7 @@ export const GUIDE_GROUPS: PageGroup[] = [
     name: 'On a phone',
     pages: [
       guide('zrowui-phone', 'Phone apps', 'One app for iOS and Android: safe areas, the keyboard, pages and sheets, and a stage that plays the app on a Mac.'),
-      guide('zrowui-abilities', 'Permissions and camera', 'How an app asks for the camera, the microphone, a photo or the location, and what it hears when the person says no.'),
+      guide('zrowui-abilities', 'Permissions, camera and files', 'How an app asks for the camera, microphone, location, system file and folder dialogs, or file reveal, and what it hears when the person says no.'),
       guide('zrowui-glance', 'Widgets and live activities', 'What an app shows while it is closed: the lock screen, the Dynamic Island, a notice that stays, and widgets.'),
       guide('zrowui-sensors', 'Motion sensors', 'How the phone is held and moved, its compass, and the steps of the person who carries it.'),
       guide('zrowui-bluetooth', 'Bluetooth', 'Find a Bluetooth Low Energy device near the phone, connect to it, and read, write or watch its values.'),
