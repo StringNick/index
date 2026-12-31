@@ -1,0 +1,246 @@
+{
+ "date": "2026-12-31",
+ "device": {
+  "model": "iPhone 15 Pro Max",
+  "ios": "27.3.1",
+  "chip": "Apple A17 Pro",
+  "display": "1290x2796"
+ },
+ "versions": {
+  "zrowui": "0.4.1",
+  "commit": "1dfbc77",
+  "expo": "58.1.5",
+  "react-native": "0.88.2",
+  "react": "19.3.0",
+  "@shopify/flash-list": "2.3.2",
+  "react-native-reanimated": "4.7.1"
+ },
+ "withTouch": false,
+ "repeated": 1,
+ "rows": {
+  "Ordinary start, from the start command: the page can be recognised": {
+   "zrowui": {
+    "median": 416,
+    "low": 375,
+    "high": 488,
+    "runs": 10
+   },
+   "expo": {
+    "median": 436,
+    "low": 2,
+    "high": 582,
+    "runs": 10
+   }
+  },
+  "Ordinary start, after first screen change: the page can be recognised": {
+   "zrowui": {
+    "median": 67,
+    "low": 67,
+    "high": 84,
+    "runs": 10
+   },
+   "expo": {
+    "median": 116,
+    "low": 100,
+    "high": 117,
+    "runs": 9
+   }
+  },
+  "Ordinary start, from the start command: the page is complete and rests": {
+   "zrowui": {
+    "median": 1150,
+    "low": 1108,
+    "high": 1205,
+    "runs": 10
+   },
+   "expo": {
+    "median": 1126,
+    "low": 2,
+    "high": 1266,
+    "runs": 10
+   }
+  },
+  "Start with cleared caches, from the start command: the page can be recognised": {
+   "zrowui": {
+    "median": 545,
+    "low": 525,
+    "high": 569,
+    "runs": 5
+   },
+   "expo": {
+    "median": 508,
+    "low": 495,
+    "high": 608,
+    "runs": 5
+   }
+  },
+  "Start with cleared caches, after first screen change: the page can be recognised": {
+   "zrowui": {
+    "median": 133,
+    "low": 117,
+    "high": 167,
+    "runs": 5
+   },
+   "expo": {
+    "median": 134,
+    "low": 133,
+    "high": 150,
+    "runs": 5
+   }
+  },
+  "Start with cleared caches, from the start command: the page is complete and rests": {
+   "zrowui": {
+    "median": 1228,
+    "low": 1159,
+    "high": 1413,
+    "runs": 5
+   },
+   "expo": {
+    "median": 1175,
+    "low": 1152,
+    "high": 1274,
+    "runs": 5
+   }
+  },
+  "streamed answer: gaps of more than 50 ms": {
+   "zrowui": {
+    "median": 12,
+    "low": 11,
+    "high": 13,
+    "runs": 5
+   },
+   "expo": {
+    "median": 126,
+    "low": 121,
+    "high": 132,
+    "runs": 5
+   }
+  },
+  "streamed answer: CPU time per second": {
+   "zrowui": {
+    "median": 75.6,
+    "low": 72.3,
+    "high": 76.4,
+    "runs": 5
+   },
+   "expo": {
+    "median": 253.1,
+    "low": 231.8,
+    "high": 261,
+    "runs": 5
+   }
+  },
+  "60 moving cards, at 120 Hz: late frames": {
+   "zrowui": {
+    "median": 0.35,
+    "low": 0.18,
+    "high": 1.75,
+    "runs": 5
+   },
+   "expo": {
+    "median": 0.44,
+    "low": 0.26,
+    "high": 0.53,
+    "runs": 5
+   }
+  },
+  "60 moving cards, at 120 Hz: longest gap between two frames": {
+   "zrowui": {
+    "median": 20.8,
+    "low": 12.5,
+    "high": 33.3,
+    "runs": 5
+   },
+   "expo": {
+    "median": 33.3,
+    "low": 33.3,
+    "high": 58.3,
+    "runs": 5
+   }
+  },
+  "60 moving cards, at 120 Hz: CPU time per second": {
+   "zrowui": {
+    "median": 195.6,
+    "low": 170.1,
+    "high": 226.4,
+    "runs": 5
+   },
+   "expo": {
+    "median": 476.8,
+    "low": 473.3,
+    "high": 477.2,
+    "runs": 5
+   }
+  },
+  "Memory 6 s after the start (physical footprint)": {
+   "zrowui": {
+    "median": 27.91,
+    "low": 27.88,
+    "high": 27.99,
+    "runs": 5
+   },
+   "expo": {
+    "median": 28.95,
+    "low": 28.76,
+    "high": 29.03,
+    "runs": 5
+   }
+  },
+  "Idle CPU 6 s after the start": {
+   "zrowui": {
+    "median": 0,
+    "low": 0,
+    "high": 19,
+    "runs": 5
+   },
+   "expo": {
+    "median": 20.9,
+    "low": 20.6,
+    "high": 21.5,
+    "runs": 5
+   }
+  },
+  "Size of the IPA": {
+   "zrowui": {
+    "median": 4.32,
+    "low": 4.32,
+    "high": 4.32,
+    "runs": 1
+   },
+   "expo": {
+    "median": 10.32,
+    "low": 10.32,
+    "high": 10.32,
+    "runs": 1
+   }
+  },
+  "Size of the uncompressed .app bundle": {
+   "zrowui": {
+    "median": 10.47,
+    "low": 10.47,
+    "high": 10.47,
+    "runs": 1
+   },
+   "expo": {
+    "median": 36.51,
+    "low": 36.51,
+    "high": 36.51,
+    "runs": 1
+   }
+  },
+  "60 moving cards, at 120 Hz: memory (physical footprint)": {
+   "zrowui": {
+    "median": 92.78,
+    "low": 92.58,
+    "high": 93.1,
+    "runs": 5
+   },
+   "expo": {
+    "median": 45.22,
+    "low": 45.1,
+    "high": 45.83,
+    "runs": 5
+   }
+  }
+ }
+}

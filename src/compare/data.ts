@@ -42,9 +42,9 @@ export interface Engine extends Side {
 
 export const ENGINES: Engine[] = [
   { id: 'zrowui', name: 'zrowui', version: results.versions.zrowui, language: 'Blood', draws: 'Its own, on the GPU' },
-  { id: 'rune', name: 'Rune', url: 'https://github.com/anomalyco/rune', version: 'a0965e8, 27 Dec 2026', language: 'Rust', draws: 'Its own, on the GPU' },
-  { id: 'nsh', name: 'NSH', url: 'https://github.com/longbridge/nsh', version: '0.11.1', language: 'Rust, or TSX', draws: 'Views of the system' },
-  { id: 'mygo', name: 'MyGo', url: 'https://github.com/egoist/mygo', version: '1.0.0-beta.17', language: 'Go', draws: 'Its own, on the GPU, or a web view' },
+  { id: 'rune', name: 'Rune', url: 'https://github.com/anomalyco/rune', version: '2a85f95, 31 Dec 2026', language: 'Rust', draws: 'Its own, on the GPU' },
+  { id: 'nsh', name: 'NSH', url: 'https://github.com/longbridge/nsh', version: results.versions.nsh, language: 'Rust, or TSX', draws: 'Views of the system' },
+  { id: 'mygo', name: 'MyGo', url: 'https://github.com/egoist/mygo', version: results.versions.mygo, language: 'Go', draws: 'Its own, on the GPU, or a web view' },
 ];
 
 export interface Metric {

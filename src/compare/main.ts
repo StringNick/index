@@ -5,6 +5,7 @@ import { bindFeelDelegation } from '../shared/dom';
 import { takeOver } from '../shared/take-over';
 import { android, PHONE, PHONE_SIDES } from './android';
 import { best, ENGINES, MAC, results, show, type Metric, type Side } from './data';
+import { IOS, ios } from './ios';
 import { LINUX, linux } from './linux';
 import { resultTable } from './table';
 
@@ -55,7 +56,7 @@ const LINUX_FRAMES: Record<number, string> = {
 };
 
 const HOW_MAC = [
-  `All four engines were measured in one go, with zrowui ${results.versions.zrowui}.`,
+  `All four engines were measured in one go, with zrowui ${results.versions.zrowui} (commit 4c2c164, before the KeptAnalysis.trade fix and iOS-memory merge).`,
   'The moving scenes of zrowui are written with `ViewBuilder`, its way for a view that is new in every frame. The two lists use its virtual list, the counter a normal view.',
   'Rune, NSH and MyGo run the apps that the author of MyGo wrote for their own comparison, for the counter, the list, the grid and the document. We changed only what the newest versions of the three needed to build. We wrote the zrowui app after the same description, with the same words, sizes and colours.',
   'The runner comes from there as well. It starts one app at a time, takes turns between the engines, and reads the time, the memory and the instructions of the whole process from macOS. We added the count of instructions. It also waits before a run until the Mac has little else to do.',
@@ -69,13 +70,13 @@ const crashed = new Set(linux.repeated.map((r) => r.split(' ')[0]));
 if (crashed.size !== 1 || !crashed.has('mygo')) throw new Error('the text says that only runs of MyGo were repeated');
 
 const HOW_LINUX = [
-  `All four engines were measured in one go, in five rounds, with zrowui ${linux.versions.zrowui} shortly before its release (commit ba79ea2). The engines take turns within a round.`,
+  `All four engines were measured in one go, in five rounds, with zrowui ${linux.versions.zrowui} (commit 1dfbc77). The engines take turns within a round.`,
   'The apps and the ten scenes are those of the Mac, built on this computer for x86_64. NSH draws with GTK 4 here.',
   'The windows are 800 by 600 points on a screen of 1920 by 1080 at 120 Hz that Sway keeps in memory. The graphics card draws it, but no monitor hangs on it.',
   'While a part of a round ran, the processor was held at full speed, and a script wrote down what else worked on the computer. It would have thrown a part away in which other programs used more than 0.3 of a core. That never happened.',
   'A start counts from the launch until the picture was on the screen. For the first start each app gets empty folders for its caches.',
   'The memory is the PSS: what is shared with other programs counts by its share. It depends on what else runs, so compare it only within this table.',
-  `${linux.repeated.length} runs of MyGo ended before they had begun, and were started again. The other three never did that.`,
+  `${linux.repeated.length} ${linux.repeated.length === 1 ? 'run' : 'runs'} of MyGo ended before it had begun, and was started again. The other three never did that.`,
 ];
 
 const LIMITS_LINUX = [
@@ -110,7 +111,26 @@ const LIMITS_PHONE = [
   'The complete page: the phone. It slides the new window in for about 570 ms, and both apps are ready before that ends. The two ranges of the ordinary start lie over each other, so we see no difference there.',
   'Frames: the screen, with 120 Hz or 8.3 ms for a picture. In the median neither app misses it with the cards.',
   'The work of the graphics chip and the use of the battery were not measured, and neither was a cheap phone.',
-  'An iPhone was not measured.',
+  'Android was measured on zrowui 0.3.0; it was not re-run for 0.4.1.',
+];
+
+const IOS_SCENES: [string, string][] = [
+  ['Start', 'A page with 40 conversations. Measured both from the launch command and from the first screen change so the fixed iOS launch animation does not hide the app work.'],
+  ['Chat', '30 messages and an answer that grows by 30 words a second.'],
+  ['Cards', '60 cards that move, turn, grow and fade at 120 Hz ProMotion.'],
+];
+
+const HOW_IOS = [
+  `The same app twice, with the same made-up data and sizes: once with zrowui ${ios.versions.zrowui} (commit ${ios.versions.commit}), once with Expo ${ios.versions.expo}, React Native ${ios.versions['react-native']}, FlashList ${ios.versions['@shopify/flash-list']} and Reanimated ${ios.versions['react-native-reanimated']}. Both are release arm64 builds. We wrote both.`,
+  'Starts are read from a screen recording of the phone. Frame timing, CPU time per second and physical memory footprint come from Instruments (`xctrace`) running outside both apps, taking turns.',
+  `${ios.repeated === 0 ? 'No run' : `${ios.repeated} run`} had to be done again (zrowui cards run 1 disconnected from xctrace).`,
+];
+
+const LIMITS_IOS = [
+  'Touch scenes (10,000-row list throw, blank frames, cards with a finger on the glass, memory after list) were not run because "Enable UI Automation" was off on the device.',
+  'In ordinary start run 4 of 10, Expo had a recording outlier at 2 ms (seen and complete). The median of 10 runs is unaffected.',
+  'For streamed chat, the report counts intervals strictly greater than 50.000 ms. All 12 of zrowui\'s counted gaps sit at 50.0 ms (0 gaps above 52 ms), while Expo has 21–31 gaps above 52 ms (up to 58.3 ms).',
+  'Moving memory on 60 cards is 92.8 MB in zrowui vs 45.2 MB in Expo. Most of zrowui\'s footprint is a fixed GPU cost (~42 MB for three 1290×2796 Metal drawables and ~38 MB for Metal driver buffers); at rest 6 s after start zrowui is 27.9 MB vs Expo\'s 29.0 MB.',
 ];
 
 const UNEQUAL = [
@@ -166,9 +186,8 @@ function ahead(groups: [name: string, metrics: Metric[]][]): string[] {
 }
 
 function macPart(): HTMLElement[] {
-  const run = `${results.machine.cpu}, ${results.machine.os}, ${day(results.date)}. zrowui ${results.versions.zrowui}, Rune a0965e8, NSH 0.11.1, MyGo 1.0.0-beta.17. ${results.launches} starts of the counter, ${results.runs} runs of each moving scene.`;
+  const run = `${results.machine.cpu}, ${results.machine.os}, ${day(results.date)}. zrowui ${results.versions.zrowui}, Rune 2a85f95, NSH ${results.versions.nsh}, MyGo ${results.versions.mygo}. ${results.launches} starts of the counter, ${results.runs} runs of each moving scene.`;
   return [
-    el('p', '', `These are the numbers of zrowui ${results.versions.zrowui}. The Mac was not measured again for ${linux.versions.zrowui}.`),
     table('Medians of all four engines on the Mac. The best number of a row is marked.', [MAC.start, MAC.restMemory, MAC.restCpu, ...MAC.frameCpu, MAC.file]),
     legend(run),
     el('h2', '', 'The scenes'),
@@ -193,7 +212,7 @@ function macPart(): HTMLElement[] {
 }
 
 function linuxPart(): HTMLElement[] {
-  const run = `Ryzen 7 5700X, GeForce RTX 3070 Ti with driver 595.104.02, Pop!_OS with Linux 7.2.15, ${day(linux.date)}. zrowui ${linux.versions.zrowui}, Rune a0965e8, NSH ${linux.versions.nsh}, MyGo ${linux.versions.mygo}. ${linux.launches} later starts, 5 first starts, 5 runs of the rest, ${linux.runs} runs of each moving scene.`;
+  const run = `Ryzen 7 5700X, GeForce RTX 3070 Ti with driver 595.104.02, Pop!_OS with Linux 7.2.15, ${day(linux.date)}. zrowui ${linux.versions.zrowui}, Rune 2a85f95, NSH ${linux.versions.nsh}, MyGo ${linux.versions.mygo}. ${linux.launches} later starts, 5 first starts, 5 runs of the rest, ${linux.runs} runs of each moving scene.`;
   return [
     table('Medians of all four engines on Linux. The best number of a row is marked.', [LINUX.start, LINUX.first, LINUX.restMemory, LINUX.restCpu, ...LINUX.frameCpu, LINUX.file]),
     legend(run),
@@ -255,9 +274,32 @@ function phonePart(): HTMLElement[] {
   ];
 }
 
+function iosPart(): HTMLElement[] {
+  const { device, versions } = ios;
+  const run = `Apple ${device.model}, ${device.chip}, iOS ${device.ios}, ${device.display.replace('x', ' by ')} pixels (@3x) at 60/120 Hz, ${day(ios.date)}. zrowui ${versions.zrowui}, Expo ${versions.expo}. 10 ordinary starts, 5 cleared-cache starts, 5 runs of all others.`;
+  const phone = (m: Metric) => bars(m, { sides: PHONE_SIDES });
+  return [
+    table('Medians of zrowui and Expo on an iPhone. The best number of a row is marked.', [...IOS.start, ...IOS.frames, ...IOS.cpu, ...IOS.memory], PHONE_SIDES),
+    legend(run),
+    el('h2', '', 'The pages'),
+    pairs('next-steps', IOS_SCENES),
+    el('h2', '', 'Start'),
+    el('p', '', 'We show both the time from the launch command and the time after the first pixel changes, because iOS takes a fixed launch step before handing the screen to the app.'),
+    el('div', 'measures', ...IOS.start.map(phone)),
+    el('h2', '', 'Work and memory'),
+    el('p', '', 'Processor time is counted for each second of the run. Memory is physical footprint from Instruments.'),
+    el('div', 'measures', ...IOS.cpu.map(phone), ...IOS.memory.map(phone)),
+    el('h2', '', 'What limits the numbers'),
+    list(LIMITS_IOS),
+    el('h2', '', 'How it was measured'),
+    list(HOW_IOS),
+  ];
+}
+
 const MACHINES: { id: string; name: string; more: string; part: () => HTMLElement[] }[] = [
   { id: 'mac', name: 'Mac', more: ', M1 Pro', part: macPart },
   { id: 'linux', name: 'Linux', more: ', RTX 3070 Ti', part: linuxPart },
+  { id: 'ios', name: 'iPhone', more: ', next to Expo', part: iosPart },
   { id: 'android', name: 'Android', more: ', next to Expo', part: phonePart },
 ];
 
@@ -305,7 +347,7 @@ function boot(): void {
     'article compare',
     el('h1', '', 'zrowui next to Rune, NSH, MyGo and Expo'),
     el('p', 'lead', 'The same scenes in every engine. We made one of them, so we show every number, also the ones where another engine is better.'),
-    el('p', '', 'There were three runs on three machines. Compare numbers only within one of them: the chips, the screens and the versions differ.'),
+    el('p', '', 'There were four runs on four machines. Compare numbers only within one of them: the chips, the screens and the versions differ.'),
     ...machines(),
     el('h2', '', 'Which one to take'),
     pairs('next-steps', CHOOSE),
