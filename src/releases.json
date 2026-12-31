@@ -1,5 +1,12 @@
 [
  {
+  "version": "v0.4.0",
+  "url": "https://github.com/StringNick/zrowui/releases/tag/v0.4.0",
+  "at": "2026-12-31T00:11:40Z",
+  "early": false,
+  "notes": "Desktop distribution is now separate from ZrowUI. The UI runtime no longer requires signing keys, update services, or a packager dependency.\n\n### Breaking changes\n\n- Removed `zrowui_pack`, `zrowui_update`, desktop installers, delta updater, HDiff, and platform installer/update helpers. Move desktop packaging, signing, installers, and app updates to an external tool such as [Zroship v0.3.0](https://ship.zrow.dev).\n- Removed `EngineContext.update_verify_*`, `Caps.updater`, `STATUS_UPDATE_*`, `DOMAIN_UPDATE` (domain 13 reserved), and the ten `zrowui_update_*` C ABI exports. `ABI_HASH` stays `0x9dd9a725` and `EXT_ABI_HASH` stays `0x0f18d535`.\n- Removed `.Random` from `zrowui_engine`, `zrowui_platform_macos`, `zrowui_platform_windows`, `zrowui_platform_linux`, `zrowui_ui`, `zrowui_ai_harness`, `zrowui_film`, and `zrowui_measure`. Under Blood 0.0.28, remove the `zrowui_update` `Grant` and drop `.Random` from those dependencies.\n- Linux apps link against system HarfBuzz (`libharfbuzz-dev` on Debian 13).\n\n### New and fixed (including unreleased v0.3.2 changes)\n\n- **Mobile export:** extracted `pkg/mobile` (`zrowui_mobile`) and added `zrowui export ios|android PACKAGE --out NEW_DIR --build-num N [--simulator]` to emit `ios.json` / `android.json` build inputs for external signing (such as Zroship v0.3.0 for TestFlight and Google Play internal).\n- **Linux CLI archives:** published prebuilt CLI archives for both `linux-x86_64` and `linux-arm64` alongside `macos-arm64`.\n- **Rendering:** downscale oversized glyphs above 256 KiB to fit the atlas instead of disappearing; use bilinear filtering for scaled/rotated text; support full-screen `LiveEffect` backdrop shaders through 5120x2880 with `shader_error()` reporting size and reason when over budget.\n- **Input:** forward shifted Cmd and Ctrl shortcuts for A, C, and X in text inputs.\n\nSee [upgrades/v0.4.0.txt](https://github.com/StringNick/zrowui/blob/v0.4.0/upgrades/v0.4.0.txt) for full migration steps and [changes since v0.3.1](https://github.com/StringNick/zrowui/compare/v0.3.1...v0.4.0)."
+ },
+ {
   "version": "v0.3.1",
   "url": "https://github.com/StringNick/zrowui/releases/tag/v0.3.1",
   "at": "2026-12-30T12:14:11Z",

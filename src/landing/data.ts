@@ -104,11 +104,8 @@ export const CLI_COMMANDS: { cmd: string; desc: string; example: string }[] = [
   { cmd: 'install-skills', desc: 'Install the agent skills + optional llms.txt bundle', example: 'zrowui install-skills --dir . --llms' },
   { cmd: 'llms', desc: 'Generate compact or full llms.txt API index', example: 'zrowui llms --full --out llms-full.txt' },
   { cmd: 'run', desc: 'Build and launch on iOS or Android device/simulator', example: 'zrowui run ios --device simulator --logs' },
-  { cmd: 'pack', desc: 'Bundle macOS/Windows/iOS/Android app artifacts', example: 'zrowui pack --config zrowui.json --platform macos --arch arm64' },
-  { cmd: 'install-local', desc: 'Sign and install local .app bundle into /Applications', example: 'zrowui install-local --config zrowui.json --ad-hoc --open' },
-  { cmd: 'dmg', desc: 'Package signed macOS distributable DMG', example: 'zrowui dmg --config zrowui.json --app ./dist/App.app --out ./dist/App.dmg' },
-  { cmd: 'release', desc: 'Channel releases with pure-Blood Zstd --patch-from deltas', example: 'zrowui release --config zrowui.json --channel canary --out ./releases' },
-  { cmd: 'assets', desc: 'Generate multi-platform app icons and manifest assets', example: 'zrowui assets --config zrowui.json --platform all --out ./assets' },
+  { cmd: 'pack', desc: 'Build iOS or Android app bundles for local testing', example: 'zrowui pack ios app/counter_mobile --out ./dist' },
+  { cmd: 'export', desc: 'Export unsigned ios.json or android.json inputs for external signing', example: 'zrowui export android app/counter_mobile --build-num 42 --out ./android-input' },
 ];
 
 export const SKILLS_LIST: string[] = [
@@ -135,6 +132,7 @@ export const SKILLS_LIST: string[] = [
   'zrowui-phone',
   'zrowui-release',
   'zrowui-sensors',
+  'zrowui-shipping-media',
   'zrowui-style',
   'zrowui-tray',
   'zrowui-ts',
@@ -182,6 +180,7 @@ export const SKILL_GROUPS: SkillGroup[] = [
       'zrowui-abilities',
       'zrowui-glance',
       'zrowui-release',
+      'zrowui-shipping-media',
       'zrowui-lib-release',
     ],
   },
@@ -192,7 +191,7 @@ export const SKILL_GROUPS: SkillGroup[] = [
 ];
 
 /** The tag `latest` moves with every release. `package.lock` of an app keeps its commit. */
-export const REMOTE_PKG_CLI = `blood pkg add github:StringNick/zrowui@latest --name zrowui_ui --path pkg/zrowui_ui --caps Clock,Env,Fs,Random,Scheduler,Stdio --allow-ffi
+export const REMOTE_PKG_CLI = `blood pkg add github:StringNick/zrowui@latest --name zrowui_ui --path pkg/zrowui_ui --caps Clock,Env,Fs,Scheduler,Stdio --allow-ffi
 blood pkg lock`;
 
 export const REMOTE_DEP_MANIFEST = `Dep {
@@ -202,7 +201,7 @@ export const REMOTE_DEP_MANIFEST = `Dep {
         tag: "latest"
         path: "pkg/zrowui_ui"
     }
-    caps: [.Clock, .Env, .Fs, .Random, .Scheduler, .Stdio]
+    caps: [.Clock, .Env, .Fs, .Scheduler, .Stdio]
     allow_ffi: true
 }`;
 

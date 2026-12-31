@@ -183,10 +183,11 @@ function buildJobs(): HTMLElement {
     el(
       'div',
       'cards cards-jobs',
-      job(
-        'card-update',
-        'An update is a difference',
-        'The packager signs the app and cuts a patch against the last release. Two distances changed here, and 24 KB travel instead of 3.8 MB. The app takes it only when the signature is real and the build is newer.',
+      el(
+        'article',
+        'card card-update',
+        el('h3', '', 'An update is a difference'),
+        el('p', '', 'Package, sign and ship desktop or mobile releases with an external tool such as ', link('https://ship.zrow.dev', 'Zroship'), '. Two distances changed here, and 24 KB travel instead of 3.8 MB. The app takes it only when the signature is real and the build is newer. ', link('./docs/guide/zrowui-release/', 'Shipping guide'), '.'),
         clip({ name: 'update', width: 1120, height: 560, says: 'A counter app is drawn as 155 squares. One of them changed. It flies into the window, which opens again as version 1.5.1.' }),
       ),
       job(
@@ -294,6 +295,8 @@ function buildStart(): HTMLElement {
       link('./docs/quickstart/', 'Quickstart'),
       link('./docs/', 'API reference'),
       link('./compare/', 'Comparison'),
+      link('./docs/guide/zrowui-release/', 'Shipping guide'),
+      link('https://ship.zrow.dev', 'Zroship'),
       link('./changelog/', 'Changelog'),
       link('./llms.txt', 'llms.txt for coding agents'),
       link(REPO_URL, 'Source on GitHub'),
@@ -331,8 +334,8 @@ function boot(): void {
   app.append(el(
       'footer',
       'foot',
-      el('p', '', 'zrowui is written in Blood 0.0.26.'),
-      el('p', '', 'Material 3: ', link('./material/', 'gallery'), ', ', link(KITS.material.repository, 'source'), '. Fluid Functionalism: ', link('./fluid/', 'gallery'), ', ', link(KITS.fluid.repository, 'source'), '.'),
+      el('p', '', 'zrowui is written in Blood 0.0.28.'),
+      el('p', '', 'Material 3: ', link('./material/', 'gallery'), ', ', link(KITS.material.repository, 'source'), '. Fluid Functionalism: ', link('./fluid/', 'gallery'), ', ', link(KITS.fluid.repository, 'source'), '. Releases: ', link('./docs/guide/zrowui-release/', 'guide'), ', ', link('https://ship.zrow.dev', 'ship.zrow.dev'), '.'),
     ));
 
   bindFeelDelegation(document.body);

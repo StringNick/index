@@ -71,7 +71,7 @@ export const GUIDE_GROUPS: PageGroup[] = [
   {
     name: 'Ship it',
     pages: [
-      guide('zrowui-release', 'App releases', 'Pack and sign an app for macOS, publish it to a channel, and let it update itself.'),
+      guide('zrowui-release', 'App releases', 'Export mobile inputs and ship desktop, TestFlight, and Google Play releases with an external tool such as Zroship.'),
       { page: 'upgrade', name: 'Upgrade notes', about: 'What changed in each release of zrowui, and what to do about it in your code.' },
       guide('zrowui-lib-release', 'Library releases', 'For people who work on zrowui itself: the steps from a version number to a tag.'),
     ],
@@ -120,7 +120,7 @@ export const FIRST_FUNCTIONS: Record<string, string[]> = {
 export const COMMAND_GROUPS: { name: string; commands: string[] }[] = [
   { name: 'Look and compare', commands: ['shot', 'record', 'audit', 'diff', 'replay'] },
   { name: 'Measure', commands: ['bench', 'stalls'] },
-  { name: 'Run and pack', commands: ['run', 'pack', 'install-local', 'dmg', 'release', 'assets'] },
+  { name: 'Mobile and export', commands: ['run', 'pack', 'export'] },
   { name: 'Generate code', commands: ['codegen', 'ext-init', 'ext-codegen'] },
   { name: 'Teach an agent', commands: ['install-skills', 'llms'] },
 ];

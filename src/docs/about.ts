@@ -32,7 +32,7 @@ const SEARCH: Record<string, string> = {
   'guide/zrowui-nfc': 'NFC tags, read and write from a Blood app, zrowui docs',
   'guide/zrowui-calendar': 'Calendar events of a phone from Blood, zrowui docs',
   'guide/zrowui-contacts': 'Contacts of a phone from Blood, zrowui docs',
-  'guide/zrowui-release': 'App releases, sign, publish and self-update, zrowui docs',
+  'guide/zrowui-release': 'Ship desktop and mobile apps with external tools like Zroship, zrowui docs',
 };
 
 /** Text without marks, cut after a sentence or a word where a search result has no more room. */

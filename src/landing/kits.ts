@@ -15,7 +15,7 @@ export interface Kit {
   says: string;
 }
 
-const CAPS = '--caps Clock,Env,Fs,Random,Scheduler,Stdio --allow-ffi';
+const CAPS = '--caps Clock,Env,Fs,Scheduler,Stdio --allow-ffi';
 
 export const KITS: Record<Kit['id'], Kit> = {
   material: {
