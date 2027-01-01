@@ -331,7 +331,7 @@ pub fn text<Msg>(content: str, style: Style) -> View<Msg>
 pub fn raw_text_node<Msg>(content: str) -> View<Msg>
 pub fn rich_text<Msg>(content: str, runs: [TextRun], style: Style) -> View<Msg>
 pub fn rich_pieces(pieces: [(str, TextRun)]) -> (str, Vec<TextRun>)
-pub fn TextRun.new(start: u32, end: u32) -> TextRun // UTF-8 bytes; color weight bold italic mono size letter_spacing raise chip underline underline_as strike link
+pub fn TextRun.new(start: u32, end: u32) -> TextRun // UTF-8 bytes; color weight bold italic mono size letter_spacing raise chip underline underline_as strike link icon (TextIcon: key bytes size gap)
 pub fn AppSession.selected_text<Msg>(s: AppSession<Msg>) -> str
 pub fn AppSession.selection<Msg>(s: AppSession<Msg>) -> Option<SelectionSpan> // first_row, last_row, complete
 pub fn AppSession.select_all<Msg>(mut s: AppSession<Msg>, id: str) -> bool // copy_selection, clear_selection
@@ -361,6 +361,7 @@ pub fn view_json_encode<Msg>(title: str, tree: View<Msg>) -> str
 - `.autofocus()`: The node takes the focus when it appears, not on later mounts, and can hold it.
 - `.select_on_focus()`: A field with `autofocus` starts with all of its text selected, so typing replaces it: for renaming in place.
 - `.key_scope()`: Stop keys at this node after its own handlers, without suppressing typed text.
+- `.takes_tab()`: Tab and Shift+Tab come to `on_key_down` and `on_key` here while the focus is at this node or inside it: completion in a terminal, indentation in an editor.
 - `.pull_to_close()`: On a sheet with `on_dismiss`: a finger can pull it down and off.
 - `.on_back(msg: Msg)`: The way back of the system, a swipe from the edge or a button, means this view: of those that have it the last one in the tree.
 - `.on_refresh(busy: bool, msg: Msg)`: For a list: pulled past its start and let go, `msg` comes.
@@ -506,6 +507,9 @@ pub fn view_json_encode<Msg>(title: str, tree: View<Msg>) -> str
 - `.register_shader_sources(name: str, src: ShaderSources)`: Registers the texts of one shader, one per backend; "" where it has none.
 - `.shader_error()`: A shader compiler error or the size and reason for a shader dropped in the last frame.
 - `.upload_image_rgba(width: u32, height: u32, rgba: [u8])`: Uploads raw RGBA8 pixels (`width * height * 4` bytes) for use with `image_view` / `View.with_image`.
+- `.upload_image_rgba_owned(width: u32, height: u32, rgba: Vec<u8>)`: Takes ownership of raw RGBA8 pixels (`width * height * 4` bytes) with zero extra copy.
+- `.upload_image_rgba_fit(width: u32, height: u32, rgba: [u8], max_w: u32, max_h: u32)`: Uploads raw RGBA8 pixels, area-averaging down (preserving aspect, never upscaling) to fit inside `(max_w, max_h)` device pixels when larger.
+- `.queue_free_image(image_id: u64)`: Drops the image's CPU copy immediately and queues GPU texture release before the next frame.
 - `.update_image_rgba(image_id: u64, width: u32, height: u32, rgba: [u8])`: Replaces the RGBA8 pixels of an already-uploaded image handle in place, reusing CPU buffer capacity and cached GPU texture when size matches.
 - `.free_image(image_id: u64)`: Frees an uploaded image's CPU payload, resource handle, and cached GPU texture.
 - `.close()`
@@ -568,6 +572,7 @@ pub fn view_json_encode<Msg>(title: str, tree: View<Msg>) -> str
 - `.select_all(id: str)`: Selects all text of the container `id`, a key, a key path or a test id.
 - `.clear_selection()`
 - `.copy_selection()`: Puts the selected text on the clipboard, as Cmd+C does; for a menu.
+- `.link_box_at(x: f32, y: f32)`: The link drawn at a window point and its `[x, y, width, height]` box in window points (including a chip's padding), `.None` when there is none.
 - `.link_at(x: f32, y: f32)`: The link drawn at a window point, empty when there is none.
 - `.cursor_kind()`: The cursor for where the pointer is, in the numbers of `ZROWUI_CURSOR_*`: what the nodes ask for, else a hand over a link and an I-beam over text that can be selected.
 - `.feed(ev: HostInput)`: Feeds one host event through the engine.
