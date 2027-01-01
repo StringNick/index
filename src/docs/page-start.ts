@@ -1,7 +1,7 @@
 // The first two pages. They need nothing from docs.json, so they are there at once.
 import { asset } from '../shared/asset';
 import { el, link } from '../landing/dom';
-import { AGENT_PROMPT, INSTALL, NEW_APP, NOT_PUBLIC, REPO_IS_PUBLIC, REMOTE_DEP_MANIFEST, REMOTE_PKG_CLI } from '../landing/data';
+import { AGENT_PROMPT, INSTALL, INSTALL_PS, NEW_APP, NOT_PUBLIC, REPO_IS_PUBLIC, REMOTE_DEP_MANIFEST, REMOTE_PKG_CLI } from '../landing/data';
 import HELLO from '../landing/hello.blood?raw';
 import { codeBlock, markdown, prose, shell } from './code';
 import { FIRST_FUNCTIONS, pageInfo } from './content';
@@ -79,10 +79,12 @@ export function renderQuickstart(article: HTMLElement, symbols?: Symbols): void 
   article.append(el('h1', '', 'Quickstart'), prose('lead', pageInfo('quickstart')!.about));
 
   h('Install the tool');
-  text('Use a Mac with Apple silicon or Linux with glibc 2.38 or newer on x86-64-v3 or arm64. On Linux you need Git, Clang 16 or newer and the HarfBuzz development headers. To open a window, use a Wayland session with a Vulkan driver. On Debian 13 with Mesa:');
+  text('Use a Mac with Apple silicon, Linux with glibc 2.38 or newer on x86-64-v3 or arm64, or Windows 10/11 x64. On Linux you need Git, Clang 16 or newer and the HarfBuzz development headers. To open a window, use a Wayland session with a Vulkan driver. On Debian 13 with Mesa:');
   article.append(codeBlock('sudo apt install curl ca-certificates git clang lld llvm libharfbuzz-dev libwayland-client0 libxkbcommon0 libvulkan1 mesa-vulkan-drivers fonts-dejavu-core', 'sh'));
-  text(`The installer puts \`zrowui\` in \`~/.zrowui/bin\`. If you have no Blood, it installs version ${BLOOD} as well.`);
+  text(`On macOS and Linux, the installer puts \`zrowui\` in \`~/.zrowui/bin\`. If you have no Blood, it installs version ${BLOOD} as well.`);
   article.append(codeBlock(INSTALL, 'sh'));
+  text(`On Windows x64, install Git, Visual Studio Build Tools (C++ x64 workload + Windows SDK), and LLVM (\`clang\` and \`lld-link\`). Then in PowerShell, the installer puts \`zrowui.exe\` in \`%USERPROFILE%\\.zrowui\\bin\` and Blood ${BLOOD} under \`%USERPROFILE%\\.blood\\toolchains\\v${BLOOD}\` if missing:`);
+  article.append(codeBlock(INSTALL_PS, 'powershell'));
   text('Open a new terminal or run the PATH command the installer prints.');
   const source = el('details', '', el('summary', '', 'No Linux archive? Build from source'));
   source.append(

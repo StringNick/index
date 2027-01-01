@@ -8,6 +8,7 @@ export const REPO_IS_PUBLIC: boolean = true;
 export const NOT_PUBLIC = 'The repository is not public yet. Until it is, the install works only for people who have access to it, with the GitHub CLI signed in and gh auth setup-git run once.';
 
 export const INSTALL = 'curl -fsSL https://ui.zrow.dev/install.sh | sh';
+export const INSTALL_PS = 'irm https://ui.zrow.dev/install.ps1 | iex';
 
 export const NEW_APP = `zrowui new my-app
 cd my-app
@@ -18,8 +19,9 @@ blood run app`;
 export const AGENT_PROMPT = `Make a native app with zrowui, a UI framework for the Blood language.
 
 1. Install the tools: ${INSTALL}
-   On Linux, follow https://ui.zrow.dev/docs/quickstart/ for dependencies and the source build if needed.
-   Then put ~/.zrowui/bin and ~/.blood/bin in PATH.
+   On Windows (PowerShell x64): ${INSTALL_PS}
+   On Linux or Windows, follow https://ui.zrow.dev/docs/quickstart/ for dependencies and the source build if needed.
+   Then put ~/.zrowui/bin and ~/.blood/bin (or the Windows Blood toolchain bin) in PATH.
 2. Run: zrowui new my-app && cd my-app && blood pkg lock
    You get a small app that runs, a test, and the zrowui skills in .agents/skills.
    The first build takes a few minutes.
