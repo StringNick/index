@@ -14,7 +14,7 @@
 set -eu
 
 REPO=StringNick/zrowui
-BLOOD_WANTED=0.0.28
+BLOOD_WANTED=0.0.29
 BLOOD_INSTALLER=https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.sh
 
 say() { printf '%s\n' "$*"; }

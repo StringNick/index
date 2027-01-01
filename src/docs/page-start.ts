@@ -9,7 +9,7 @@ import { href, pageHref } from './route';
 import type { Symbols } from './symbols';
 
 /** The version of Blood that zrowui is built with, as in `toolchain` of docs.json. */
-const BLOOD = '0.0.28';
+const BLOOD = '0.0.29';
 
 /** What somebody wants to do, and the page that shows how. */
 const NEXT: [string, string][] = [
