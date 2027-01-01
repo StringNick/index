@@ -1,0 +1,163 @@
+name: Sync zrowui release
+
+on:
+  repository_dispatch:
+    types: [zrowui-release]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Stable StringNick/zrowui release tag (e.g. v0.4.3)"
+        required: true
+        type: string
+      auto_merge:
+        description: "Squash-merge the sync PR automatically after CI passes"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-zrowui-release
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync docs, releases & WASM from tag
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          persist-credentials: true
+
+      - name: Validate release tag and mode
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          INPUT_AUTO_MERGE: ${{ github.event.inputs.auto_merge }}
+          PAYLOAD_TAG: ${{ github.event.client_payload.tag }}
+          PAYLOAD_AUTO_MERGE: ${{ github.event.client_payload.auto_merge }}
+        run: |
+          set -eu
+          if [ "$EVENT_NAME" = "repository_dispatch" ]; then
+            tag="$PAYLOAD_TAG"
+            if [ "$PAYLOAD_AUTO_MERGE" = "false" ]; then
+              auto_merge="false"
+            else
+              auto_merge="true"
+            fi
+          else
+            tag="$INPUT_TAG"
+            if [ "$INPUT_AUTO_MERGE" = "true" ]; then
+              auto_merge="true"
+            else
+              auto_merge="false"
+            fi
+          fi
+          printf '%s\n' "$tag" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' || {
+            echo "Expected stable release tag vX.Y.Z, got: '$tag'" >&2
+            exit 1
+          }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "auto_merge=$auto_merge" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout StringNick/zrowui at release tag
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: StringNick/zrowui
+          ref: ${{ steps.meta.outputs.tag }}
+          path: .zrowui-src
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.5.0"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Download and verify zrowui_demo.wasm from release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -eu
+          tmp=$(mktemp -d "${RUNNER_TEMP}/zrowui-wasm.XXXXXX")
+          trap 'rm -rf "$tmp"' EXIT
+          gh release download "$TAG" \
+            --repo StringNick/zrowui \
+            --pattern "zrowui_demo.wasm" \
+            --pattern "zrowui_demo.wasm.sha256" \
+            --dir "$tmp"
+          (cd "$tmp" && sha256sum -c zrowui_demo.wasm.sha256)
+          cp "$tmp/zrowui_demo.wasm" public/wasm/zrowui_demo.wasm
+
+      - name: Regenerate docs, releases, and WASM measurements
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          python3 .zrowui-src/tools/gen_web_docs.py \
+            --root .zrowui-src \
+            --out public/docs/docs.json \
+            --sync-public public
+          rm -rf .zrowui-src
+          bun run gen:releases
+          bun run measure:wasm
+
+      - name: Verify full site CI
+        run: bun run ci
+
+      - name: Open (and optionally merge) sync PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          AUTO_MERGE: ${{ steps.meta.outputs.auto_merge }}
+        run: |
+          set -eu
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "::notice::zrowui-web is already in sync with $TAG"
+            exit 0
+          fi
+
+          branch="sync/${TAG}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add public/wasm/zrowui_demo.wasm public/docs/docs.json public/llms.txt public/llms-full.txt public/UPGRADE.txt src/releases.json src/landing/measured.json
+          if git diff --cached --quiet; then
+            echo "::notice::zrowui-web is already in sync with $TAG"
+            exit 0
+          fi
+          git commit -m "chore(release): sync zrowui ${TAG}, docs, releases, and wasm demo"
+          git fetch origin "refs/heads/${branch}:refs/remotes/origin/${branch}" 2>/dev/null || true
+          git push origin "HEAD:refs/heads/${branch}" --force-with-lease
+
+          pr_num=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" --state open --json number --jq '.[0].number // ""')
+          if [ -z "$pr_num" ]; then
+            printf '%s\n' \
+              "Automated sync from \`StringNick/zrowui\` release \`${TAG}\`:" \
+              "- \`public/wasm/zrowui_demo.wasm\` (SHA-256 verified from GitHub Release)" \
+              "- \`public/docs/docs.json\`, \`public/llms.txt\`, \`public/llms-full.txt\`, \`public/UPGRADE.txt\` (generated from tag \`${TAG}\`)" \
+              "- \`src/releases.json\` and \`src/landing/measured.json\`" \
+              "" \
+              "\`bun run ci\` passed inside this workflow before pushing." > "${RUNNER_TEMP}/sync-pr-body.md"
+            pr_url=$(gh pr create \
+              --repo "$GITHUB_REPOSITORY" \
+              --base main \
+              --head "$branch" \
+              --title "chore(release): sync zrowui ${TAG}, docs, releases, and wasm demo" \
+              --body-file "${RUNNER_TEMP}/sync-pr-body.md")
+            pr_num=$(printf '%s\n' "$pr_url" | sed -E 's#.*/pull/([0-9]+).*#\1#')
+          fi
+
+          echo "Sync PR: #$pr_num"
+          if [ "$AUTO_MERGE" = "true" ]; then
+            gh pr merge "$pr_num" --repo "$GITHUB_REPOSITORY" --squash --delete-branch \
+              --subject "chore(release): sync zrowui ${TAG}, docs, releases, and wasm demo"
+          fi
