@@ -83,7 +83,7 @@ export function renderTargets(page: Page): void {
   article.append(
     markdown(
       [
-        '- **Shaders of your own.** One GLSL text runs on Metal and in the browser. Windows takes its own HLSL text. Linux and Android, which draw with Vulkan, leave out the shaders of an app.',
+        '- **Shaders of your own.** Write one GLSL file and run `zrowui shaders`. Vulkan on Linux and Android runs the compiled SPIR-V (with optional `spirv-opt`). macOS and iOS run `.metallib` when built on a Mac with Xcode `xcrun metal`; without a prebuilt library, Metal compiles MSL at runtime and caches pipelines in `MTLBinaryArchive` (skipped on iOS Simulator). Windows compiles HLSL on first draw and caches `.dxbc` plus `ID3D12PipelineLibrary` PSOs on disk. The browser runs the GLSL body directly. Only runtime `register_shader_body` source compilation is limited to Metal and the web. See `zrowui-shaders`.',
         '- **Abilities of a phone.** The same code asks for the camera or a place on iOS and Android. On macOS and Linux an ability that is not there is answered `Unavailable`. See `zrowui-abilities`.',
         '- **Packing and shipping.** `zrowui run`, `zrowui pack ios|android`, and `zrowui export ios|android` handle phones. Desktop installers, signing, delta updates, TestFlight, and Google Play delivery use an external tool such as [Zroship](https://ship.zrow.dev). See the [release guide](https://ui.zrow.dev/docs/guide/zrowui-release/).',
       ].join('\n'),

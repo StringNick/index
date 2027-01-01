@@ -87,21 +87,35 @@ function buildMotion(): HTMLElement {
   );
 }
 
+/** Core properties of application shaders, rendered below the live shader lab. */
+const SHADER_FACTS: [string, string, string][] = [
+  ['One source file', 'Write one effect(vec2 p) body in GLSL for every desktop, mobile and browser target.', 'shaders/<name>.glsl'],
+  ['Typed parameters', 'Declare @param entries to generate a typed Blood struct and .to_words() instead of manual bit-packing.', '<Name>Params.to_words()'],
+  ['Skip the backdrop', 'LiveEffect.of_shader detects zr_backdrop reads statically and skips the backdrop pass when the shader does not sample behind it.', 'LiveEffect.of_shader(...)'],
+  ['Per-target output', 'Emits SPIR-V for Linux and Android (with optional spirv-opt), .metallib for macOS and iOS on a Mac with xcrun metal, HLSL for Windows (cached on disk as .dxbc plus ID3D12PipelineLibrary PSOs), and keeps the GLSL body for the browser. Apple apps build on a Mac, so re-running zrowui shaders there prebuilds .metallib. Without a prebuilt library, Metal compiles MSL at runtime and caches the pipeline in MTLBinaryArchive (skipped on iOS Simulator). The command below checks freshness in CI.', 'zrowui shaders app/my_app --check'],
+];
+
 function buildShaders(): HTMLElement {
+  const facts = el('dl', 'tools shader-facts');
+  for (const [what, why, call] of SHADER_FACTS) {
+    facts.append(el('div', '', el('dt', '', what), el('dd', '', why), el('dd', 'tools-call', el('code', '', call))));
+  }
   return section(
     'shaders',
-    'Shaders that know where your hand is',
+    'One shader, six targets',
     el(
       'p',
       'part-lead',
-      'In zrowui a shader is part of a view. The engine gives it a size, a clock, the pointer and what lies under it. Move a slider or change the code, and watch.',
+      'Write one GLSL effect inside your view and drive it with a generated typed Blood struct. The engine gives it a size, a clock, the pointer, and what lies under it. Move a slider or edit the code to try it live.',
     ),
+    el('div', 'shader-actions', command('zrowui shaders app/my_app'), link('./docs/guide/zrowui-shaders/', 'Read the shaders guide')),
     wide(SHADER_LAB),
     el(
       'p',
       'fine',
-      'A Blood app draws all five in this page. The same shader text runs on macOS, iOS, Linux and Android: the command zrowui shaders compiles it for each of them before you ship. It writes the HLSL for Windows too, which we have not tried there yet.',
+      'A Blood app draws all five shaders live in this page. Even with prebuilt bytecode, the GPU driver still compiles it to machine code on first draw and caches the result on disk.',
     ),
+    facts,
   );
 }
 
