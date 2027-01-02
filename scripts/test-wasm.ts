@@ -671,11 +671,84 @@ async function testFluidWasm(): Promise<void> {
   record(name, 'the pointer wakes it, and it rests again', woke && steps > 3 && steps < 200, `woke=${woke}, ${steps} frames`);
 }
 
+async function testLiquidWasm(): Promise<void> {
+  const name = 'zrowui_liquid.wasm';
+  const h = await createHarness(name);
+  const settle = (): void => {
+    for (let i = 0; i < 90; i++) h.tick();
+  };
+  const rc = h.exports.zrowui_wasm_init(960, 640, 1, 1);
+  h.tick();
+  const f0 = h.frame();
+  record(name, 'init OK & non-zero frame', rc === 0 && f0.instCount > 0 && f0.batchCount > 0, `rc=${rc}, inst=${f0.instCount}, batch=${f0.batchCount}`);
+  const root = f0.rootRect;
+  record(
+    name,
+    'the ground covers the window from its corner',
+    root !== null && root.x === 0 && root.y === 0 && root.w === 960 && root.h === 640,
+    `root=(${root?.x}, ${root?.y}, ${root?.w}, ${root?.h})`,
+  );
+
+  // Theme flip: command 2, 0 is dark.
+  h.exports.zrowui_wasm_command(2, 1);
+  h.tick();
+  const lightLum = luminance(h.frame().clear);
+  h.exports.zrowui_wasm_command(2, 0);
+  h.tick();
+  const darkLum = luminance(h.frame().clear);
+  record(name, 'SetTheme flips dark/light clear color', lightLum > 0.7 && darkLum < 0.2, `lightLum=${lightLum.toFixed(3)}, darkLum=${darkLum.toFixed(3)}`);
+
+  // Narrow, the sidebar gives way to the phone tab bar.
+  settle();
+  const wide = h.frame();
+  h.exports.zrowui_wasm_resize(390, 640, 1);
+  settle();
+  const narrow = h.frame();
+  record(
+    name,
+    'resize lays the gallery out again',
+    narrow.rootRect?.w === 390 && narrow.instCount > 0 && narrow.instCount !== wide.instCount,
+    `root ${wide.rootRect?.w} -> ${narrow.rootRect?.w}, inst ${wide.instCount} -> ${narrow.instCount}`,
+  );
+  h.exports.zrowui_wasm_resize(960, 640, 1);
+  settle();
+  record(name, 'and back again', h.frame().rootRect?.w === 960 && h.frame().instCount > 0, `inst=${h.frame().instCount}`);
+
+  // Wheel scrolling over the main content and giving the wheel to the page at the top and bottom ends.
+  const up = h.exports.zrowui_wasm_wheel(600, 320, 0, -120, 0);
+  const down = h.exports.zrowui_wasm_wheel(600, 320, 0, 120, 0);
+  for (let i = 0; i < 60; i++) {
+    h.exports.zrowui_wasm_wheel(600, 320, 0, 1200, 0);
+    h.tick();
+  }
+  settle();
+  const past = h.exports.zrowui_wasm_wheel(600, 320, 0, 120, 0);
+  record(name, 'the content takes the wheel while it can move, else the page', up === 0 && down === 1 && past === 0, `up at the top=${up}, down=${down}, further=${past}`);
+
+  // Pointer presses draw cleanly across the window.
+  for (let y = 120; y <= 560; y += 60) {
+    for (let x = 80; x <= 880; x += 100) {
+      h.click(x, y);
+      h.tick();
+    }
+  }
+  record(name, 'pointer clicks draw cleanly', h.frame().instCount > 0, `inst=${h.frame().instCount}`);
+
+  // At rest: fresh start with no pointer, asks for no frame and no timer for 10 s.
+  h.exports.zrowui_wasm_init(960, 640, 1, 1);
+  h.exports.zrowui_wasm_pointer(3, 0, 0, 0, 0);
+  for (let i = 0; i < 40; i++) h.tick(100);
+  let asked = 0;
+  for (let i = 0; i < 600; i++) if ((h.tick() & 6) !== 0) asked += 1;
+  record(name, 'at rest: asks for no frame and no timer for 10 s', asked === 0, `asked ${asked} times`);
+}
+
 async function main(): Promise<void> {
   await testDemoWasm();
   await testWorkbenchWasm();
   await testMaterialWasm();
   await testFluidWasm();
+  await testLiquidWasm();
 
   const targetW = Math.max('Binary'.length, ...results.map((r) => r.target.length));
   const checkW = Math.max('Check'.length, ...results.map((r) => r.check.length));

@@ -27,6 +27,7 @@ export const SHARE = {
   changelog: { share: 'changelog', shareAlt: 'zrowui changelog: What is new in zrowui.' },
   material: { share: 'material', shareAlt: 'zrowui: Material 3, live in the page.' },
   fluid: { share: 'fluid', shareAlt: 'zrowui Fluid Functionalism: Fluid motion, live in the page.' },
+  liquid: { share: 'liquid', shareAlt: 'zrowui: Liquid Glass, live in the page.' },
 };
 
 export const PAGES: PageMeta[] = [
@@ -87,6 +88,21 @@ export const PAGES: PageMeta[] = [
     ...SHARE.fluid,
     noindex: true,
     crumbs: [['Fluid Functionalism gallery', '/fluid/'], ['Full screen', '/fluid/full/']],
+  },
+  {
+    path: '/liquid/',
+    title: 'Liquid Glass components in Blood, a live gallery',
+    description: 'An independent Liquid Glass component kit for phone, tablet and desktop in Blood with zrowui. Try the whole gallery live in the page as WebAssembly.',
+    ...SHARE.liquid,
+    crumbs: [['Liquid Glass gallery', '/liquid/']],
+  },
+  {
+    path: '/liquid/full/',
+    title: 'Liquid Glass gallery, full screen',
+    description: 'The Liquid Glass gallery of zrowui across the whole window, run as WebAssembly. It follows the size of the window and works on a phone.',
+    ...SHARE.liquid,
+    noindex: true,
+    crumbs: [['Liquid Glass gallery', '/liquid/'], ['Full screen', '/liquid/full/']],
   },
 ];
 

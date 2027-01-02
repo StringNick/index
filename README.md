@@ -24,7 +24,8 @@ Landing page and documentation of `zrowui`. The engine itself is in the reposito
 - `public/wasm/zrow3_workbench.wasm`: Pure-memory mock desktop workbench built from `zrow3` branch `wasm-demo` (`app/web_demo_wasm`).
 - `public/wasm/zrowui_material.wasm`: the Material 3 gallery of `zrowui-material` (`app/material_web`, the views are in `pkg/material_gallery_views`, the same ones as the native app). It runs on `/material/` in a window and on `/material/full/` in all of the window. Its notices are in `public/material/LICENSES.txt`. The browser draws its text with `public/fonts/roboto-gallery.woff2`.
 - `public/wasm/zrowui_fluidkit.wasm`: the gallery of `zrowui-fluidkit` (`app/web`, the views are in `pkg/gallery`), an independent port of Fluid Functionalism. It runs on `/fluid/` and `/fluid/full/`. Its notices are in `public/fluid/LICENSES.txt`, its text is drawn with `public/fonts/inter-gallery.woff2`.
-- `src/gallery/`, `src/styles/gallery.css`: what the live galleries share: the window with its poster (`window.ts`), the page around it (`page.ts`) and the full screen (`full.ts`). `src/material/gallery.ts` and `src/fluid/gallery.ts` say what one gallery is: its title, module, font and size. The one of Fluid also has the number of components and the address of the kit's repository; the page shows neither while it is empty.
+- `public/wasm/zrowui_liquid.wasm`: the gallery of `zrowui-liquid` (`app/web`, the views are in `pkg/gallery`), an independent Liquid Glass component kit for phone, tablet and desktop. It runs on `/liquid/` and `/liquid/full/`. Its notices are in `public/liquid/LICENSES.txt`, its text is drawn with `public/fonts/inter-gallery.woff2`.
+- `src/gallery/`, `src/styles/gallery.css`: what the live galleries share: the window with its poster (`window.ts`), the page around it (`page.ts`) and the full screen (`full.ts`). `src/material/gallery.ts`, `src/fluid/gallery.ts` and `src/liquid/gallery.ts` say what one gallery is: its title, module, font and size. The one of Fluid also has the number of components and the address of the kit's repository; the page shows neither while it is empty.
 
 - `/changelog/` (`src/changelog/`): the releases of `StringNick/zrowui` on GitHub. `bun run gen:releases` writes them into `src/releases.json`: run it after a release. The page also asks GitHub itself, so a release shows without a new build. The upgrade notes do the same and take the guide of a new release from the repository. `next.md` holds notes of a version that is not out yet, and nothing is shown while it is empty.
 - Files of `public/wasm` and `public/media` get a hash in their names in the build. Code asks for them with `asset('wasm/x.wasm')` from `src/shared/asset.ts`; a name that is not there fails the build.
@@ -36,7 +37,7 @@ Landing page and documentation of `zrowui`. The engine itself is in the reposito
 - A type without a word of documentation and without a method has a page for the links to it, but it is marked `noindex` and is not in the sitemap.
 - `src/site/head.ts` writes the tags and the structured data.
 - `scripts/check-site.ts` (`bun run check:site`, part of `ci`) reads `dist` without scripts. It fails when a page has no title, description, canonical address, preview picture or `h1`, when two pages share a title or a description, and when a link inside the site leads nowhere.
-- `public/share/*.jpg` are the pictures of link previews. To take one again, run `bun run dev`, open `/scripts/share-card.html?card=home` in a window of 1200 by 630 with reduced motion, and save a picture of it as JPEG. The cards are `home`, `docs`, `reference`, `compare`, `material`, `fluid` and `changelog`.
+- `public/share/*.jpg` are the pictures of link previews. To take one again, run `bun run dev`, open `/scripts/share-card.html?card=home` in a window of 1200 by 630 with reduced motion, and save a picture of it as JPEG. The cards are `home`, `docs`, `reference`, `compare`, `material`, `fluid`, `liquid` and `changelog`.
 
 ## Deployment
 
@@ -60,7 +61,7 @@ bun run gen:docs
 bun run check:docs
 ```
 
-Run the headless WASM smoke suite verifying `public/wasm/zrowui_demo.wasm`, `public/wasm/zrow3_workbench.wasm`, `public/wasm/zrowui_material.wasm` and `public/wasm/zrowui_fluidkit.wasm` (ABI imports/exports, scenes, theme flip, cues, scrolling, text input, origin bounds, and multi-frame streaming):
+Run the headless WASM smoke suite verifying `public/wasm/zrowui_demo.wasm`, `public/wasm/zrow3_workbench.wasm`, `public/wasm/zrowui_material.wasm`, `public/wasm/zrowui_fluidkit.wasm` and `public/wasm/zrowui_liquid.wasm` (ABI imports/exports, scenes, theme flip, cues, scrolling, text input, origin bounds, and multi-frame streaming):
 
 ```sh
 bun run test:wasm
@@ -94,6 +95,14 @@ Rebuild `zrowui_fluidkit.wasm` from `zrowui-fluidkit`, with the version of Blood
 ```sh
 export BLOOD_WASM_LD="$(pwd)/scripts/wasm-ld.sh"
 (cd ../zrowui-fluidkit && blood build app/web --target wasm32-unknown-unknown --emit cdylib --opt z -o ../zrowui-web/public/wasm/zrowui_fluidkit.wasm)
+bun run measure:wasm && bun run ci
+```
+
+Rebuild `zrowui_liquid.wasm` from `zrowui-liquid`, with the version of Blood its README names, then measure and test it:
+
+```sh
+export BLOOD_WASM_LD="$(pwd)/scripts/wasm-ld.sh"
+(cd ../zrowui-liquid && BLOOD_TOOLCHAIN=0.0.29 blood build app/web --target wasm32-unknown-unknown --emit cdylib --opt z -o ../zrowui-web/public/wasm/zrowui_liquid.wasm)
 bun run measure:wasm && bun run ci
 ```
 
