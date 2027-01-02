@@ -335,7 +335,7 @@ function boot(): void {
       'footer',
       'foot',
       el('p', '', 'zrowui is written in Blood 0.0.29.'),
-      el('p', '', 'Material 3: ', link('./material/', 'gallery'), ', ', link(KITS.material.repository, 'source'), '. Fluid Functionalism: ', link('./fluid/', 'gallery'), ', ', link(KITS.fluid.repository, 'source'), '. Releases: ', link('./docs/guide/zrowui-release/', 'guide'), ', ', link('https://ship.zrow.dev', 'ship.zrow.dev'), '.'),
+      el('p', '', 'Material 3: ', link('./material/', 'gallery'), ', ', link(KITS.material.repository, 'source'), '. Fluid Functionalism: ', link('./fluid/', 'gallery'), ', ', link(KITS.fluid.repository, 'source'), '. Liquid Glass: ', link('./liquid/', 'gallery'), ', ', link(KITS.liquid.repository, 'source'), '. Releases: ', link('./docs/guide/zrowui-release/', 'guide'), ', ', link('https://ship.zrow.dev', 'ship.zrow.dev'), '.'),
     ));
 
   bindFeelDelegation(document.body);
