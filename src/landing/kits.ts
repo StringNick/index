@@ -59,10 +59,9 @@ export function addKit(k: Kit): HTMLElement {
     copy.setAttribute('aria-label', `Copy the command that adds ${k.name}`);
     return el('div', 'command kit-add', code, copy);
   }
-  const note = el('span', 'kit-install-note', 'No release tag yet');
-  note.title = 'No release tag yet — pinned to zrowui.';
-  const guide = link(k.installUrl ?? k.repository, 'INSTALL.md', 'kit-install-link');
-  guide.setAttribute('aria-label', `Install guide (INSTALL.md) for ${k.name}`);
+  const note = el('span', 'kit-install-note', 'Add it to your app');
+  const guide = link(k.installUrl ?? k.repository, 'Install guide', 'kit-install-link');
+  guide.setAttribute('aria-label', `Install guide for ${k.name}`);
   return el('div', 'command kit-add kit-add-guide', note, guide);
 }
 

@@ -780,13 +780,14 @@ table {
   .kit-liquid .clip {
     display: flex;
     align-items: center;
+    justify-content: center;
     height: 100%;
   }
 
   .kit-liquid .clip video {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
   }
 
   .kit-liquid .kit-body {

@@ -250,6 +250,10 @@ html:has(.page-docs) {
   }
 
   /* A page without a menu of its own keeps the links. */
+  .bar-in:not(:has(.open-menu)) {
+    gap: 16px;
+  }
+
   .bar-in:not(:has(.open-menu)) .tabs {
     display: flex;
     gap: 18px;
@@ -257,6 +261,27 @@ html:has(.page-docs) {
 
   .bar-in:not(:has(.open-menu)) .bar-docs {
     display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .bar-in:not(:has(.open-menu)) {
+    gap: 12px;
+  }
+
+  .bar-in:not(:has(.open-menu)) .bar-name {
+    gap: 6px;
+    font-size: 16px;
+  }
+
+  .bar-in:not(:has(.open-menu)) .tabs {
+    gap: 12px;
+    font-size: 13.5px;
+  }
+
+  .bar-in:not(:has(.open-menu)) .sound {
+    width: 32px;
+    margin-right: -8px;
   }
 }
 
