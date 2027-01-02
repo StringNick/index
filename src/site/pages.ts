@@ -27,7 +27,7 @@ export const SHARE = {
   changelog: { share: 'changelog', shareAlt: 'zrowui changelog: What is new in zrowui.' },
   material: { share: 'material', shareAlt: 'zrowui: Material 3, live in the page.' },
   fluid: { share: 'fluid', shareAlt: 'zrowui Fluid Functionalism: Fluid motion, live in the page.' },
-  liquid: { share: 'liquid', shareAlt: 'zrowui Liquid Glass: Liquid Glass, live in the page.' },
+  liquid: { share: 'liquid', shareAlt: 'zrowui: Liquid Glass, live in the page.' },
 };
 
 export const PAGES: PageMeta[] = [

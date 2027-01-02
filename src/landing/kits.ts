@@ -43,7 +43,7 @@ export const KITS: Record<Kit['id'], Kit> = {
     id: 'liquid',
     name: 'Liquid Glass',
     cta: 'Try the live gallery',
-    about: 'Glass that bends what sits behind it, buttons that melt apart in one pass, and knobs that turn into lenses while held. One scaffold adapts from phone to desktop.',
+    about: 'Refractive glass, buttons that melt in one pass, and knobs that become lenses. Adapts from phone to desktop.',
     repository: 'https://github.com/StringNick/zrowui-liquid',
     installUrl: 'https://github.com/StringNick/zrowui-liquid/blob/main/INSTALL.md',
     says: 'Glass over a harbour at sunset turning to night. Three round buttons melt apart and start to play, and slider, switch and segmented knobs turn into clear lenses while held.',
@@ -59,8 +59,11 @@ export function addKit(k: Kit): HTMLElement {
     copy.setAttribute('aria-label', `Copy the command that adds ${k.name}`);
     return el('div', 'command kit-add', code, copy);
   }
+  const note = el('span', 'kit-install-note', 'No release tag yet');
+  note.title = 'No release tag yet — pinned to zrowui.';
   const guide = link(k.installUrl ?? k.repository, 'INSTALL.md', 'kit-install-link');
-  return el('div', 'command kit-add kit-add-guide', el('span', 'kit-install-note', 'No release tag yet'), guide);
+  guide.setAttribute('aria-label', `Install guide (INSTALL.md) for ${k.name}`);
+  return el('div', 'command kit-add kit-add-guide', note, guide);
 }
 
 function card(k: Kit): HTMLElement {
